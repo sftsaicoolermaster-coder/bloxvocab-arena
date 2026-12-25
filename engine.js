@@ -58,7 +58,6 @@
     if (!sharedVoiceAudio) {
       sharedVoiceAudio = new Audio();
       sharedVoiceAudio.preload = 'auto';
-      sharedVoiceAudio.crossOrigin = 'anonymous';
     }
     return sharedVoiceAudio;
   }
@@ -1842,7 +1841,7 @@
             by = prev.y1 - bh - 6;
           }
         }
-        placed.push({ x1: bx, y1: by, x2: bx + bw, y2: by + bh });
+        if (!bot.dimmed) placed.push({ x1: bx, y1: by, x2: bx + bw, y2: by + bh });
 
         ctx.save();
         if (bot.dimmed) ctx.globalAlpha = 0.55;

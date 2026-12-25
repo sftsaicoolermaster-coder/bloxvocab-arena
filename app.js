@@ -204,6 +204,7 @@
     save.equippedWeapon = nextId;
     persistSave();
     syncEquippedWeapon();
+    if (engine.running) engine.emitHud();
     const wp = getWeaponById(nextId);
     engine.sfx.playWeapon(wp.isMelee ? wp.soundProfile : 'pistol');
     showFeedback(true, `${wp.isMelee ? '🔪 已切換近戰：' : '🔫 已切換槍枝：'}${wp.name}`);
