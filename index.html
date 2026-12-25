@@ -50,6 +50,12 @@
       color: #0f172a !important;
       border-color: #ffffff !important;
     }
+    .slot-active {
+      background: rgba(15, 23, 42, 0.94) !important;
+      border-color: #facc15 !important;
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.45);
+      transform: translateY(-2px);
+    }
     .armory-grid-bg {
       background-color: #0b1120;
       background-image:
@@ -62,12 +68,12 @@
       body:not(.dismiss-rotate-tip) #rotateTip { display: flex; }
     }
     @media (max-height: 520px) {
-      #promptBanner { top: 0.4rem !important; padding: 0.3rem 0.72rem !important; }
-      #promptMain { font-size: 1.12rem !important; }
-      #lobbyCard { padding: 0.65rem 0.9rem !important; }
-      #lobbyCard h1 { font-size: 1.25rem !important; }
-      #lobbyCard .world-card { padding: 0.45rem 0.6rem !important; }
-      #startGameBtn { padding-top: 0.55rem !important; padding-bottom: 0.55rem !important; font-size: 1.15rem !important; }
+      #promptBanner { top: 0.35rem !important; padding: 0.28rem 0.65rem !important; }
+      #promptMain { font-size: 1.08rem !important; }
+      #lobbyCard { padding: 0.6rem 0.85rem !important; }
+      #lobbyCard h1 { font-size: 1.22rem !important; }
+      #lobbyCard .world-card { padding: 0.42rem 0.58rem !important; }
+      #startGameBtn { padding-top: 0.52rem !important; padding-bottom: 0.52rem !important; font-size: 1.12rem !important; }
       #joyBase { width: 6.25rem !important; height: 6.25rem !important; }
     }
   </style>
@@ -100,7 +106,7 @@
             </div>
           </div>
           <div class="rounded-2xl bg-slate-950/85 border-2 border-amber-400/80 px-3 py-1.5 text-xs sm:text-sm font-black text-amber-300 shadow-lg">
-            🏆 <span id="pointsDisplay">300</span> 積分
+            🏆 <span id="pointsDisplay">200</span> 積分
           </div>
         </div>
 
@@ -122,7 +128,7 @@
             <h1 class="text-xl sm:text-3xl font-black tracking-wide text-white drop-shadow">
               🧱 積木英文特攻隊 <span class="text-amber-300">BLOXVOCAB</span>
             </h1>
-            <p class="text-xs sm:text-sm text-sky-200 font-bold mt-0.5">答對賺 🏆 積分！到武器庫兌換 12 把擬真槍枝與戰術小刀 🔪</p>
+            <p class="text-xs sm:text-sm text-sky-200 font-bold mt-0.5">每關 10 題（第 10 題黃金 Boss）！累積 🏆 積分兌換槍枝與小刀 🔪</p>
           </div>
 
           <div class="grid grid-cols-3 gap-2 sm:gap-3 mb-3">
@@ -151,11 +157,15 @@
           </div>
 
           <button id="startGameBtn" class="rbx-3d w-full py-3 sm:py-3.5 rounded-2xl bg-gradient-to-b from-lime-400 to-emerald-500 hover:from-lime-300 hover:to-emerald-400 border-b-[6px] border-emerald-700 text-slate-950 font-black text-lg sm:text-2xl tracking-wider shadow-xl cursor-pointer">
-            ▶ 開始第 <span id="lobbyStageNum">1</span> 關！
+            ▶ 開始第 <span id="lobbyStageNum">1</span> 關（10 題）！
           </button>
 
           <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 font-bold">
-            <span>目前裝備：<strong id="lobbyEquippedLabel" class="text-amber-300">🔫 M9 戰術手槍</strong></span>
+            <span class="truncate">
+              🔫 槍欄：<strong id="lobbyGunLabel" class="text-amber-300">M9 戰術手槍</strong>
+              <span class="mx-1 text-slate-500">|</span>
+              🔪 刀欄：<strong id="lobbyKnifeLabel" class="text-pink-300">經典折疊小刀</strong>
+            </span>
             <label class="inline-flex items-center gap-1.5 text-sky-300 cursor-pointer shrink-0">
               <input id="dualHandPrefToggle" type="checkbox" class="accent-amber-400 w-4 h-4" />
               顯示雙手搖桿鍵
@@ -170,7 +180,7 @@
     <div id="countdownOverlay" class="hidden pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/35">
       <div id="countdownNumber" class="text-7xl sm:text-9xl font-black text-amber-300 drop-shadow-[0_6px_0_rgba(15,23,42,0.9)]">3</div>
       <div class="mt-2 px-4 py-1.5 rounded-2xl bg-slate-950/85 border-2 border-white/30 text-xs sm:text-sm font-black text-white">
-        🎯 直接點目標單字機器人，或用搖桿＋射擊／揮刀鍵開火！
+        🎯 每關 10 題！底部可隨時切換 [1] 🔫 槍枝欄 與 [2] 🔪 小刀欄！
       </div>
     </div>
 
@@ -184,24 +194,42 @@
 
       <div class="flex items-center gap-1.5 pointer-events-auto">
         <div id="hudCombo" class="hidden px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 text-xs font-black shadow">🔥 x2</div>
-        <button id="hudWeaponBtn" class="rbx-3d px-2.5 py-1 rounded-xl bg-slate-950/85 border-2 border-amber-400/75 text-xs font-black text-amber-200 cursor-pointer flex items-center gap-1" title="點此快速切換武器／小刀">
-          <span id="hudWeaponText">🔫 M9</span>
-        </button>
         <div class="px-2.5 py-1 rounded-xl bg-slate-950/80 border-2 border-emerald-400/65 text-xs font-black text-emerald-300">🏆 <span id="hudPoints">0</span></div>
         <button id="touchToggleBtn" class="rbx-3d px-2 py-1 rounded-xl bg-slate-950/80 border-2 border-sky-400/60 text-xs font-black text-sky-200 cursor-pointer" title="開關雙手觸控鍵">🕹️</button>
         <button id="fullscreenBtn" class="rbx-3d px-2 py-1 rounded-xl bg-slate-950/80 border-2 border-white/30 text-xs font-black text-white cursor-pointer" title="橫向全螢幕">⛶</button>
       </div>
     </div>
 
-    <!-- Top-Center Big Clear Target Word Card -->
-    <div id="promptBanner" class="hidden absolute top-2.5 left-1/2 -translate-x-1/2 z-20 max-w-[46vw] sm:max-w-md rounded-2xl bg-white text-slate-950 border-[3px] border-slate-900 px-3 py-1.5 shadow-[0_5px_0_rgba(15,23,42,0.55)] text-center pointer-events-auto">
+    <!-- Top-Center Big Clear Target Word Card (10-word progress dots) -->
+    <div id="promptBanner" class="hidden absolute top-2.5 left-1/2 -translate-x-1/2 z-20 max-w-[48vw] sm:max-w-md rounded-2xl bg-white text-slate-950 border-[3px] border-slate-900 px-3 py-1.5 shadow-[0_5px_0_rgba(15,23,42,0.55)] text-center pointer-events-auto">
       <div class="flex items-center justify-center gap-1.5 sm:gap-2">
         <span id="promptMain" class="text-lg sm:text-2xl font-black leading-tight truncate">大象</span>
         <button id="speakBtn" class="rbx-3d shrink-0 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-sky-500 text-white text-xs sm:text-sm font-black flex items-center justify-center cursor-pointer" title="標準美式發音">🔊</button>
         <button id="hintBtn" class="rbx-3d shrink-0 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-amber-400 text-slate-950 text-xs sm:text-sm font-black flex items-center justify-center cursor-pointer" title="看提示">💡</button>
       </div>
       <div id="promptSub" class="text-xs font-bold text-slate-600 truncate"></div>
-      <div id="stageDots" class="flex items-center justify-center gap-1.5 mt-1"></div>
+      <div class="flex items-center justify-center gap-1.5 mt-1">
+        <div id="stageDots" class="flex items-center justify-center gap-1"></div>
+        <span id="stageProgressText" class="text-[11px] font-black text-slate-500 ml-1">1/10</span>
+      </div>
+    </div>
+
+    <!-- ROBLOX 2-SLOT BOTTOM-CENTER WEAPON HOTBAR: [1] Gun Slot + [2] Knife Slot -->
+    <div id="weaponHotbar" class="hidden absolute bottom-2.5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 pointer-events-auto" style="bottom: max(0.55rem, env(safe-area-inset-bottom));">
+      <button id="slotGunBtn" class="rbx-3d slot-active relative min-w-[116px] sm:min-w-[138px] rounded-2xl bg-slate-950/75 border-2 border-white/40 px-2.5 py-1.5 text-left backdrop-blur-sm shadow-xl cursor-pointer flex items-center gap-2">
+        <span class="w-5 h-5 rounded-md bg-amber-400 text-slate-950 text-[11px] font-black flex items-center justify-center shrink-0">1</span>
+        <div class="min-w-0">
+          <div class="text-[10px] font-black text-sky-300 leading-none">🔫 槍枝欄</div>
+          <div id="slotGunName" class="text-xs font-black text-white truncate mt-0.5">M9 戰術手槍</div>
+        </div>
+      </button>
+      <button id="slotKnifeBtn" class="rbx-3d relative min-w-[116px] sm:min-w-[138px] rounded-2xl bg-slate-950/75 border-2 border-white/40 px-2.5 py-1.5 text-left backdrop-blur-sm shadow-xl cursor-pointer flex items-center gap-2">
+        <span class="w-5 h-5 rounded-md bg-slate-700 text-white text-[11px] font-black flex items-center justify-center shrink-0">2</span>
+        <div class="min-w-0">
+          <div class="text-[10px] font-black text-pink-300 leading-none">🔪 小刀欄</div>
+          <div id="slotKnifeName" class="text-xs font-black text-white truncate mt-0.5">經典折疊小刀</div>
+        </div>
+      </button>
     </div>
 
     <!-- Visible Edge Turn Buttons (Shown ONLY when bots are off-screen) -->
@@ -247,7 +275,7 @@
         <div id="victoryStars" class="text-4xl sm:text-5xl mb-1 tracking-widest">⭐⭐⭐</div>
         <h3 id="victoryTitle" class="text-2xl sm:text-3xl font-black text-amber-300">太棒了！過關啦！</h3>
         <p id="victorySubtitle" class="text-xs sm:text-sm text-sky-200 font-bold mt-0.5 mb-3"></p>
-        <div class="rounded-2xl bg-slate-950/80 border-2 border-slate-700 p-3 mb-4 text-left">
+        <div class="rounded-2xl bg-slate-950/80 border-2 border-slate-700 p-3 mb-4 text-left max-h-40 overflow-y-auto">
           <div class="text-xs font-black text-emerald-300 mb-2">✨ 本關學會的單字（點一下聽標準美式發音）：</div>
           <div id="victoryWordChips" class="flex flex-wrap gap-1.5"></div>
         </div>
@@ -265,7 +293,7 @@
         <div class="flex items-center justify-between gap-2 px-4 py-3 bg-slate-950 border-b-2 border-slate-800">
           <h2 id="modalTitle" class="text-base sm:text-xl font-black text-white">🔫 積木武器庫</h2>
           <div class="flex items-center gap-2">
-            <span class="px-2.5 py-1 rounded-xl bg-amber-500/20 border border-amber-400/60 text-amber-300 text-xs sm:text-sm font-black">🏆 <span id="modalPoints">300</span> 積分</span>
+            <span class="px-2.5 py-1 rounded-xl bg-amber-500/20 border border-amber-400/60 text-amber-300 text-xs sm:text-sm font-black">🏆 <span id="modalPoints">200</span> 積分</span>
             <button id="closeModalBtn" class="rbx-3d w-9 h-9 rounded-xl bg-rose-500 border-b-4 border-rose-700 text-white font-black text-base flex items-center justify-center cursor-pointer">✕</button>
           </div>
         </div>

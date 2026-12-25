@@ -545,9 +545,9 @@
         { x: 0, z: 6, r: 2.0 }
       ];
 
-      this.config = { grade: 'elem', topic: 'all', mode: 'arena', autoSpeak: true, stageNumber: 1, wordsPerStage: 5 };
+      this.config = { grade: 'elem', topic: 'all', mode: 'arena', autoSpeak: true, stageNumber: 1, wordsPerStage: 10 };
       this.state = {
-        stageNumber: 1, wordIndex: 0, wordsPerStage: 5, stageWords: [],
+        stageNumber: 1, wordIndex: 0, wordsPerStage: 10, stageWords: [],
         score: 0, pointsEarned: 0, hp: 5, maxHp: 5, combo: 0, maxCombo: 0,
         correctCount: 0, shotCount: 0, targetWord: null, isBossWave: false,
         hintRevealed: false, waveTimer: 0
@@ -588,8 +588,10 @@
         else if (e.code === 'KeyR') this.replayTargetAudio();
         else if (e.code === 'KeyQ') this.revealHint();
         else if (e.code === 'KeyP') this.togglePause();
-        else if (e.code === 'Digit1' || e.code === 'Digit2') {
-          if (this.cb.onQuickSwapWeapon) this.cb.onQuickSwapWeapon();
+        else if (e.code === 'Digit1') {
+          if (this.cb.onSelectSlot) this.cb.onSelectSlot('gun');
+        } else if (e.code === 'Digit2') {
+          if (this.cb.onSelectSlot) this.cb.onSelectSlot('knife');
         }
       });
       window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
@@ -790,7 +792,7 @@
       this.player = { x: 0, y: 1.85, z: -11, vy: 0, yaw: 0, pitch: -0.02, grounded: true, aiming: false, adsFactor: 0, walkCycle: 0 };
       this.state = {
         stageNumber: this.config.stageNumber || 1,
-        wordIndex: 0, wordsPerStage: 5, stageWords: [],
+        wordIndex: 0, wordsPerStage: this.config.wordsPerStage || 10, stageWords: [],
         score: 0, pointsEarned: 0, hp: 5, maxHp: 5, combo: 0, maxCombo: 0,
         correctCount: 0, shotCount: 0, targetWord: null, isBossWave: false,
         hintRevealed: false, waveTimer: 0
@@ -1042,9 +1044,10 @@
         }
         const dx = bot.x - this.player.x, dz = bot.z - this.player.z;
         const d = Math.hypot(dx, dz);
-        if (d < 7.0 && d > 0.01) {
-          bot.x += (dx / d) * 3.0 * dt;
-          bot.z += (dz / d) * 3.0 * dt;
+        // Allow walking right up close for melee knife combat (only prevent overlapping inside the bot)
+        if (d < 2.2 && d > 0.01) {
+          bot.x += (dx / d) * 2.5 * dt;
+          bot.z += (dz / d) * 2.5 * dt;
         }
         bot.hopOffset = Math.abs(Math.sin(bot.walkPhase)) * 0.14;
         if (!bot.dimmed) {
@@ -1101,6 +1104,14 @@
       }
     }
 
+    getMeleeRange() {
+      if (!this.weapon || !this.weapon.isMelee) return Infinity;
+      if (this.weapon.type === 'katana') return 6.4;
+      if (this.weapon.type === 'karambit') return 5.2;
+      if (this.weapon.type === 'knife') return 4.8;
+      return 4.4;
+    }
+
     fire(aimX, aimY, generous = false) {
       if (this.countdownActive) return;
       const now = performance.now();
@@ -1109,15 +1120,15 @@
 
       this.sfx.playWeapon(this.weapon.soundProfile || 'pistol');
 
-      const hit = this.findBotAt(aimX, aimY, generous ? 58 : 34);
-      const endX = hit ? hit.screenBox.cx : aimX;
-      const endY = hit ? hit.screenBox.cy : aimY;
+      let hit = this.findBotAt(aimX, aimY, generous ? 58 : 34);
+      let endX = hit ? hit.screenBox.cx : aimX;
+      let endY = hit ? hit.screenBox.cy : aimY;
 
       if (this.weapon.isMelee) {
         this.slashAnim = 1.0;
         this.slashDir *= -1;
         this.recoil = 0.6;
-        // Dramatic glowing slash arc across the viewport + flying blade wave toward the target!
+        // Close-range melee slash arc ONLY (no ranged projectile / beam!)
         this.slashes.push({
           cx: this.width * 0.52,
           cy: this.height * 0.56,
@@ -1127,13 +1138,42 @@
           life: 0.22,
           maxLife: 0.22
         });
-        this.beams.push({
-          x1: this.width * 0.66, y1: this.height * 0.76,
-          x2: endX, y2: endY,
-          color: this.weapon.beamColor,
-          isBlade: true,
-          life: 0.18, maxLife: 0.18
-        });
+
+        const maxReach = this.getMeleeRange();
+        // If player clicked/tapped a far-away bot with a knife, reject long-range hit and prompt them to walk closer!
+        if (hit) {
+          const dist3D = Math.hypot(hit.x - this.player.x, hit.z - this.player.z);
+          if (dist3D > maxReach) {
+            this.floatTexts.push({
+              x: endX,
+              y: Math.max(95, endY - 16),
+              text: `🏃 太遠了！走近再揮刀（${Math.round(dist3D)}m）`,
+              color: '#facc15',
+              life: 1.05
+            });
+            return;
+          }
+        } else {
+          // Convenience: if player pressed ⚔️ 揮刀 right in front of a close bot within melee reach, connect smoothly!
+          let nearest = null;
+          let bestDist = maxReach;
+          const cosY = Math.cos(this.player.yaw), sinY = Math.sin(this.player.yaw);
+          for (const b of this.bots) {
+            if (b.dimmed || !b.screenBox) continue;
+            const dx = b.x - this.player.x, dz = b.z - this.player.z;
+            const dist3D = Math.hypot(dx, dz);
+            const rz = dx * sinY + dz * cosY;
+            if (rz > 0.3 && dist3D <= bestDist) {
+              bestDist = dist3D;
+              nearest = b;
+            }
+          }
+          if (nearest) {
+            hit = nearest;
+            endX = hit.screenBox.cx;
+            endY = hit.screenBox.cy;
+          }
+        }
       } else {
         this.recoil = 1.0;
         this.muzzleFlash = 1.0;
@@ -1900,9 +1940,21 @@
         ctx.restore();
       }
 
-      // 10. Dynamic Crosshair
+      // 10. Dynamic Crosshair (with live close-range melee reach feedback)
       if (!idleMode && !this.paused && !this.countdownActive) {
-        this.drawCrosshair(ctx, aimX, aimY, Boolean(lockedBot));
+        let meleeHint = null;
+        let isLockGreen = Boolean(lockedBot);
+        if (this.weapon.isMelee && lockedBot) {
+          const dist3D = Math.hypot(lockedBot.x - this.player.x, lockedBot.z - this.player.z);
+          if (dist3D <= this.getMeleeRange()) {
+            isLockGreen = true;
+            meleeHint = { text: '⚔️ 可揮刀！', color: '#4ade80' };
+          } else {
+            isLockGreen = false;
+            meleeHint = { text: `🏃 走近再砍 (${Math.round(dist3D)}m)`, color: '#facc15' };
+          }
+        }
+        this.drawCrosshair(ctx, aimX, aimY, isLockGreen, meleeHint);
       }
 
       if (this.damageFlash > 0) {
@@ -2033,6 +2085,26 @@
           ctx.quadraticCurveTo(-14, -125, -56, -212);
           ctx.lineTo(-34, -202);
           ctx.quadraticCurveTo(4, -122, 31, -36);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        } else if (wp.type === 'pocket_knife') {
+          // Compact Classic Folding Pocket Knife
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(14, -18, 22, 46); ctx.strokeRect(14, -18, 22, 46);
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath(); ctx.arc(25, -10, 4.5, 0, Math.PI * 2); ctx.fill();
+          const grad = ctx.createLinearGradient(0, -18, -10, -110);
+          grad.addColorStop(0, '#94a3b8');
+          grad.addColorStop(0.55, '#f1f5f9');
+          grad.addColorStop(1, '#64748b');
+          ctx.fillStyle = grad;
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(14, -18);
+          ctx.lineTo(4, -95);
+          ctx.quadraticCurveTo(10, -115, 24, -122);
+          ctx.lineTo(34, -18);
           ctx.closePath();
           ctx.fill(); ctx.stroke();
         } else {
@@ -2226,7 +2298,7 @@
       ctx.restore();
     }
 
-    drawCrosshair(ctx, x, y, locked) {
+    drawCrosshair(ctx, x, y, locked, meleeHint = null) {
       ctx.save();
       ctx.translate(x, y);
       const r = locked ? 20 : 15;
@@ -2240,6 +2312,16 @@
 
       ctx.fillStyle = locked ? '#4ade80' : '#facc15';
       ctx.beginPath(); ctx.arc(0, 0, locked ? 4 : 3, 0, Math.PI * 2); ctx.fill();
+
+      if (meleeHint) {
+        ctx.font = '900 13px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = 'rgba(15,23,42,0.85)';
+        ctx.fillText(meleeHint.text, 1, r + 9);
+        ctx.fillStyle = meleeHint.color;
+        ctx.fillText(meleeHint.text, 0, r + 8);
+      }
 
       if (this.hitmarker > 0.05) {
         ctx.globalAlpha = this.hitmarker;
