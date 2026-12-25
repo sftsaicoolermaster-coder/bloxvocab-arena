@@ -1,10 +1,11 @@
 (function () {
   'use strict';
 
-  // ---------- 3-Tier Standard American English Pronunciation Engine ----------
+  // ---------- Single-Speaker Standard American English Voice Engine ----------
   let sharedVoiceAudio = null;
   let cachedVoices = [];
-  const audioStatusCache = Object.create(null);
+  let lockedAmericanVoice = null;
+  let speakSeq = 0;
 
   function refreshSpeechVoices() {
     if (typeof window.speechSynthesis === 'undefined') return;
@@ -18,26 +19,24 @@
     window.speechSynthesis.addEventListener('voiceschanged', refreshSpeechVoices);
   }
 
-  function pickBestAmericanVoice() {
+  function pickSingleAmericanVoice() {
+    if (lockedAmericanVoice) return lockedAmericanVoice;
     refreshSpeechVoices();
     const enOnly = cachedVoices.filter((v) => /^en[-_]/i.test(v.lang) && !/zh|chinese|mandarin|cantonese|taiwan|espeak/i.test(v.name + ' ' + v.lang));
     const usOnly = enOnly.filter((v) => /^en[-_]US/i.test(v.lang));
     const premiumPatterns = [
       /Google US English/i,
-      /Microsoft (Aria|Jenny|Guy|Ana|Andrew|Emma|Brian).*Natural/i,
+      /Microsoft (Aria|Jenny|Guy|Ana).*Natural/i,
       /Samantha/i,
       /Ava/i,
-      /Allison/i,
-      /Alex/i,
-      /Siri/i,
-      /Aaron/i,
-      /Nicky/i
+      /Alex/i
     ];
     for (const pat of premiumPatterns) {
       const hit = usOnly.find((v) => pat.test(v.name));
-      if (hit) return hit;
+      if (hit) { lockedAmericanVoice = hit; return hit; }
     }
-    return usOnly[0] || enOnly[0] || null;
+    lockedAmericanVoice = usOnly[0] || enOnly[0] || null;
+    return lockedAmericanVoice;
   }
 
   function speakViaSpeechSynthesis(text, rate = 0.92) {
@@ -48,8 +47,8 @@
       utter.lang = 'en-US';
       utter.rate = rate;
       utter.pitch = 1.0;
-      const best = pickBestAmericanVoice();
-      if (best) utter.voice = best;
+      const voice = pickSingleAmericanVoice();
+      if (voice) utter.voice = voice;
       window.speechSynthesis.speak(utter);
     } catch {}
   }
@@ -66,7 +65,6 @@
     refreshSpeechVoices();
     try {
       const audio = ensureVoiceAudio();
-      // Silent 1-frame WAV unlock for iOS Safari / Mobile Chrome
       if (!audio.dataset.unlocked) {
         audio.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
         audio.play().then(() => { audio.pause(); audio.dataset.unlocked = '1'; }).catch(() => {});
@@ -74,57 +72,40 @@
     } catch {}
   };
 
+  // Uses ONE single consistent American English studio voice for all 180 words (never mixes speakers!)
   window.speakEnglishWord = function (text, rate = 0.92) {
     if (!text) return;
     const clean = String(text).trim().toLowerCase();
     if (!clean) return;
 
-    const singleWord = /^[a-z]+$/i.test(clean);
-    const urls = [];
-    if (singleWord && audioStatusCache[clean] !== 'skip_gstatic') {
-      urls.push({ tag: 'gstatic', url: `https://ssl.gstatic.com/dictionary/static/sounds/20200429/${clean}--_us_1.mp3` });
-    }
-    if (audioStatusCache[clean] !== 'skip_all') {
-      urls.push({ tag: 'youdao', url: `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&type=2` });
-    }
-
-    if (!urls.length) {
-      speakViaSpeechSynthesis(clean, rate);
-      return;
+    const mySeq = ++speakSeq;
+    if (typeof window.speechSynthesis !== 'undefined') {
+      try { window.speechSynthesis.cancel(); } catch {}
     }
 
     const audio = ensureVoiceAudio();
-    let idx = 0;
+    const url = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&type=2`;
 
-    const tryNext = () => {
-      if (idx >= urls.length) {
-        audioStatusCache[clean] = 'skip_all';
+    try {
+      audio.pause();
+      audio.onended = null;
+      audio.onerror = () => {
+        if (mySeq !== speakSeq) return;
         speakViaSpeechSynthesis(clean, rate);
-        return;
+      };
+      audio.src = url;
+      audio.currentTime = 0;
+      audio.playbackRate = Math.max(0.85, Math.min(1.04, rate + 0.04));
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          if (mySeq !== speakSeq) return;
+          speakViaSpeechSynthesis(clean, rate);
+        });
       }
-      const current = urls[idx++];
-      try {
-        audio.pause();
-        audio.onended = null;
-        audio.onerror = () => {
-          if (current.tag === 'gstatic') audioStatusCache[clean] = 'skip_gstatic';
-          tryNext();
-        };
-        audio.src = current.url;
-        audio.playbackRate = Math.max(0.82, Math.min(1.05, rate + 0.06));
-        const p = audio.play();
-        if (p && typeof p.catch === 'function') {
-          p.catch(() => {
-            if (current.tag === 'gstatic') audioStatusCache[clean] = 'skip_gstatic';
-            tryNext();
-          });
-        }
-      } catch {
-        tryNext();
-      }
-    };
-
-    tryNext();
+    } catch {
+      if (mySeq === speakSeq) speakViaSpeechSynthesis(clean, rate);
+    }
   };
 
   // ---------- Realistic Weapon & Roblox Acoustic Synthesizer ----------
@@ -904,16 +885,16 @@
         const dist = 12.6 + (idx % 2) * 2.0;
         const bx = Math.max(-15, Math.min(15, this.player.x + fwdX * dist + rightX * lateral));
         const bz = Math.max(-15, Math.min(15, this.player.z + fwdZ * dist + rightZ * lateral));
-        const scale = isBoss && isCorrect ? 1.42 : 1.05;
-        const maxHp = isBoss && isCorrect ? 3 : 1;
-        const avatar = isBoss && isCorrect
-          ? BOSS_AVATAR
-          : ROBLOX_AVATARS[(idx + this.state.wordIndex * 2 + this.state.stageNumber) % ROBLOX_AVATARS.length];
-        const speedBase = isBoss ? 0.72 : Math.min(1.22, 0.7 + this.state.stageNumber * 0.08);
+        const scale = 1.05;
+        // High-HP disguised Boss on final wave (7 HP on Stage 1, scaling up to 12 HP on higher stages)
+        const maxHp = isBoss && isCorrect ? (7 + Math.min(5, (this.state.stageNumber - 1) * 2)) : 1;
+        // Boss blends in with normal Roblox avatars (never obviously golden or oversized!)
+        const avatar = ROBLOX_AVATARS[(idx + this.state.wordIndex * 2 + this.state.stageNumber) % ROBLOX_AVATARS.length];
+        const speedBase = Math.min(1.22, 0.72 + this.state.stageNumber * 0.08);
 
         return {
           id: `${this.state.stageNumber}-${this.state.wordIndex}-${idx}`,
-          word: wObj, isCorrect, isBoss: isBoss && isCorrect, dimmed: false,
+          word: wObj, isCorrect, isBoss: isBoss && isCorrect, bossRevealed: false, dimmed: false,
           x: bx, y: 0, z: bz, homeX: bx,
           vx: (idx % 2 === 0 ? 1 : -1) * speedBase,
           vz: (Math.random() - 0.5) * 0.3,
@@ -1223,9 +1204,17 @@
         this.hitFlash = 0.45;
 
         if (hit.hp > 0) {
+          const firstReveal = hit.isBoss && !hit.bossRevealed;
+          if (hit.isBoss) hit.bossRevealed = true;
           this.sfx.playCorrect(this.state.combo + 1);
-          this.spawnShatter(hit.x, 1.8 * hit.scale, hit.z, '#fde047', 12);
-          this.floatTexts.push({ x: endX, y: endY - 26, text: `再打 ${hit.hp} 下破盾！`, color: '#facc15', life: 0.9 });
+          this.spawnShatter(hit.x, 1.8 * hit.scale, hit.z, '#ef4444', 12);
+          this.floatTexts.push({
+            x: endX,
+            y: endY - 26,
+            text: firstReveal ? `💥 找到隱藏魔王！血量 ${hit.hp}/${hit.maxHp}` : `💥 魔王血量 ${hit.hp}/${hit.maxHp}`,
+            color: '#facc15',
+            life: 0.95
+          });
           return;
         }
 
@@ -1235,7 +1224,7 @@
 
         // Generous 🏆 Points (積分) earned directly for Weapon Armory redemption!
         const comboBonus = Math.min(60, (this.state.combo - 1) * 15);
-        const pts = (hit.isBoss ? 220 : 80) + comboBonus;
+        const pts = (hit.isBoss ? 260 : 80) + comboBonus;
         this.state.score += pts;
         this.state.pointsEarned += pts;
         this.state.stageWords.push(hit.word);
@@ -1244,7 +1233,13 @@
         this.sfx.playShatter();
         this.spawnShatter(hit.x, 1.6 * hit.scale, hit.z, hit.avatar.torso, hit.isBoss ? 28 : 16);
         this.spawnShatter(hit.x, 2.4 * hit.scale, hit.z, hit.avatar.head, 10);
-        this.floatTexts.push({ x: endX, y: endY - 22, text: `答對啦！+${pts} 積分 🏆`, color: '#4ade80', life: 1.1 });
+        this.floatTexts.push({
+          x: endX,
+          y: endY - 22,
+          text: hit.isBoss ? `🏆 擊敗魔王！+${pts} 積分` : `答對啦！+${pts} 積分 🏆`,
+          color: '#4ade80',
+          life: 1.1
+        });
 
         const matchedWord = hit.word;
         if (this.cb.onWordResult) {
@@ -1253,10 +1248,10 @@
             points: pts, combo: this.state.combo, isBoss: hit.isBoss
           });
         }
-        if (this.config.autoSpeak) window.speakEnglishWord(matchedWord.w, 0.92);
 
         this.state.wordIndex += 1;
         if (this.state.wordIndex >= this.state.wordsPerStage) {
+          if (this.config.autoSpeak) window.speakEnglishWord(matchedWord.w, 0.92);
           this.bots = [];
           this.sfx.playVictory();
           this.emitHud();
@@ -1736,17 +1731,11 @@
         this.pushBox(queue, bot.x + 0.68 * s, yb + 1.48 * s, bot.z + swing * 0.45, 0.38 * s, 0.46 * s, 0.40 * s, av.sleeves, cam, fov, { flash: fl, dimmed: dm });
         this.pushBox(queue, bot.x + 0.68 * s, yb + 0.98 * s, bot.z + swing * 0.55, 0.35 * s, 0.50 * s, 0.36 * s, av.arms, cam, fov, { flash: fl, dimmed: dm });
 
-        // Boss Golden Shoulder Pauldrons
-        if (bot.isBoss) {
-          this.pushBox(queue, bot.x - 0.74 * s, yb + 1.88 * s, bot.z, 0.46 * s, 0.24 * s, 0.56 * s, '#facc15', cam, fov, { flash: fl });
-          this.pushBox(queue, bot.x + 0.74 * s, yb + 1.88 * s, bot.z, 0.46 * s, 0.24 * s, 0.56 * s, '#facc15', cam, fov, { flash: fl });
-        }
-
         // Authentic Roblox Rounded Cylinder Head + Classic Face + Accessory!
         const bHead = this.pushRobloxHead(queue, bot, bot.x, yb + 2.02 * s, bot.z, s, cam, fov);
 
         if (!idleMode) {
-          const topAnchor = this.project(bot.x, yb + (bot.isBoss ? 3.75 : 3.35) * s, bot.z, cam, fov);
+          const topAnchor = this.project(bot.x, yb + 3.35 * s, bot.z, cam, fov);
           if (bTorso && topAnchor) {
             const boxes = [bL1, bL2, bTorso, bHead].filter(Boolean);
             const estHalfW = Math.max(52, bot.word.w.length * 7.4 + 22);
@@ -1867,12 +1856,13 @@
       for (const l of labels) {
         const { bot, x, z } = l;
         const isLocked = lockedBot === bot;
+        const showBossBar = bot.isBoss && bot.bossRevealed;
         const sc = Math.max(0.84, Math.min(1.26, 16.5 / z)) * (isLocked ? 1.12 : 1.0);
         const fontSize = Math.round(17 * sc);
         ctx.font = `900 ${fontSize}px system-ui, sans-serif`;
         const txt = bot.dimmed ? `${bot.word.w} (${bot.word.zh})` : bot.word.w;
         const bw = Math.max(82 * sc, ctx.measureText(txt).width + Math.round(28 * sc));
-        const bh = Math.round((bot.isBoss ? 40 : 32) * sc);
+        const bh = Math.round((showBossBar ? 42 : 32) * sc);
         let bx = x - bw * 0.5;
         let by = l.y - bh;
 
@@ -1887,23 +1877,23 @@
         if (bot.dimmed) ctx.globalAlpha = 0.55;
         ctx.fillStyle = 'rgba(15,23,42,0.35)';
         this.roundRect(ctx, bx, by + 3, bw, bh, 10 * sc); ctx.fill();
-        ctx.fillStyle = bot.isBoss ? '#fef08a' : isLocked ? '#dcfce7' : '#ffffff';
+        ctx.fillStyle = showBossBar ? '#fee2e2' : isLocked ? '#dcfce7' : '#ffffff';
         this.roundRect(ctx, bx, by, bw, bh, 10 * sc); ctx.fill();
-        ctx.strokeStyle = isLocked ? '#16a34a' : bot.isBoss ? '#d97706' : '#0f172a';
-        ctx.lineWidth = isLocked ? 3.5 : 2.2;
+        ctx.strokeStyle = isLocked ? '#16a34a' : showBossBar ? '#dc2626' : '#0f172a';
+        ctx.lineWidth = isLocked ? 3.5 : showBossBar ? 2.8 : 2.2;
         ctx.stroke();
 
-        ctx.fillStyle = bot.isBoss ? '#78350f' : '#0f172a';
+        ctx.fillStyle = showBossBar ? '#7f1d1d' : '#0f172a';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(txt, bx + bw * 0.5, by + (bot.isBoss ? bh * 0.40 : bh * 0.52));
+        ctx.fillText(txt, bx + bw * 0.5, by + (showBossBar ? bh * 0.38 : bh * 0.52));
 
-        if (bot.isBoss && bot.maxHp) {
+        if (showBossBar && bot.maxHp) {
           const barW = bw - 16 * sc;
-          ctx.fillStyle = 'rgba(120,53,15,0.25)';
-          ctx.fillRect(bx + 8 * sc, by + bh - 10 * sc, barW, 6 * sc);
-          ctx.fillStyle = '#ea580c';
-          ctx.fillRect(bx + 8 * sc, by + bh - 10 * sc, barW * (bot.hp / bot.maxHp), 6 * sc);
+          ctx.fillStyle = 'rgba(127,29,29,0.22)';
+          ctx.fillRect(bx + 8 * sc, by + bh - 11 * sc, barW, 6.5 * sc);
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(bx + 8 * sc, by + bh - 11 * sc, barW * (bot.hp / bot.maxHp), 6.5 * sc);
         }
         ctx.restore();
       }

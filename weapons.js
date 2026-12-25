@@ -259,7 +259,7 @@
       statPower: 100,
       statSpeed: 42,
       statMobility: 66,
-      desc: '軍綠槍身＋高倍十字狙擊鏡，三倍超高傷害，一槍直接秒殺黃金 Boss！'
+      desc: '軍綠槍身＋高倍十字狙擊鏡，三倍超高傷害，快速擊破高血量隱藏魔王！'
     },
     {
       id: 'cyber_katana',
@@ -284,7 +284,7 @@
       statPower: 88,
       statSpeed: 88,
       statMobility: 100,
-      desc: '傳說級光刃武士刀！最快移動速度，每次揮刀斬出炫目電光劍氣！'
+      desc: '傳說級光刃武士刀！最快移動速度＋超長刀刃距離，近戰斬擊雙倍傷害！'
     },
     {
       id: 'm134_minigun',
@@ -309,7 +309,7 @@
       statPower: 76,
       statSpeed: 100,
       statMobility: 60,
-      desc: '六管高速旋轉加特林機槍，全場最快極速射速，掃射超紓壓！'
+      desc: '六管高速旋轉加特林機槍，全場最快極速射速，狂掃高血量魔王超紓壓！'
     },
     {
       id: 'railgun_omega',
@@ -334,7 +334,7 @@
       statPower: 100,
       statSpeed: 74,
       statMobility: 78,
-      desc: '終極滿分神武！雙軌電磁光束＋三倍傷害一發破 Boss，單字大師象徵！'
+      desc: '終極滿分神武！雙軌電磁光束＋三倍重砲傷害，高血量魔王剋星！'
     }
   ];
 

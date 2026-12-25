@@ -291,11 +291,11 @@
       promptMain.textContent = target.zh;
       promptSub.textContent = hud.hintRevealed ? `${target.ex} · 首字母「${target.w[0].toUpperCase()}」` : target.ex;
     } else {
-      promptMain.textContent = hud.isBossWave ? `👑 BOSS：${target.zh}` : target.zh;
+      promptMain.textContent = hud.isBossWave ? `👑 隱藏魔王：${target.zh}` : target.zh;
       promptSub.textContent = hud.hintRevealed
         ? `提示：${target.w[0].toUpperCase()}${'_'.repeat(Math.max(1, target.w.length - 1))}  ${target.ipa}`
         : hud.isBossWave
-          ? '攻擊第 10 題黃金 Boss 單字巨人過關！'
+          ? '🕵️ 魔王偽裝在人群裡！找出正確英文連打牠就過關！'
           : engine.weapon.isMelee ? '走近機器人再按 ⚔️ 貼身揮刀！（遠距離請切 [1] 🔫 槍枝）' : '點機器人或按 🔥 射擊正確英文！';
     }
   }
