@@ -1,135 +1,447 @@
 (function () {
   'use strict';
 
-  // ===== ROBLOX BLASTER SHOP =====
-  window.BLOX_WEAPONS = [
-    { id: 'noob_blaster', name: '經典積木槍', cost: 0, bodyColor: '#2563eb', accentColor: '#facc15', glowColor: '#38bdf8', beamColor: '#38bdf8', fireRate: 210, damage: 1, pitch: 660, desc: '超好上手的經典藍黃雷射槍！' },
-    { id: 'neon_carbine', name: '霓虹閃電槍', cost: 120, bodyColor: '#312e81', accentColor: '#f472b6', glowColor: '#22d3ee', beamColor: '#f472b6', fireRate: 165, damage: 1, pitch: 840, desc: '炫彩霓虹雷射，連射速度超快！' },
-    { id: 'emerald_rail', name: '翡翠狙擊砲', cost: 260, bodyColor: '#065f46', accentColor: '#34d399', glowColor: '#a7f3d0', beamColor: '#10b981', fireRate: 230, damage: 2, pitch: 460, desc: '打 Boss 單字巨人雙倍傷害！' },
-    { id: 'blaze_smg', name: '火焰連發槍', cost: 420, bodyColor: '#9a3412', accentColor: '#fb923c', glowColor: '#fde047', beamColor: '#f97316', fireRate: 130, damage: 1, pitch: 920, desc: '超猛火焰連射，手感爽快！' },
-    { id: 'golden_dominus', name: '黃金王者砲', cost: 680, bodyColor: '#b45309', accentColor: '#fde047', glowColor: '#e879f9', beamColor: '#facc15', fireRate: 160, damage: 2, pitch: 560, desc: '黃金傳說武器，雙倍破盾又超帥！' }
-  ];
+  // ---------- 3-Tier Standard American English Pronunciation Engine ----------
+  let sharedVoiceAudio = null;
+  let cachedVoices = [];
+  const audioStatusCache = Object.create(null);
 
-  // ===== CHEERFUL WEB AUDIO SYNTHESIZER =====
-  class SoundFX {
-    constructor() { this.ctx = null; this.muted = false; }
-    ensure() {
-      if (this.muted) return null;
-      if (!this.ctx) {
-        const C = window.AudioContext || window.webkitAudioContext;
-        if (C) this.ctx = new C();
-      }
-      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-      return this.ctx;
-    }
-    playCountdown(go = false) {
-      const c = this.ensure(); if (!c) return;
-      const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
-      o.type = 'triangle'; o.frequency.setValueAtTime(go ? 880 : 440, t);
-      if (go) o.frequency.exponentialRampToValueAtTime(1174.66, t + 0.18);
-      g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + (go ? 0.28 : 0.16));
-      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + (go ? 0.3 : 0.18));
-    }
-    playLaser(f = 680) {
-      const c = this.ensure(); if (!c) return;
-      const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
-      o.type = 'triangle'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(140, f * 0.28), t + 0.1);
-      g.gain.setValueAtTime(0.11, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
-      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.12);
-    }
-    playCorrect(cb = 1) {
-      const c = this.ensure(); if (!c) return;
-      const n = c.currentTime, b = Math.min(cb, 8) * 30;
-      [523.25 + b, 659.25 + b, 783.99 + b, 1046.5 + b].forEach((f, i) => {
-        const o = c.createOscillator(), g = c.createGain(), t = n + i * 0.045;
-        o.type = 'triangle'; o.frequency.setValueAtTime(f, t);
-        g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-        o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.16);
-      });
-    }
-    playWrong() {
-      const c = this.ensure(); if (!c) return;
-      const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
-      o.type = 'sine'; o.frequency.setValueAtTime(240, t); o.frequency.linearRampToValueAtTime(160, t + 0.18);
-      g.gain.setValueAtTime(0.11, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.21);
-    }
-    playJump() {
-      const c = this.ensure(); if (!c) return;
-      const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
-      o.type = 'sine'; o.frequency.setValueAtTime(260, t); o.frequency.exponentialRampToValueAtTime(580, t + 0.12);
-      g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
-      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.14);
-    }
-    playShatter() {
-      const c = this.ensure(); if (!c) return;
-      const n = c.currentTime;
-      [380, 290, 200].forEach((f, i) => {
-        const o = c.createOscillator(), g = c.createGain(), t = n + i * 0.028;
-        o.type = 'square'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(80, t + 0.1);
-        g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
-        o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.12);
-      });
-    }
-    playVictory() {
-      const c = this.ensure(); if (!c) return;
-      const n = c.currentTime;
-      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
-        const o = c.createOscillator(), g = c.createGain(), t = n + i * 0.08;
-        o.type = 'triangle'; o.frequency.setValueAtTime(f, t);
-        g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-        o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.36);
-      });
-    }
-    playBoss() {
-      const c = this.ensure(); if (!c) return;
-      const n = c.currentTime;
-      [261.63, 329.63, 392.0, 523.25].forEach((f, i) => {
-        const o = c.createOscillator(), g = c.createGain(), t = n + i * 0.08;
-        o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t);
-        g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-        o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.24);
-      });
-    }
+  function refreshSpeechVoices() {
+    if (typeof window.speechSynthesis === 'undefined') return;
+    try {
+      const list = window.speechSynthesis.getVoices();
+      if (list && list.length) cachedVoices = list;
+    } catch {}
+  }
+  refreshSpeechVoices();
+  if (typeof window.speechSynthesis !== 'undefined' && window.speechSynthesis.addEventListener) {
+    window.speechSynthesis.addEventListener('voiceschanged', refreshSpeechVoices);
   }
 
-  window.speakEnglishWord = function speakEnglishWord(text, rate = 0.9) {
+  function pickBestAmericanVoice() {
+    refreshSpeechVoices();
+    const enOnly = cachedVoices.filter((v) => /^en[-_]/i.test(v.lang) && !/zh|chinese|mandarin|cantonese|taiwan|espeak/i.test(v.name + ' ' + v.lang));
+    const usOnly = enOnly.filter((v) => /^en[-_]US/i.test(v.lang));
+    const premiumPatterns = [
+      /Google US English/i,
+      /Microsoft (Aria|Jenny|Guy|Ana|Andrew|Emma|Brian).*Natural/i,
+      /Samantha/i,
+      /Ava/i,
+      /Allison/i,
+      /Alex/i,
+      /Siri/i,
+      /Aaron/i,
+      /Nicky/i
+    ];
+    for (const pat of premiumPatterns) {
+      const hit = usOnly.find((v) => pat.test(v.name));
+      if (hit) return hit;
+    }
+    return usOnly[0] || enOnly[0] || null;
+  }
+
+  function speakViaSpeechSynthesis(text, rate = 0.92) {
     if (!text || typeof window.speechSynthesis === 'undefined') return;
     try {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = 'en-US';
       utter.rate = rate;
-      utter.pitch = 1.04;
-      const voices = window.speechSynthesis.getVoices() || [];
-      const preferred =
-        voices.find((v) => /en-US/i.test(v.lang) && /Google|Samantha|Microsoft|Alex/i.test(v.name)) ||
-        voices.find((v) => /en-US/i.test(v.lang)) ||
-        voices.find((v) => /^en/i.test(v.lang));
-      if (preferred) utter.voice = preferred;
+      utter.pitch = 1.0;
+      const best = pickBestAmericanVoice();
+      if (best) utter.voice = best;
       window.speechSynthesis.speak(utter);
+    } catch {}
+  }
+
+  function ensureVoiceAudio() {
+    if (!sharedVoiceAudio) {
+      sharedVoiceAudio = new Audio();
+      sharedVoiceAudio.preload = 'auto';
+      sharedVoiceAudio.crossOrigin = 'anonymous';
+    }
+    return sharedVoiceAudio;
+  }
+
+  window.unlockVoiceAudio = function () {
+    refreshSpeechVoices();
+    try {
+      const audio = ensureVoiceAudio();
+      // Silent 1-frame WAV unlock for iOS Safari / Mobile Chrome
+      if (!audio.dataset.unlocked) {
+        audio.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+        audio.play().then(() => { audio.pause(); audio.dataset.unlocked = '1'; }).catch(() => {});
+      }
     } catch {}
   };
 
+  window.speakEnglishWord = function (text, rate = 0.92) {
+    if (!text) return;
+    const clean = String(text).trim().toLowerCase();
+    if (!clean) return;
+
+    const singleWord = /^[a-z]+$/i.test(clean);
+    const urls = [];
+    if (singleWord && audioStatusCache[clean] !== 'skip_gstatic') {
+      urls.push({ tag: 'gstatic', url: `https://ssl.gstatic.com/dictionary/static/sounds/20200429/${clean}--_us_1.mp3` });
+    }
+    if (audioStatusCache[clean] !== 'skip_all') {
+      urls.push({ tag: 'youdao', url: `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&type=2` });
+    }
+
+    if (!urls.length) {
+      speakViaSpeechSynthesis(clean, rate);
+      return;
+    }
+
+    const audio = ensureVoiceAudio();
+    let idx = 0;
+
+    const tryNext = () => {
+      if (idx >= urls.length) {
+        audioStatusCache[clean] = 'skip_all';
+        speakViaSpeechSynthesis(clean, rate);
+        return;
+      }
+      const current = urls[idx++];
+      try {
+        audio.pause();
+        audio.onended = null;
+        audio.onerror = () => {
+          if (current.tag === 'gstatic') audioStatusCache[clean] = 'skip_gstatic';
+          tryNext();
+        };
+        audio.src = current.url;
+        audio.playbackRate = Math.max(0.82, Math.min(1.05, rate + 0.06));
+        const p = audio.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            if (current.tag === 'gstatic') audioStatusCache[clean] = 'skip_gstatic';
+            tryNext();
+          });
+        }
+      } catch {
+        tryNext();
+      }
+    };
+
+    tryNext();
+  };
+
+  // ---------- Realistic Weapon & Roblox Acoustic Synthesizer ----------
+  class SoundFX {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+      this.noiseBuf = null;
+    }
+
+    ensure() {
+      if (this.muted) return null;
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      if (this.ctx && !this.noiseBuf) {
+        const len = this.ctx.sampleRate * 0.4;
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        this.noiseBuf = buf;
+      }
+      return this.ctx;
+    }
+
+    playNoiseBurst(ctx, startTime, duration, filterFreq, q, gainAmt, filterType = 'bandpass') {
+      if (!this.noiseBuf) return;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const flt = ctx.createBiquadFilter();
+      flt.type = filterType;
+      flt.frequency.setValueAtTime(filterFreq, startTime);
+      flt.Q.setValueAtTime(q, startTime);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(gainAmt, startTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+      src.connect(flt);
+      flt.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(startTime);
+      src.stop(startTime + duration + 0.02);
+    }
+
+    playWeapon(profile) {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      if (profile === 'knife' || profile === 'karambit' || profile === 'katana') {
+        // Metallic blade SHING + sharp air slash WHOOSH
+        const baseFreq = profile === 'katana' ? 2400 : profile === 'karambit' ? 3100 : 2700;
+        this.playNoiseBurst(ctx, now, 0.14, baseFreq, 2.2, 0.16, 'highpass');
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(baseFreq * 0.85, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.45, now + 0.09);
+        g.gain.setValueAtTime(0.08, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.17);
+        return;
+      }
+
+      if (profile === 'railgun') {
+        this.playNoiseBurst(ctx, now, 0.22, 1800, 1.5, 0.18, 'bandpass');
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(1100, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.22);
+        g.gain.setValueAtTime(0.14, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+        return;
+      }
+
+      if (profile === 'shotgun') {
+        this.playNoiseBurst(ctx, now, 0.24, 650, 0.8, 0.28, 'lowpass');
+        const kick = ctx.createOscillator();
+        const kg = ctx.createGain();
+        kick.type = 'triangle';
+        kick.frequency.setValueAtTime(175, now);
+        kick.frequency.exponentialRampToValueAtTime(42, now + 0.18);
+        kg.gain.setValueAtTime(0.24, now);
+        kg.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        kick.connect(kg);
+        kg.connect(ctx.destination);
+        kick.start(now);
+        kick.stop(now + 0.21);
+        // Subtle pump-action chk-chk click
+        this.playNoiseBurst(ctx, now + 0.19, 0.05, 2200, 4, 0.06, 'bandpass');
+        return;
+      }
+
+      if (profile === 'sniper' || profile === 'deagle') {
+        const dur = profile === 'sniper' ? 0.28 : 0.19;
+        this.playNoiseBurst(ctx, now, dur, profile === 'sniper' ? 1100 : 1400, 0.9, 0.26, 'lowpass');
+        const boom = ctx.createOscillator();
+        const bg = ctx.createGain();
+        boom.type = 'sawtooth';
+        boom.frequency.setValueAtTime(profile === 'sniper' ? 210 : 250, now);
+        boom.frequency.exponentialRampToValueAtTime(40, now + dur);
+        bg.gain.setValueAtTime(0.2, now);
+        bg.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        boom.connect(bg);
+        bg.connect(ctx.destination);
+        boom.start(now);
+        boom.stop(now + dur + 0.02);
+        return;
+      }
+
+      // Pistol / SMG / Rifle / AK / Minigun crisp tactical gunshot
+      const freq = profile === 'ak' ? 920 : profile === 'minigun' ? 1050 : profile === 'smg' ? 1950 : profile === 'rifle' ? 1450 : 1650;
+      const dur = profile === 'minigun' ? 0.07 : profile === 'smg' ? 0.08 : 0.12;
+      this.playNoiseBurst(ctx, now, dur, freq, 1.1, profile === 'ak' ? 0.22 : 0.17, 'bandpass');
+      const punch = ctx.createOscillator();
+      const pg = ctx.createGain();
+      punch.type = 'triangle';
+      punch.frequency.setValueAtTime(profile === 'ak' ? 210 : 260, now);
+      punch.frequency.exponentialRampToValueAtTime(65, now + dur);
+      pg.gain.setValueAtTime(0.14, now);
+      pg.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      punch.connect(pg);
+      pg.connect(ctx.destination);
+      punch.start(now);
+      punch.stop(now + dur + 0.01);
+    }
+
+    playCountdown(isGo) {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(isGo ? 880 : 440, now);
+      if (isGo) osc.frequency.exponentialRampToValueAtTime(1174.66, now + 0.18);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + (isGo ? 0.28 : 0.16));
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + (isGo ? 0.3 : 0.18));
+    }
+
+    playCorrect(combo = 1) {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const boost = Math.min(combo, 8) * 28;
+      [523.25 + boost, 659.25 + boost, 783.99 + boost, 1046.5 + boost].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const t = now + idx * 0.045;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.12, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.16);
+      });
+    }
+
+    playWrong() {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(230, now);
+      osc.frequency.linearRampToValueAtTime(150, now + 0.18);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.21);
+    }
+
+    playJump() {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(260, now);
+      osc.frequency.exponentialRampToValueAtTime(580, now + 0.12);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.14);
+    }
+
+    playShatter() {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      [380, 290, 200].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const t = now + idx * 0.028;
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(freq, t);
+        osc.frequency.exponentialRampToValueAtTime(80, t + 0.1);
+        gain.gain.setValueAtTime(0.055, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.12);
+      });
+    }
+
+    playVictory() {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const t = now + idx * 0.08;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.14, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.36);
+      });
+    }
+
+    playBoss() {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      [261.63, 329.63, 392.0, 523.25].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const t = now + idx * 0.08;
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.07, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.24);
+      });
+    }
+  }
+
   function shadeHex(hex, factor) {
-    const clean = hex.replace('#', '');
-    const num = parseInt(clean, 16);
+    const num = parseInt(hex.replace('#', ''), 16);
     const r = Math.min(255, Math.max(0, Math.round(((num >> 16) & 255) * factor)));
     const g = Math.min(255, Math.max(0, Math.round(((num >> 8) & 255) * factor)));
     const b = Math.min(255, Math.max(0, Math.round((num & 255) * factor)));
     return `rgb(${r},${g},${b})`;
   }
 
-  const BOT_SKINS = [
-    { head: '#facc15', torso: '#2563eb', arms: '#facc15', legs: '#22c55e', face: ':D' },
-    { head: '#fed7aa', torso: '#ef4444', arms: '#fca5a5', legs: '#1e293b', face: '^_^' },
-    { head: '#e0f2fe', torso: '#06b6d4', arms: '#38bdf8', legs: '#0f172a', face: 'O_O' },
-    { head: '#fef08a', torso: '#a855f7', arms: '#d8b4fe', legs: '#312e81', face: ':P' },
-    { head: '#fde68a', torso: '#10b981', arms: '#6ee7b7', legs: '#064e3b', face: 'B)' },
-    { head: '#ffedd5', torso: '#f97316', arms: '#fdba74', legs: '#431407', face: '>:)' }
+  // Authentic Iconic Roblox Avatar Presets (Noob, Bacon Hair, Spec-Ops, Gamer, Ninja, Builder)
+  const ROBLOX_AVATARS = [
+    {
+      style: 'noob_cap',
+      head: '#fde047', torso: '#2563eb', arms: '#fde047', sleeves: '#2563eb', legs: '#65a30d', shoes: '#1e293b',
+      accessory: 'cap', accColor: '#ef4444', face: 'smile', emblem: 'R'
+    },
+    {
+      style: 'bacon_hair',
+      head: '#fed7aa', torso: '#334155', arms: '#fed7aa', sleeves: '#1d4ed8', legs: '#1e293b', shoes: '#0f172a',
+      accessory: 'bacon', accColor: '#78350f', face: 'winning', emblem: '★'
+    },
+    {
+      style: 'spec_ops',
+      head: '#fde68a', torso: '#3f6212', arms: '#365314', sleeves: '#3f6212', legs: '#1e293b', shoes: '#0f172a',
+      accessory: 'helmet', accColor: '#1f2937', face: 'shades', emblem: '⚡'
+    },
+    {
+      style: 'gamer_hoodie',
+      head: '#ffedd5', torso: '#7c3aed', arms: '#ffedd5', sleeves: '#6d28d9', legs: '#1e1b4b', shoes: '#38bdf8',
+      accessory: 'headphones', accColor: '#22d3ee', face: 'chill', emblem: '🎮'
+    },
+    {
+      style: 'ninja_blox',
+      head: '#fef08a', torso: '#0f172a', arms: '#1e293b', sleeves: '#0f172a', legs: '#0f172a', shoes: '#b91c1c',
+      accessory: 'headband', accColor: '#ef4444', face: 'determined', emblem: '⚔'
+    },
+    {
+      style: 'builder_man',
+      head: '#fde047', torso: '#ea580c', arms: '#fde047', sleeves: '#c2410c', legs: '#1d4ed8', shoes: '#451a03',
+      accessory: 'hardhat', accColor: '#facc15', face: 'wink', emblem: 'B'
+    }
   ];
 
-  // ===== RESPONSIVE KID-FRIENDLY ROBLOX 3D ENGINE =====
+  const BOSS_AVATAR = {
+    style: 'golden_dominus',
+    head: '#fde047', torso: '#b45309', arms: '#facc15', sleeves: '#92400e', legs: '#451a03', shoes: '#facc15',
+    accessory: 'dominus', accColor: '#facc15', face: 'boss', emblem: '👑'
+  };
+
   class BloxArenaEngine {
     constructor(canvas, callbacks) {
       this.canvas = canvas;
@@ -145,16 +457,9 @@
       this.lastTime = 0;
 
       this.player = {
-        x: 0,
-        y: 1.85,
-        z: -11,
-        vy: 0,
-        yaw: 0,
-        pitch: -0.02,
-        grounded: true,
-        aiming: false,
-        adsFactor: 0,
-        walkCycle: 0
+        x: 0, y: 1.85, z: -11,
+        vy: 0, yaw: 0, pitch: -0.02,
+        grounded: true, aiming: false, adsFactor: 0, walkCycle: 0
       };
 
       this.keys = Object.create(null);
@@ -163,6 +468,7 @@
       this.triggerHeld = false;
       this.touchControlsActive = false;
       this.lastInputWasTouch = false;
+
       this.mouseX = 0;
       this.mouseY = 0;
       this.hasMousePos = false;
@@ -171,7 +477,6 @@
       this.mouseDownY = 0;
       this.mouseDragMoved = false;
 
-      // Multi-touch right-side drag-to-aim + quick tap-to-shoot
       this.lookTouchId = null;
       this.lookLastX = 0;
       this.lookLastY = 0;
@@ -179,9 +484,17 @@
       this.lookStartY = 0;
       this.lookStartTime = 0;
 
-      this.weapon = window.BLOX_WEAPONS[0];
+      this.weapon = (window.BLOX_WEAPONS && window.BLOX_WEAPONS[0]) || {
+        id: 'glock_tactical', name: 'M9 戰術手槍', type: 'pistol', isMelee: false,
+        damage: 1, fireRate: 210, moveBoost: 1.0, pellets: 1, scopeStyle: 'iron',
+        soundProfile: 'pistol', bodyColor: '#334155', secondaryColor: '#1e293b',
+        accentColor: '#94a3b8', glowColor: '#38bdf8', beamColor: '#fde047'
+      };
       this.lastFireAt = 0;
       this.recoil = 0;
+      this.slashAnim = 0;
+      this.slashDir = 1;
+      this.minigunSpin = 0;
       this.muzzleFlash = 0;
       this.damageFlash = 0;
       this.hitFlash = 0;
@@ -190,49 +503,7 @@
       this.screenShake = 0;
 
       this.arenaSize = 20;
-      this.obstacles = this.buildArenaObstacles();
-      this.skyline = this.buildSkyline();
-      this.clouds = this.buildClouds();
-      this.bots = [];
-      this.beams = [];
-      this.particles = [];
-      this.floatTexts = [];
-      this.jumpPads = [
-        { x: -8.5, z: -2, r: 1.8 },
-        { x: 8.5, z: -2, r: 1.8 },
-        { x: 0, z: 6, r: 2.0 }
-      ];
-
-      this.config = { grade: 'elem', topic: 'all', mode: 'arena', autoSpeak: true, stageNumber: 1, wordsPerStage: 5 };
-      this.state = {
-        stageNumber: 1,
-        wordIndex: 0,
-        wordsPerStage: 5,
-        stageWords: [],
-        score: 0,
-        coinsEarned: 0,
-        hp: 5,
-        maxHp: 5,
-        combo: 0,
-        maxCombo: 0,
-        correctCount: 0,
-        shotCount: 0,
-        targetWord: null,
-        isBossWave: false,
-        hintRevealed: false,
-        waveTimer: 0
-      };
-
-      this.offscreenLeft = false;
-      this.offscreenRight = false;
-
-      this.bindEvents();
-      this.resize();
-      this.startIdleLoop();
-    }
-
-    buildArenaObstacles() {
-      return [
+      this.obstacles = [
         { x: -16, y: 0, z: 15, w: 3.4, h: 6.8, d: 3.4, color: '#ef4444' },
         { x: 16, y: 0, z: 15, w: 3.4, h: 6.8, d: 3.4, color: '#3b82f6' },
         { x: -16, y: 0, z: -15, w: 3.4, h: 5.2, d: 3.4, color: '#eab308' },
@@ -243,22 +514,52 @@
         { x: 5.2, y: 0, z: 18.8, w: 2.0, h: 5.0, d: 1.8, color: '#475569' },
         { x: 0, y: 4.6, z: 18.8, w: 12.4, h: 1.4, d: 2.0, color: '#38bdf8' }
       ];
-    }
-
-    buildSkyline() {
-      const colors = ['#60a5fa', '#818cf8', '#38bdf8', '#93c5fd', '#a5b4fc'];
-      return Array.from({ length: 14 }, (_, i) => {
-        const ang = (i / 14) * Math.PI * 2;
+      const skyColors = ['#60a5fa', '#818cf8', '#38bdf8', '#93c5fd', '#a5b4fc'];
+      this.skyline = Array.from({ length: 14 }, (_, i) => {
+        const angle = (i / 14) * Math.PI * 2;
         const dist = 40 + (i % 3) * 6;
-        return { x: Math.cos(ang) * dist, y: 0, z: Math.sin(ang) * dist, w: 5 + (i % 4) * 2, h: 9 + (i % 5) * 3.5, d: 5 + ((i + 1) % 3) * 2, color: colors[i % colors.length] };
+        return {
+          x: Math.cos(angle) * dist, y: 0, z: Math.sin(angle) * dist,
+          w: 5 + (i % 4) * 2, h: 9 + (i % 5) * 3.5, d: 5 + ((i + 1) % 3) * 2,
+          color: skyColors[i % skyColors.length]
+        };
       });
-    }
-
-    buildClouds() {
-      return Array.from({ length: 9 }, (_, i) => ({
-        x: -42 + i * 10 + (Math.random() * 4 - 2), y: 16 + Math.random() * 6, z: 16 + Math.random() * 26,
-        w: 4.8 + Math.random() * 3.2, h: 1.2 + Math.random() * 0.5, d: 2.4 + Math.random() * 1.8, speed: 0.35 + Math.random() * 0.4
+      this.clouds = Array.from({ length: 9 }, (_, i) => ({
+        x: -42 + i * 10 + (Math.random() * 4 - 2),
+        y: 16 + Math.random() * 6,
+        z: 16 + Math.random() * 26,
+        w: 4.8 + Math.random() * 3.2,
+        h: 1.2 + Math.random() * 0.5,
+        d: 2.4 + Math.random() * 1.8,
+        speed: 0.35 + Math.random() * 0.4
       }));
+
+      this.bots = [];
+      this.beams = [];
+      this.slashes = [];
+      this.shells = [];
+      this.particles = [];
+      this.floatTexts = [];
+      this.jumpPads = [
+        { x: -8.5, z: -2, r: 1.8 },
+        { x: 8.5, z: -2, r: 1.8 },
+        { x: 0, z: 6, r: 2.0 }
+      ];
+
+      this.config = { grade: 'elem', topic: 'all', mode: 'arena', autoSpeak: true, stageNumber: 1, wordsPerStage: 5 };
+      this.state = {
+        stageNumber: 1, wordIndex: 0, wordsPerStage: 5, stageWords: [],
+        score: 0, pointsEarned: 0, hp: 5, maxHp: 5, combo: 0, maxCombo: 0,
+        correctCount: 0, shotCount: 0, targetWord: null, isBossWave: false,
+        hintRevealed: false, waveTimer: 0
+      };
+
+      this.offscreenLeft = false;
+      this.offscreenRight = false;
+
+      this.bindEvents();
+      this.resize();
+      this.startIdleLoop();
     }
 
     startIdleLoop() {
@@ -278,9 +579,6 @@
         setTimeout(() => this.resize(), 120);
         setTimeout(() => this.resize(), 360);
       });
-      window.addEventListener('themechange', () => {
-        if (!this.running) this.renderScene(true);
-      });
 
       window.addEventListener('keydown', (e) => {
         if (!this.running || this.countdownActive) return;
@@ -291,25 +589,24 @@
         else if (e.code === 'KeyR') this.replayTargetAudio();
         else if (e.code === 'KeyQ') this.revealHint();
         else if (e.code === 'KeyP') this.togglePause();
+        else if (e.code === 'Digit1' || e.code === 'Digit2') {
+          if (this.cb.onQuickSwapWeapon) this.cb.onQuickSwapWeapon();
+        }
       });
       window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
 
-      // Mouse: hover aims crosshair cleanly; click shoots immediately; drag pans 3D camera!
       this.canvas.addEventListener('mousemove', (e) => {
         const rect = this.canvas.getBoundingClientRect();
         this.mouseX = e.clientX - rect.left;
         this.mouseY = e.clientY - rect.top;
         this.hasMousePos = true;
         this.lastInputWasTouch = false;
-
         if (!this.running || this.paused || this.countdownActive) return;
         if (this.isMouseDragging) {
           if (Math.hypot(e.clientX - this.mouseDownX, e.clientY - this.mouseDownY) > 7) {
             this.mouseDragMoved = true;
           }
-          if (this.mouseDragMoved) {
-            this.addLookDelta(e.movementX * 0.9, e.movementY * 0.9);
-          }
+          if (this.mouseDragMoved) this.addLookDelta(e.movementX * 0.9, e.movementY * 0.9);
         }
       });
 
@@ -320,19 +617,13 @@
         this.mouseY = e.clientY - rect.top;
         this.hasMousePos = true;
         this.lastInputWasTouch = false;
-
         this.isMouseDragging = true;
         this.mouseDownX = e.clientX;
         this.mouseDownY = e.clientY;
         this.mouseDragMoved = false;
-
-        // Immediate responsive shot on left-click directly over a bot!
-        if (e.button === 0) {
-          const hovered = this.findBotAt(this.mouseX, this.mouseY, 32);
-          if (hovered) {
-            this.fire(this.mouseX, this.mouseY);
-            this.isMouseDragging = false;
-          }
+        if (e.button === 0 && this.findBotAt(this.mouseX, this.mouseY, 34)) {
+          this.fire(this.mouseX, this.mouseY);
+          this.isMouseDragging = false;
         }
       });
 
@@ -340,14 +631,13 @@
         if (!this.isMouseDragging) return;
         const wasDrag = this.mouseDragMoved;
         this.isMouseDragging = false;
-        // Quick click on empty area still fires a beam for crisp feedback
         if (!wasDrag && e.button === 0 && this.running && !this.paused && !this.countdownActive) {
           this.fire(this.mouseX, this.mouseY);
         }
       });
       this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-      // Touch on canvas: drag pans camera smoothly; quick tap shoots tapped bot immediately!
+      // Touch on canvas: drag pans camera smoothly; quick tap shoots/slashes tapped bot immediately
       this.canvas.addEventListener('touchstart', (e) => {
         if (!this.running || this.paused || this.countdownActive) return;
         this.lastInputWasTouch = true;
@@ -401,11 +691,7 @@
 
     unlockAudio() {
       this.sfx.ensure();
-      if (typeof window.speechSynthesis !== 'undefined') {
-        try {
-          window.speechSynthesis.getVoices();
-        } catch {}
-      }
+      if (window.unlockVoiceAudio) window.unlockVoiceAudio();
     }
 
     setJoystick(x, y) {
@@ -416,7 +702,7 @@
     addLookDelta(dx, dy) {
       if (!this.running || this.paused || this.countdownActive) return;
       const locked = this.findBotAt(this.width * 0.5, this.height * 0.5, 48);
-      const mult = (this.player.aiming ? 0.5 : 1.0) * (locked ? 0.58 : 1.0);
+      const mult = (this.player.aiming ? 0.45 : 1.0) * (locked ? 0.58 : 1.0);
       this.player.yaw += dx * 0.0046 * mult;
       this.player.pitch = Math.max(-0.32, Math.min(0.32, this.player.pitch - dy * 0.0032 * mult));
     }
@@ -426,9 +712,7 @@
       this.player.yaw += dir * 0.55;
     }
 
-    setTouchControlsActive(active) {
-      this.touchControlsActive = !!active;
-    }
+    setTouchControlsActive(active) { this.touchControlsActive = !!active; }
 
     setTriggerHeld(held) {
       this.triggerHeld = !!held;
@@ -438,12 +722,13 @@
       }
     }
 
-    setAiming(aiming) {
-      this.player.aiming = !!aiming;
+    setAiming(aim) {
+      this.player.aiming = this.weapon.isMelee ? false : !!aim;
       if (this.cb.onAimChange) this.cb.onAimChange(this.player.aiming);
     }
 
     toggleAiming() {
+      if (this.weapon.isMelee) return;
       this.setAiming(!this.player.aiming);
     }
 
@@ -464,7 +749,12 @@
       if (!this.running) this.renderScene(true);
     }
 
-    setWeapon(w) { if (w) this.weapon = w; }
+    setWeapon(wp) {
+      if (!wp) return;
+      this.weapon = wp;
+      if (wp.isMelee && this.player.aiming) this.setAiming(false);
+    }
+
     setMuted(m) { this.sfx.muted = !!m; }
 
     togglePause() {
@@ -484,44 +774,33 @@
 
     replayTargetAudio() {
       if (this.state.targetWord) {
-        window.speakEnglishWord(this.state.targetWord.w, this.state.targetWord.grade === 'elem' ? 0.88 : 0.94);
+        window.speakEnglishWord(this.state.targetWord.w, this.state.targetWord.grade === 'elem' ? 0.9 : 0.94);
       }
     }
 
     revealHint() {
-      if (!this.running || this.paused || !this.state.targetWord) return;
-      if (!this.state.hintRevealed) {
-        this.state.hintRevealed = true;
-        this.emitHud();
-      }
+      if (!this.running || this.paused || !this.state.targetWord || this.state.hintRevealed) return;
+      this.state.hintRevealed = true;
+      this.emitHud();
     }
 
-    startStage(options) {
-      this.config = Object.assign({}, this.config, options || {});
+    startStage(opts) {
+      this.config = Object.assign({}, this.config, opts || {});
       if (this.idleRafId) cancelAnimationFrame(this.idleRafId);
 
       this.player = { x: 0, y: 1.85, z: -11, vy: 0, yaw: 0, pitch: -0.02, grounded: true, aiming: false, adsFactor: 0, walkCycle: 0 };
       this.state = {
         stageNumber: this.config.stageNumber || 1,
-        wordIndex: 0,
-        wordsPerStage: 5,
-        stageWords: [],
-        score: 0,
-        coinsEarned: 0,
-        hp: 5,
-        maxHp: 5,
-        combo: 0,
-        maxCombo: 0,
-        correctCount: 0,
-        shotCount: 0,
-        targetWord: null,
-        isBossWave: false,
-        hintRevealed: false,
-        waveTimer: 0
+        wordIndex: 0, wordsPerStage: 5, stageWords: [],
+        score: 0, pointsEarned: 0, hp: 5, maxHp: 5, combo: 0, maxCombo: 0,
+        correctCount: 0, shotCount: 0, targetWord: null, isBossWave: false,
+        hintRevealed: false, waveTimer: 0
       };
 
       this.bots = [];
       this.beams = [];
+      this.slashes = [];
+      this.shells = [];
       this.particles = [];
       this.floatTexts = [];
       this.paused = false;
@@ -541,21 +820,20 @@
       };
       this.rafId = requestAnimationFrame(tick);
 
-      // Fast, snappy 3-2-1-GO!
-      ['3', '2', '1', 'GO!'].forEach((label, idx) => {
+      ['3', '2', '1', 'GO!'].forEach((lbl, idx) => {
         setTimeout(() => {
           if (!this.running) return;
           const isGo = idx === 3;
           this.sfx.playCountdown(isGo);
-          if (this.cb.onCountdown) this.cb.onCountdown(label, isGo);
+          if (this.cb.onCountdown) this.cb.onCountdown(lbl, isGo);
           if (isGo) {
             this.countdownActive = false;
             this.spawnWave();
             setTimeout(() => {
               if (this.cb.onCountdown) this.cb.onCountdown(null, false);
-            }, 460);
+            }, 440);
           }
-        }, idx * 520);
+        }, idx * 500);
       });
     }
 
@@ -578,7 +856,7 @@
         if (this.config.grade === 'elem') pool = pool.filter((i) => i.grade === 'elem');
         else if (this.config.grade === 'jh') pool = pool.filter((i) => i.grade === 'jh');
       }
-      return pool.length > 0 ? pool : bank;
+      return pool.length ? pool : bank;
     }
 
     pickDistractors(target, count) {
@@ -586,26 +864,24 @@
       const sameGrade = bank.filter((i) => i.w !== target.w && i.grade === target.grade);
       const sameTopic = sameGrade.filter((i) => i.topic === target.topic);
       const chosen = [];
-      const addU = (arr) => {
+      const addUnique = (arr) => {
         for (const item of arr.slice().sort(() => Math.random() - 0.5)) {
           if (chosen.length >= count) break;
           if (!chosen.some((c) => c.w === item.w)) chosen.push(item);
         }
       };
-      if (sameTopic.length) addU(sameTopic.slice(0, Math.max(1, count - 1)));
-      addU(sameGrade);
-      addU(bank.filter((i) => i.w !== target.w));
+      if (sameTopic.length) addUnique(sameTopic.slice(0, Math.max(1, count - 1)));
+      addUnique(sameGrade);
+      addUnique(bank.filter((i) => i.w !== target.w));
       return chosen.slice(0, count);
     }
 
     spawnWave() {
       const pool = this.getCandidatePool();
       const used = new Set(this.state.stageWords.map((w) => w.w));
-      let filtered = pool.filter((i) => !used.has(i.w));
-      if (!filtered.length) filtered = pool.filter((i) => !this.state.targetWord || i.w !== this.state.targetWord.w);
-      if (!filtered.length) filtered = pool;
-
-      const target = filtered[Math.floor(Math.random() * filtered.length)];
+      let fresh = pool.filter((i) => !used.has(i.w));
+      if (!fresh.length) fresh = pool;
+      const target = fresh[Math.floor(Math.random() * fresh.length)];
       const isBoss = this.state.wordIndex === this.state.wordsPerStage - 1;
       const distractorCount = isBoss ? 2 : this.state.stageNumber <= 1 ? 2 : 3;
       const words = [target, ...this.pickDistractors(target, distractorCount)].sort(() => Math.random() - 0.5);
@@ -619,46 +895,30 @@
       const fwdZ = Math.cos(this.player.yaw);
       const rightX = Math.cos(this.player.yaw);
       const rightZ = -Math.sin(this.player.yaw);
+      const laneSpacing = words.length === 3 ? 5.6 : 4.8;
 
-      // Well-separated lanes so word labels NEVER crowd or overlap!
-      const laneSpacing = words.length === 3 ? 5.6 : 4.7;
-      this.bots = words.map((wordObj, idx) => {
-        const isCorrect = wordObj.w === target.w;
-        const offsetIndex = idx - (words.length - 1) * 0.5;
-        const lateral = offsetIndex * laneSpacing;
+      this.bots = words.map((wObj, idx) => {
+        const isCorrect = wObj.w === target.w;
+        const lateral = (idx - (words.length - 1) * 0.5) * laneSpacing;
         const dist = 12.6 + (idx % 2) * 2.0;
-
         const bx = Math.max(-15, Math.min(15, this.player.x + fwdX * dist + rightX * lateral));
         const bz = Math.max(-15, Math.min(15, this.player.z + fwdZ * dist + rightZ * lateral));
-
-        const scale = isBoss && isCorrect ? 1.4 : 1.04;
+        const scale = isBoss && isCorrect ? 1.42 : 1.05;
         const maxHp = isBoss && isCorrect ? 3 : 1;
-        const skin =
-          isBoss && isCorrect
-            ? { head: '#fde047', torso: '#d97706', arms: '#facc15', legs: '#78350f', face: '>_<' }
-            : BOT_SKINS[(idx + this.state.wordIndex + this.state.stageNumber) % BOT_SKINS.length];
+        const avatar = isBoss && isCorrect
+          ? BOSS_AVATAR
+          : ROBLOX_AVATARS[(idx + this.state.wordIndex * 2 + this.state.stageNumber) % ROBLOX_AVATARS.length];
+        const speedBase = isBoss ? 0.72 : Math.min(1.22, 0.7 + this.state.stageNumber * 0.08);
 
-        const speedBase = isBoss ? 0.75 : Math.min(1.25, 0.72 + this.state.stageNumber * 0.08);
         return {
-          id: `${this.state.stageNumber}-${this.state.wordIndex}-${idx}-${wordObj.w}`,
-          word: wordObj,
-          isCorrect,
-          isBoss: isBoss && isCorrect,
-          dimmed: false,
-          x: bx,
-          y: 0,
-          z: bz,
-          homeX: bx,
+          id: `${this.state.stageNumber}-${this.state.wordIndex}-${idx}`,
+          word: wObj, isCorrect, isBoss: isBoss && isCorrect, dimmed: false,
+          x: bx, y: 0, z: bz, homeX: bx,
           vx: (idx % 2 === 0 ? 1 : -1) * speedBase,
           vz: (Math.random() - 0.5) * 0.3,
-          scale,
-          hp: maxHp,
-          maxHp,
-          skin,
+          scale, hp: maxHp, maxHp, avatar,
           walkPhase: Math.random() * Math.PI * 2,
-          hitFlash: 0,
-          hopOffset: 0,
-          screenBox: null
+          hitFlash: 0, hopOffset: 0, screenBox: null
         };
       });
 
@@ -677,68 +937,69 @@
           ...this.state,
           mode: this.config.mode,
           aiming: this.player.aiming,
-          offscreenLeft: this.offscreenLeft,
-          offscreenRight: this.offscreenRight,
+          weapon: this.weapon,
           accuracy: this.state.shotCount > 0 ? Math.round((this.state.correctCount / this.state.shotCount) * 100) : 100
         });
       }
     }
 
     findBotAt(aimX, aimY, pad) {
-      let hitBot = null;
-      let closestDist = Infinity;
+      let hit = null;
+      let closest = Infinity;
       for (const bot of this.bots) {
-        const b = bot.screenBox;
-        if (!b || bot.dimmed) continue;
-        if (aimX >= b.x1 - pad && aimX <= b.x2 + pad && aimY >= b.y1 - pad && aimY <= b.y2 + pad) {
-          const d = Math.hypot(aimX - b.cx, aimY - b.cy);
-          if (d < closestDist) {
-            closestDist = d;
-            hitBot = bot;
-          }
+        const sb = bot.screenBox;
+        if (!sb || bot.dimmed) continue;
+        if (aimX >= sb.x1 - pad && aimX <= sb.x2 + pad && aimY >= sb.y1 - pad && aimY <= sb.y2 + pad) {
+          const d = Math.hypot(aimX - sb.cx, aimY - sb.cy);
+          if (d < closest) { closest = d; hit = bot; }
         }
       }
-      return hitBot;
+      return hit;
     }
 
     update(dt) {
       this.state.waveTimer += dt;
       this.player.adsFactor += ((this.player.aiming ? 1 : 0) - this.player.adsFactor) * Math.min(1, dt * 14);
-      this.recoil = Math.max(0, this.recoil - dt * 6);
-      this.muzzleFlash = Math.max(0, this.muzzleFlash - dt * 11);
+      this.recoil = Math.max(0, this.recoil - dt * 6.5);
+      this.slashAnim = Math.max(0, this.slashAnim - dt * 4.8);
+      this.muzzleFlash = Math.max(0, this.muzzleFlash - dt * 12);
       this.damageFlash = Math.max(0, this.damageFlash - dt * 2.5);
       this.hitFlash = Math.max(0, this.hitFlash - dt * 3.5);
       this.hitmarker = Math.max(0, this.hitmarker - dt * 4.5);
       this.screenShake = Math.max(0, this.screenShake - dt * 18);
+      if (this.weapon.type === 'minigun') {
+        this.minigunSpin += dt * (this.recoil > 0.1 || this.triggerHeld ? 26 : 3.5);
+      }
 
       if (this.countdownActive) return;
 
-      const ts = this.player.aiming ? 1.2 : 2.1;
-      if (this.keys['ArrowLeft']) this.player.yaw -= ts * dt;
-      if (this.keys['ArrowRight']) this.player.yaw += ts * dt;
+      const turnSpeed = this.player.aiming ? 1.15 : 2.1;
+      if (this.keys['ArrowLeft']) this.player.yaw -= turnSpeed * dt;
+      if (this.keys['ArrowRight']) this.player.yaw += turnSpeed * dt;
 
-      let moveF = 0, moveR = 0;
-      if (this.keys['KeyW'] || this.keys['ArrowUp']) moveF += 1;
-      if (this.keys['KeyS'] || this.keys['ArrowDown']) moveF -= 1;
-      if (this.keys['KeyD']) moveR += 1;
-      if (this.keys['KeyA']) moveR -= 1;
+      let moveFwd = 0, moveRight = 0;
+      if (this.keys['KeyW'] || this.keys['ArrowUp']) moveFwd += 1;
+      if (this.keys['KeyS'] || this.keys['ArrowDown']) moveFwd -= 1;
+      if (this.keys['KeyD']) moveRight += 1;
+      if (this.keys['KeyA']) moveRight -= 1;
+
       if (Math.abs(this.joyX) > 0.08 || Math.abs(this.joyY) > 0.08) {
-        moveR += this.joyX;
-        moveF += this.joyY;
+        moveRight += this.joyX;
+        moveFwd += this.joyY;
       }
 
       if (this.triggerHeld) this.fireCenter();
 
-      const speed = this.player.aiming ? 4.8 : 7.6;
-      if (moveF !== 0 || moveR !== 0) {
-        const len = Math.hypot(moveF, moveR);
+      const speed = (this.player.aiming ? 4.6 : 7.6) * (this.weapon.moveBoost || 1.0);
+      if (moveFwd !== 0 || moveRight !== 0) {
+        const len = Math.hypot(moveFwd, moveRight);
         const mag = Math.min(1, len);
-        moveF = (moveF / len) * mag;
-        moveR = (moveR / len) * mag;
+        moveFwd = (moveFwd / len) * mag;
+        moveRight = (moveRight / len) * mag;
         const bound = this.arenaSize - 2.0;
-        this.player.x = Math.max(-bound, Math.min(bound, this.player.x + (Math.sin(this.player.yaw) * moveF + Math.cos(this.player.yaw) * moveR) * speed * dt));
-        this.player.z = Math.max(-bound, Math.min(bound, this.player.z + (Math.cos(this.player.yaw) * moveF - Math.sin(this.player.yaw) * moveR) * speed * dt));
-        this.player.walkCycle += dt * 10 * mag;
+        this.player.x = Math.max(-bound, Math.min(bound, this.player.x + (Math.sin(this.player.yaw) * moveFwd + Math.cos(this.player.yaw) * moveRight) * speed * dt));
+        this.player.z = Math.max(-bound, Math.min(bound, this.player.z + (Math.cos(this.player.yaw) * moveFwd - Math.sin(this.player.yaw) * moveRight) * speed * dt));
+        this.player.walkCycle += dt * 10.5 * mag * (this.weapon.moveBoost || 1.0);
       }
 
       this.player.vy -= 19.5 * dt;
@@ -762,20 +1023,16 @@
         if (c.x > 48) c.x = -48;
       }
 
-      const prevLeft = this.offscreenLeft;
-      const prevRight = this.offscreenRight;
+      const prevL = this.offscreenLeft, prevR = this.offscreenRight;
       this.offscreenLeft = false;
       this.offscreenRight = false;
-      const cosY = Math.cos(this.player.yaw);
-      const sinY = Math.sin(this.player.yaw);
+      const cosY = Math.cos(this.player.yaw), sinY = Math.sin(this.player.yaw);
 
       for (const bot of this.bots) {
         bot.walkPhase += dt * (bot.isBoss ? 5.0 : 6.4);
         bot.hitFlash = Math.max(0, bot.hitFlash - dt * 5);
         bot.x += bot.vx * dt;
         bot.z += bot.vz * dt;
-
-        // Keep each bot inside its own clean lane (+/- 1.5) so labels don't collide!
         if (Math.abs(bot.x - bot.homeX) > 1.5 || bot.x < -15 || bot.x > 15) {
           bot.vx *= -1;
           bot.x = Math.max(-15, Math.min(15, bot.x));
@@ -784,16 +1041,13 @@
           bot.vz *= -1;
           bot.z = Math.max(-13, Math.min(15.5, bot.z));
         }
-
-        const dx = bot.x - this.player.x;
-        const dz = bot.z - this.player.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist < 7.2 && dist > 0.01) {
-          bot.x += (dx / dist) * 3.0 * dt;
-          bot.z += (dz / dist) * 3.0 * dt;
+        const dx = bot.x - this.player.x, dz = bot.z - this.player.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 7.0 && d > 0.01) {
+          bot.x += (dx / d) * 3.0 * dt;
+          bot.z += (dz / d) * 3.0 * dt;
         }
         bot.hopOffset = Math.abs(Math.sin(bot.walkPhase)) * 0.14;
-
         if (!bot.dimmed) {
           const rx = dx * cosY - dz * sinY;
           const rz = dx * sinY + dz * cosY;
@@ -804,7 +1058,7 @@
         }
       }
 
-      if (prevLeft !== this.offscreenLeft || prevRight !== this.offscreenRight) {
+      if (prevL !== this.offscreenLeft || prevR !== this.offscreenRight) {
         if (this.cb.onEdgeArrows) this.cb.onEdgeArrows(this.offscreenLeft, this.offscreenRight);
       }
 
@@ -812,55 +1066,127 @@
         this.beams[i].life -= dt;
         if (this.beams[i].life <= 0) this.beams.splice(i, 1);
       }
+      for (let i = this.slashes.length - 1; i >= 0; i--) {
+        this.slashes[i].life -= dt;
+        if (this.slashes[i].life <= 0) this.slashes.splice(i, 1);
+      }
+      for (let i = this.shells.length - 1; i >= 0; i--) {
+        const sh = this.shells[i];
+        sh.vy += 680 * dt;
+        sh.x += sh.vx * dt;
+        sh.y += sh.vy * dt;
+        sh.rot += sh.vrot * dt;
+        sh.life -= dt;
+        if (sh.life <= 0) this.shells.splice(i, 1);
+      }
       for (let i = this.particles.length - 1; i >= 0; i--) {
         const p = this.particles[i];
-        p.vy -= 17 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-        if (p.y < p.size * 0.5) { p.y = p.size * 0.5; p.vy = -p.vy * 0.45; p.vx *= 0.78; p.vz *= 0.78; }
-        p.life -= dt; if (p.life <= 0) this.particles.splice(i, 1);
+        p.vy -= 17 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.z += p.vz * dt;
+        if (p.y < p.size * 0.5) {
+          p.y = p.size * 0.5;
+          p.vy = -p.vy * 0.45;
+          p.vx *= 0.78;
+          p.vz *= 0.78;
+        }
+        p.life -= dt;
+        if (p.life <= 0) this.particles.splice(i, 1);
       }
       for (let i = this.floatTexts.length - 1; i >= 0; i--) {
-        this.floatTexts[i].y -= 48 * dt;
-        this.floatTexts[i].life -= dt;
-        if (this.floatTexts[i].life <= 0) this.floatTexts.splice(i, 1);
+        const ft = this.floatTexts[i];
+        ft.y -= 48 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) this.floatTexts.splice(i, 1);
       }
     }
 
-    fire(aimX, aimY, fromCenterReticle = false) {
+    fire(aimX, aimY, generous = false) {
       if (this.countdownActive) return;
       const now = performance.now();
       if (now - this.lastFireAt < this.weapon.fireRate) return;
       this.lastFireAt = now;
 
-      this.recoil = 1.0;
-      this.muzzleFlash = 1.0;
-      this.sfx.playLaser(this.weapon.pitch);
+      this.sfx.playWeapon(this.weapon.soundProfile || 'pistol');
 
-      const muzzleX = this.player.adsFactor > 0.5 ? this.width * 0.5 : this.width * 0.72;
-      const muzzleY = this.player.adsFactor > 0.5 ? this.height * 0.64 : this.height * 0.82;
+      const hit = this.findBotAt(aimX, aimY, generous ? 58 : 34);
+      const endX = hit ? hit.screenBox.cx : aimX;
+      const endY = hit ? hit.screenBox.cy : aimY;
 
-      // Generous magnetic lock-on radius when using the right-hand FIRE button!
-      const pad = fromCenterReticle ? 58 : 30;
-      const hitBot = this.findBotAt(aimX, aimY, pad);
+      if (this.weapon.isMelee) {
+        this.slashAnim = 1.0;
+        this.slashDir *= -1;
+        this.recoil = 0.6;
+        // Dramatic glowing slash arc across the viewport + flying blade wave toward the target!
+        this.slashes.push({
+          cx: this.width * 0.52,
+          cy: this.height * 0.56,
+          dir: this.slashDir,
+          color: this.weapon.beamColor || '#f8fafc',
+          accent: this.weapon.glowColor || '#38bdf8',
+          life: 0.22,
+          maxLife: 0.22
+        });
+        this.beams.push({
+          x1: this.width * 0.66, y1: this.height * 0.76,
+          x2: endX, y2: endY,
+          color: this.weapon.beamColor,
+          isBlade: true,
+          life: 0.18, maxLife: 0.18
+        });
+      } else {
+        this.recoil = 1.0;
+        this.muzzleFlash = 1.0;
+        if (this.weapon.type === 'sniper' || this.weapon.type === 'shotgun' || this.weapon.type === 'deagle') {
+          this.screenShake = Math.max(this.screenShake, 3.2);
+        }
+        const muzzleX = this.player.adsFactor > 0.5 ? this.width * 0.5 : this.width * 0.69;
+        const muzzleY = this.player.adsFactor > 0.5 ? this.height * 0.58 : this.height * 0.76;
 
-      const endX = hitBot ? hitBot.screenBox.cx : aimX;
-      const endY = hitBot ? hitBot.screenBox.cy : aimY;
+        // Brass shell casing ejection (for firearms except railgun)
+        if (this.weapon.type !== 'railgun') {
+          this.shells.push({
+            x: muzzleX + 34,
+            y: muzzleY + 18,
+            vx: 150 + Math.random() * 110,
+            vy: -190 - Math.random() * 90,
+            rot: Math.random() * 6,
+            vrot: 14 + Math.random() * 10,
+            color: this.weapon.type === 'shotgun' ? '#dc2626' : '#facc15',
+            life: 0.55
+          });
+        }
 
-      this.beams.push({ x1: muzzleX, y1: muzzleY, x2: endX, y2: endY, color: this.weapon.beamColor, life: 0.15, maxLife: 0.15 });
+        const pellets = this.weapon.pellets || 1;
+        for (let i = 0; i < pellets; i++) {
+          const spreadX = pellets > 1 ? (Math.random() - 0.5) * 44 : 0;
+          const spreadY = pellets > 1 ? (Math.random() - 0.5) * 34 : 0;
+          this.beams.push({
+            x1: muzzleX, y1: muzzleY,
+            x2: endX + spreadX, y2: endY + spreadY,
+            color: this.weapon.beamColor,
+            isRail: this.weapon.type === 'railgun',
+            life: this.weapon.type === 'railgun' ? 0.22 : 0.12,
+            maxLife: this.weapon.type === 'railgun' ? 0.22 : 0.12
+          });
+        }
+      }
 
-      if (!hitBot) return;
+      if (!hit) return;
       this.state.shotCount += 1;
 
-      if (hitBot.isCorrect) {
-        hitBot.hp -= this.weapon.damage;
-        hitBot.hitFlash = 1.0;
+      if (hit.isCorrect) {
+        hit.hp -= this.weapon.damage;
+        hit.hitFlash = 1.0;
         this.hitmarker = 1.0;
         this.hitmarkerColor = '#22c55e';
         this.hitFlash = 0.45;
 
-        if (hitBot.hp > 0) {
+        if (hit.hp > 0) {
           this.sfx.playCorrect(this.state.combo + 1);
-          this.spawnShatter(hitBot.x, 1.8 * hitBot.scale, hitBot.z, '#fde047', 12);
-          this.floatTexts.push({ x: endX, y: endY - 26, text: `再打 ${hitBot.hp} 下破盾！`, color: '#facc15', life: 0.9 });
+          this.spawnShatter(hit.x, 1.8 * hit.scale, hit.z, '#fde047', 12);
+          this.floatTexts.push({ x: endX, y: endY - 26, text: `再打 ${hit.hp} 下破盾！`, color: '#facc15', life: 0.9 });
           return;
         }
 
@@ -868,27 +1194,27 @@
         this.state.combo += 1;
         this.state.maxCombo = Math.max(this.state.maxCombo, this.state.combo);
 
-        const comboMult = Math.min(4, 1 + Math.floor(this.state.combo / 2));
-        const points = 100 * comboMult + (hitBot.isBoss ? 250 : 0);
-        const coins = (hitBot.isBoss ? 35 : 15) + Math.min(15, this.state.combo * 2);
-
-        this.state.score += points;
-        this.state.coinsEarned += coins;
-        this.state.stageWords.push(hitBot.word);
+        // Generous 🏆 Points (積分) earned directly for Weapon Armory redemption!
+        const comboBonus = Math.min(60, (this.state.combo - 1) * 15);
+        const pts = (hit.isBoss ? 220 : 80) + comboBonus;
+        this.state.score += pts;
+        this.state.pointsEarned += pts;
+        this.state.stageWords.push(hit.word);
 
         this.sfx.playCorrect(this.state.combo);
         this.sfx.playShatter();
-        this.spawnShatter(hitBot.x, 1.6 * hitBot.scale, hitBot.z, hitBot.skin.torso, hitBot.isBoss ? 28 : 16);
-        this.spawnShatter(hitBot.x, 2.4 * hitBot.scale, hitBot.z, hitBot.skin.head, 10);
+        this.spawnShatter(hit.x, 1.6 * hit.scale, hit.z, hit.avatar.torso, hit.isBoss ? 28 : 16);
+        this.spawnShatter(hit.x, 2.4 * hit.scale, hit.z, hit.avatar.head, 10);
+        this.floatTexts.push({ x: endX, y: endY - 22, text: `答對啦！+${pts} 積分 🏆`, color: '#4ade80', life: 1.1 });
 
-        this.floatTexts.push({ x: endX, y: endY - 22, text: `答對啦！+${points} ⭐`, color: '#4ade80', life: 1.1 });
-
-        const masteredWord = hitBot.word;
+        const matchedWord = hit.word;
         if (this.cb.onWordResult) {
-          this.cb.onWordResult({ correct: true, target: masteredWord, shot: masteredWord, points, coins, combo: this.state.combo, isBoss: hitBot.isBoss });
+          this.cb.onWordResult({
+            correct: true, target: matchedWord, shot: matchedWord,
+            points: pts, combo: this.state.combo, isBoss: hit.isBoss
+          });
         }
-
-        if (this.config.autoSpeak) window.speakEnglishWord(masteredWord.w, 0.92);
+        if (this.config.autoSpeak) window.speakEnglishWord(matchedWord.w, 0.92);
 
         this.state.wordIndex += 1;
         if (this.state.wordIndex >= this.state.wordsPerStage) {
@@ -899,12 +1225,15 @@
             if (!this.running) return;
             this.running = false;
             this.player.aiming = false;
-            const accuracy = this.state.shotCount > 0 ? Math.round((this.state.correctCount / this.state.shotCount) * 100) : 100;
+            const acc = this.state.shotCount > 0 ? Math.round((this.state.correctCount / this.state.shotCount) * 100) : 100;
             const stars = this.state.hp >= 4 ? 3 : this.state.hp >= 2 ? 2 : 1;
+            const stageBonusPts = 80 + stars * 40;
+            this.state.pointsEarned += stageBonusPts;
             if (this.cb.onStageComplete) {
               this.cb.onStageComplete({
-                victory: true, stars, stageNumber: this.state.stageNumber, score: this.state.score,
-                coinsEarned: this.state.coinsEarned, xpEarned: 60 + stars * 25, accuracy,
+                victory: true, stars, stageNumber: this.state.stageNumber,
+                score: this.state.score, pointsEarned: this.state.pointsEarned,
+                stageBonusPts, xpEarned: 60 + stars * 25, accuracy: acc,
                 maxCombo: this.state.maxCombo, stageWords: this.state.stageWords.slice(),
                 grade: this.config.grade, mode: this.config.mode
               });
@@ -920,25 +1249,25 @@
         this.screenShake = 6;
         this.hitmarker = 1.0;
         this.hitmarkerColor = '#ef4444';
-        hitBot.hitFlash = 1.0;
-        hitBot.dimmed = true;
-
+        hit.hitFlash = 1.0;
+        hit.dimmed = true;
         this.sfx.playWrong();
-        this.floatTexts.push({ x: endX, y: endY - 18, text: `${hitBot.word.w} = ${hitBot.word.zh}`, color: '#fde047', life: 1.4 });
+        this.floatTexts.push({ x: endX, y: endY - 18, text: `${hit.word.w} = ${hit.word.zh}`, color: '#fde047', life: 1.4 });
 
         if (this.cb.onWordResult) {
-          this.cb.onWordResult({ correct: false, target: this.state.targetWord, shot: hitBot.word, points: 0, coins: 0, combo: 0 });
+          this.cb.onWordResult({ correct: false, target: this.state.targetWord, shot: hit.word, points: 0, combo: 0 });
         }
         this.emitHud();
 
         if (this.state.hp <= 0) {
           this.running = false;
           this.player.aiming = false;
-          const accuracy = this.state.shotCount > 0 ? Math.round((this.state.correctCount / this.state.shotCount) * 100) : 0;
+          const acc = this.state.shotCount > 0 ? Math.round((this.state.correctCount / this.state.shotCount) * 100) : 0;
           if (this.cb.onStageComplete) {
             this.cb.onStageComplete({
-              victory: false, stars: 0, stageNumber: this.state.stageNumber, score: this.state.score,
-              coinsEarned: this.state.coinsEarned, xpEarned: 25, accuracy,
+              victory: false, stars: 0, stageNumber: this.state.stageNumber,
+              score: this.state.score, pointsEarned: this.state.pointsEarned,
+              stageBonusPts: 0, xpEarned: 25, accuracy: acc,
               maxCombo: this.state.maxCombo, stageWords: this.state.stageWords.slice(),
               grade: this.config.grade, mode: this.config.mode
             });
@@ -950,26 +1279,34 @@
     spawnShatter(x, y, z, color, count) {
       for (let i = 0; i < count; i++) {
         this.particles.push({
-          x: x + (Math.random() - 0.5) * 0.9, y: y + (Math.random() - 0.5) * 0.9, z: z + (Math.random() - 0.5) * 0.9,
-          vx: (Math.random() - 0.5) * 9, vy: 3.5 + Math.random() * 6, vz: (Math.random() - 0.5) * 9,
-          size: 0.24 + Math.random() * 0.24, color, life: 0.75 + Math.random() * 0.5
+          x: x + (Math.random() - 0.5) * 0.9,
+          y: y + (Math.random() - 0.5) * 0.9,
+          z: z + (Math.random() - 0.5) * 0.9,
+          vx: (Math.random() - 0.5) * 9,
+          vy: 3.5 + Math.random() * 6,
+          vz: (Math.random() - 0.5) * 9,
+          size: 0.24 + Math.random() * 0.24,
+          color,
+          life: 0.75 + Math.random() * 0.5
         });
       }
     }
 
     project(wx, wy, wz, cam, fov) {
       const dx = wx - cam.x, dy = wy - cam.y, dz = wz - cam.z;
-      const cY = Math.cos(cam.yaw), sY = Math.sin(cam.yaw);
-      const rx = dx * cY - dz * sY, rz1 = dx * sY + dz * cY;
-      const cP = Math.cos(cam.pitch), sP = Math.sin(cam.pitch);
-      const ry = dy * cP - rz1 * sP, rz = dy * sP + rz1 * cP;
+      const cosY = Math.cos(cam.yaw), sinY = Math.sin(cam.yaw);
+      const rx = dx * cosY - dz * sinY;
+      const rz1 = dx * sinY + dz * cosY;
+      const cosP = Math.cos(cam.pitch), sinP = Math.sin(cam.pitch);
+      const ry = dy * cosP - rz1 * sinP;
+      const rz = dy * sinP + rz1 * cosP;
       if (rz <= 0.35) return null;
       const scale = fov / rz;
       return { x: this.width * 0.5 + rx * scale, y: this.height * 0.5 - ry * scale, z: rz, scale };
     }
 
-    pushBox(queue, cx, bottomY, cz, w, h, d, baseColor, cam, fov, opts) {
-      const hw = w * 0.5, hd = d * 0.5, y0 = bottomY, y1 = bottomY + h;
+    pushBox(queue, cx, by, cz, w, h, d, color, cam, fov, opts) {
+      const hw = w * 0.5, hd = d * 0.5, y0 = by, y1 = by + h;
       const raw = [
         [cx - hw, y0, cz - hd], [cx + hw, y0, cz - hd], [cx + hw, y1, cz - hd], [cx - hw, y1, cz - hd],
         [cx - hw, y0, cz + hd], [cx + hw, y0, cz + hd], [cx + hw, y1, cz + hd], [cx - hw, y1, cz + hd]
@@ -978,42 +1315,245 @@
       if (pts.some((p) => !p)) return null;
 
       const faces = [
-        { idx: [3, 2, 1, 0], shade: 0.94, normal: [0, 0, -1], isFront: true },
-        { idx: [6, 7, 4, 5], shade: 0.72, normal: [0, 0, 1] },
-        { idx: [7, 3, 0, 4], shade: 0.82, normal: [-1, 0, 0] },
-        { idx: [2, 6, 5, 1], shade: 0.86, normal: [1, 0, 0] },
-        { idx: [7, 6, 2, 3], shade: 1.14, normal: [0, 1, 0] },
-        { idx: [0, 1, 5, 4], shade: 0.60, normal: [0, -1, 0] }
+        { idx: [3, 2, 1, 0], sh: 0.95, n: [0, 0, -1], front: true },
+        { idx: [6, 7, 4, 5], sh: 0.72, n: [0, 0, 1] },
+        { idx: [7, 3, 0, 4], sh: 0.82, n: [-1, 0, 0] },
+        { idx: [2, 6, 5, 1], sh: 0.86, n: [1, 0, 0] },
+        { idx: [7, 6, 2, 3], sh: 1.15, n: [0, 1, 0] },
+        { idx: [0, 1, 5, 4], sh: 0.60, n: [0, -1, 0] }
       ];
 
-      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, sumZ = 0;
+      let x1 = Infinity, x2 = -Infinity, y1b = Infinity, y2b = -Infinity, sumZ = 0;
       for (const p of pts) {
-        minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
-        minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+        x1 = Math.min(x1, p.x); x2 = Math.max(x2, p.x);
+        y1b = Math.min(y1b, p.y); y2b = Math.max(y2b, p.y);
         sumZ += p.z;
       }
 
       for (const f of faces) {
-        const fcX = (raw[f.idx[0]][0] + raw[f.idx[2]][0]) * 0.5;
-        const fcY = (raw[f.idx[0]][1] + raw[f.idx[2]][1]) * 0.5;
-        const fcZ = (raw[f.idx[0]][2] + raw[f.idx[2]][2]) * 0.5;
-        if ((cam.x - fcX) * f.normal[0] + (cam.y - fcY) * f.normal[1] + (cam.z - fcZ) * f.normal[2] <= 0) continue;
+        const fx = (raw[f.idx[0]][0] + raw[f.idx[2]][0]) * 0.5;
+        const fy = (raw[f.idx[0]][1] + raw[f.idx[2]][1]) * 0.5;
+        const fz = (raw[f.idx[0]][2] + raw[f.idx[2]][2]) * 0.5;
+        if ((cam.x - fx) * f.n[0] + (cam.y - fy) * f.n[1] + (cam.z - fz) * f.n[2] <= 0) continue;
         const poly = f.idx.map((i) => pts[i]);
         queue.push({
           type: 'face',
           z: (poly[0].z + poly[1].z + poly[2].z + poly[3].z) * 0.25,
           poly,
-          color: opts && opts.flash ? '#ffffff' : shadeHex(baseColor, f.shade),
+          color: opts && opts.flash ? '#ffffff' : shadeHex(color, f.sh),
           alpha: opts && opts.dimmed ? 0.36 : 1,
-          stroke: opts && opts.noStroke ? null : 'rgba(15,23,42,0.2)',
-          faceLabel: f.isFront && opts && opts.faceText ? opts.faceText : null
+          stroke: opts && opts.noStroke ? null : 'rgba(15,23,42,0.28)',
+          emblem: f.front && opts && opts.emblem ? opts.emblem : null,
+          belt: f.front && opts && opts.belt ? true : false
         });
       }
-      return { x1: minX, y1: minY, x2: maxX, y2: maxY, z: sumZ / 8 };
+      return { x1, y1: y1b, x2, y2: y2b, z: sumZ / 8 };
+    }
+
+    // Authentic Roblox Rounded Cylinder Head + Classic Vector Face + Accessories!
+    pushRobloxHead(queue, bot, cx, by, cz, s, cam, fov) {
+      const center = this.project(cx, by + 0.34 * s, cz, cam, fov);
+      if (!center) return null;
+      const rw = center.scale * 0.39 * s;
+      const rh = center.scale * 0.38 * s;
+      queue.push({
+        type: 'robloxHead',
+        z: center.z - 0.12,
+        x: center.x,
+        y: center.y,
+        rw,
+        rh,
+        color: bot.hitFlash > 0.25 ? '#ffffff' : bot.avatar.head,
+        alpha: bot.dimmed ? 0.36 : 1,
+        face: bot.avatar.face,
+        accessory: bot.avatar.accessory,
+        accColor: bot.avatar.accColor,
+        isBoss: bot.isBoss
+      });
+      return {
+        x1: center.x - rw, y1: center.y - rh,
+        x2: center.x + rw, y2: center.y + rh,
+        z: center.z
+      };
+    }
+
+    drawRobloxHeadItem(ctx, it) {
+      ctx.save();
+      if (it.alpha < 1) ctx.globalAlpha = it.alpha;
+      const { x, y, rw, rh } = it;
+
+      // Dominus Golden Hood behind Boss head
+      if (it.accessory === 'dominus') {
+        ctx.fillStyle = '#92400e';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = Math.max(1.5, rw * 0.08);
+        this.roundRect(ctx, x - rw * 1.38, y - rh * 1.28, rw * 2.76, rh * 2.45, rw * 0.45);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Classic Roblox rounded pill-cylinder head with subtle 3D highlight
+      const grad = ctx.createLinearGradient(x - rw, y - rh, x + rw, y + rh);
+      grad.addColorStop(0, it.color === '#ffffff' ? '#ffffff' : shadeHex(it.color, 1.1));
+      grad.addColorStop(0.55, it.color);
+      grad.addColorStop(1, it.color === '#ffffff' ? '#e2e8f0' : shadeHex(it.color, 0.84));
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = 'rgba(15,23,42,0.55)';
+      ctx.lineWidth = Math.max(1.2, rw * 0.06);
+      this.roundRect(ctx, x - rw, y - rh, rw * 2, rh * 2, rw * 0.42);
+      ctx.fill();
+      ctx.stroke();
+
+      // Top Roblox head stud highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(x, y - rh * 0.72, rw * 0.42, rh * 0.14, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Authentic Roblox Vector Faces!
+      const eyeY = y - rh * 0.12;
+      const eyeDX = rw * 0.34;
+      const eyeR = Math.max(1.5, rw * 0.11);
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineCap = 'round';
+
+      if (it.face === 'boss') {
+        // Glowing red/amber boss eyes + evil grin
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.ellipse(x - eyeDX, eyeY, eyeR * 1.3, eyeR * 0.9, -0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(x + eyeDX, eyeY, eyeR * 1.3, eyeR * 0.9, 0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = Math.max(1.8, rw * 0.1);
+        ctx.beginPath();
+        ctx.moveTo(x - eyeDX * 1.4, eyeY - rh * 0.26); ctx.lineTo(x - eyeDX * 0.4, eyeY - rh * 0.1);
+        ctx.moveTo(x + eyeDX * 1.4, eyeY - rh * 0.26); ctx.lineTo(x + eyeDX * 0.4, eyeY - rh * 0.1);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x, y + rh * 0.18, rw * 0.38, 0.15, Math.PI - 0.15);
+        ctx.stroke();
+      } else if (it.face === 'shades') {
+        // Cool Roblox Sunglasses!
+        ctx.fillStyle = '#0f172a';
+        this.roundRect(ctx, x - rw * 0.78, eyeY - rh * 0.2, rw * 0.68, rh * 0.42, rw * 0.12); ctx.fill();
+        this.roundRect(ctx, x + rw * 0.1, eyeY - rh * 0.2, rw * 0.68, rh * 0.42, rw * 0.12); ctx.fill();
+        ctx.fillRect(x - rw * 0.12, eyeY - rh * 0.08, rw * 0.24, rh * 0.12);
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.fillRect(x - rw * 0.66, eyeY - rh * 0.12, rw * 0.22, rh * 0.1);
+        ctx.fillRect(x + rw * 0.22, eyeY - rh * 0.12, rw * 0.22, rh * 0.1);
+        ctx.lineWidth = Math.max(1.5, rw * 0.08);
+        ctx.beginPath(); ctx.moveTo(x - rw * 0.22, y + rh * 0.36); ctx.quadraticCurveTo(x + rw * 0.05, y + rh * 0.46, x + rw * 0.3, y + rh * 0.3); ctx.stroke();
+      } else {
+        // Classic Roblox Oval Eyes
+        ctx.beginPath(); ctx.ellipse(x - eyeDX, eyeY, eyeR * 0.85, eyeR * 1.25, 0, 0, Math.PI * 2); ctx.fill();
+        if (it.face === 'wink') {
+          ctx.lineWidth = Math.max(1.5, rw * 0.09);
+          ctx.beginPath(); ctx.arc(x + eyeDX, eyeY + eyeR * 0.2, eyeR * 1.1, Math.PI + 0.3, -0.3); ctx.stroke();
+        } else {
+          ctx.beginPath(); ctx.ellipse(x + eyeDX, eyeY, eyeR * 0.85, eyeR * 1.25, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        // Eye highlights
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(x - eyeDX - eyeR * 0.2, eyeY - eyeR * 0.35, eyeR * 0.28, 0, Math.PI * 2); ctx.fill();
+        if (it.face !== 'wink') {
+          ctx.beginPath(); ctx.arc(x + eyeDX - eyeR * 0.2, eyeY - eyeR * 0.35, eyeR * 0.28, 0, Math.PI * 2); ctx.fill();
+        }
+        // Mouths
+        ctx.lineWidth = Math.max(1.6, rw * 0.09);
+        if (it.face === 'winning') {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(x, y + rh * 0.2, rw * 0.34, 0, Math.PI);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else if (it.face === 'chill') {
+          ctx.beginPath();
+          ctx.moveTo(x - rw * 0.26, y + rh * 0.34);
+          ctx.quadraticCurveTo(x + rw * 0.04, y + rh * 0.45, x + rw * 0.32, y + rh * 0.24);
+          ctx.stroke();
+        } else if (it.face === 'determined') {
+          ctx.beginPath();
+          ctx.moveTo(x - eyeDX * 1.4, eyeY - rh * 0.25); ctx.lineTo(x - eyeDX * 0.4, eyeY - rh * 0.14);
+          ctx.moveTo(x + eyeDX * 1.4, eyeY - rh * 0.25); ctx.lineTo(x + eyeDX * 0.4, eyeY - rh * 0.14);
+          ctx.moveTo(x - rw * 0.25, y + rh * 0.34); ctx.lineTo(x + rw * 0.25, y + rh * 0.34);
+          ctx.stroke();
+        } else {
+          // Iconic Roblox Classic Smile!
+          ctx.beginPath();
+          ctx.arc(x, y + rh * 0.16, rw * 0.34, 0.22, Math.PI - 0.22);
+          ctx.stroke();
+        }
+      }
+
+      // Iconic Roblox Avatar Accessories!
+      if (it.accessory === 'cap') {
+        ctx.fillStyle = it.accColor;
+        ctx.strokeStyle = 'rgba(15,23,42,0.55)';
+        ctx.lineWidth = Math.max(1.2, rw * 0.06);
+        ctx.beginPath(); ctx.arc(x, y - rh * 0.62, rw * 1.06, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = shadeHex(it.accColor, 0.78);
+        this.roundRect(ctx, x - rw * 1.15, y - rh * 0.72, rw * 2.3, rh * 0.26, rw * 0.1); ctx.fill(); ctx.stroke();
+      } else if (it.accessory === 'bacon') {
+        // Iconic Roblox Bacon Hair!
+        ctx.fillStyle = it.accColor;
+        ctx.strokeStyle = '#451a03';
+        ctx.lineWidth = Math.max(1.1, rw * 0.05);
+        for (let i = -2; i <= 2; i++) {
+          this.roundRect(ctx, x + i * rw * 0.38 - rw * 0.24, y - rh * 1.22 + Math.abs(i) * rh * 0.12, rw * 0.48, rh * 0.66, rw * 0.15);
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else if (it.accessory === 'helmet') {
+        ctx.fillStyle = it.accColor;
+        ctx.strokeStyle = '#475569';
+        ctx.beginPath(); ctx.arc(x, y - rh * 0.48, rw * 1.14, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(x - rw * 0.18, y - rh * 1.02, rw * 0.36, rh * 0.2);
+      } else if (it.accessory === 'headphones') {
+        ctx.strokeStyle = it.accColor;
+        ctx.lineWidth = Math.max(2.5, rw * 0.16);
+        ctx.beginPath(); ctx.arc(x, y - rh * 0.25, rw * 1.16, Math.PI, 0); ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        this.roundRect(ctx, x - rw * 1.32, y - rh * 0.32, rw * 0.34, rh * 0.78, rw * 0.14); ctx.fill();
+        this.roundRect(ctx, x + rw * 0.98, y - rh * 0.32, rw * 0.34, rh * 0.78, rw * 0.14); ctx.fill();
+        ctx.fillStyle = it.accColor;
+        ctx.fillRect(x - rw * 1.24, y - rh * 0.14, rw * 0.16, rh * 0.42);
+        ctx.fillRect(x + rw * 1.08, y - rh * 0.14, rw * 0.16, rh * 0.42);
+      } else if (it.accessory === 'headband') {
+        ctx.fillStyle = it.accColor;
+        ctx.fillRect(x - rw * 1.04, y - rh * 0.76, rw * 2.08, rh * 0.3);
+        ctx.fillStyle = '#cbd5e1';
+        this.roundRect(ctx, x - rw * 0.38, y - rh * 0.72, rw * 0.76, rh * 0.22, rw * 0.06); ctx.fill();
+      } else if (it.accessory === 'hardhat') {
+        ctx.fillStyle = it.accColor;
+        ctx.strokeStyle = '#854d0e';
+        ctx.beginPath(); ctx.arc(x, y - rh * 0.58, rw * 1.12, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        this.roundRect(ctx, x - rw * 1.28, y - rh * 0.68, rw * 2.56, rh * 0.22, rw * 0.08); ctx.fill(); ctx.stroke();
+      } else if (it.accessory === 'dominus') {
+        // Golden Floating Crown on Boss!
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = Math.max(1.5, rw * 0.07);
+        ctx.beginPath();
+        ctx.moveTo(x - rw * 0.85, y - rh * 1.15);
+        ctx.lineTo(x - rw * 0.92, y - rh * 1.72);
+        ctx.lineTo(x - rw * 0.38, y - rh * 1.38);
+        ctx.lineTo(x, y - rh * 1.85);
+        ctx.lineTo(x + rw * 0.38, y - rh * 1.38);
+        ctx.lineTo(x + rw * 0.92, y - rh * 1.72);
+        ctx.lineTo(x + rw * 0.85, y - rh * 1.15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.restore();
     }
 
     renderScene(idleMode) {
-      const ctx = this.ctx, w = this.width, h = this.height;
+      const ctx = this.ctx;
+      const w = this.width, h = this.height;
       if (!w || !h) return;
 
       const shakeX = this.screenShake > 0 ? (Math.random() - 0.5) * this.screenShake : 0;
@@ -1027,267 +1567,685 @@
         yaw: idleMode ? Math.sin(tNow * 0.28) * -0.22 : this.player.yaw,
         pitch: idleMode ? -0.06 : this.player.pitch
       };
-      const fov = Math.min(w, h) * 0.92 * (1 + this.player.adsFactor * 0.45);
+      const zoomMult = this.weapon.scopeStyle === 'sniper' ? 0.85 : 0.45;
+      const fov = Math.min(w, h) * 0.92 * (1 + this.player.adsFactor * zoomMult);
 
       ctx.save();
       ctx.translate(shakeX, shakeY);
 
-      // 1. Bright Sunny Roblox Skybox
+      // 1. Bright Roblox Daytime Skybox
       const horizonY = h * 0.5 + Math.tan(cam.pitch) * fov;
       const skyGrad = ctx.createLinearGradient(0, 0, 0, Math.max(120, horizonY));
-      skyGrad.addColorStop(0, '#0ea5e9'); skyGrad.addColorStop(0.6, '#7dd3fc'); skyGrad.addColorStop(1, '#f0f9ff');
-      ctx.fillStyle = skyGrad; ctx.fillRect(-12, -12, w + 24, h + 24);
+      skyGrad.addColorStop(0, '#0284c7');
+      skyGrad.addColorStop(0.58, '#38bdf8');
+      skyGrad.addColorStop(1, '#e0f2fe');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(-12, -12, w + 24, h + 24);
 
       const sunProj = this.project(cam.x + 26, 32, cam.z + 52, cam, fov);
       if (sunProj) {
-        ctx.fillStyle = '#fef08a'; ctx.fillRect(sunProj.x - 24, sunProj.y - 24, 48, 48);
-        ctx.fillStyle = 'rgba(254, 240, 138, 0.35)'; ctx.fillRect(sunProj.x - 36, sunProj.y - 36, 72, 72);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(sunProj.x - 24, sunProj.y - 24, 48, 48);
+        ctx.fillStyle = 'rgba(254,240,138,0.32)';
+        ctx.fillRect(sunProj.x - 38, sunProj.y - 38, 76, 76);
       }
 
-      // Ground
+      // 2. Classic Roblox Baseplate Ground with LEGO/Roblox Studs
       const groundTop = Math.max(0, Math.min(h, horizonY));
       const grassGrad = ctx.createLinearGradient(0, groundTop, 0, h);
-      grassGrad.addColorStop(0, '#65a30d'); grassGrad.addColorStop(0.25, '#4d7c0f'); grassGrad.addColorStop(1, '#365314');
-      ctx.fillStyle = grassGrad; ctx.fillRect(-12, groundTop, w + 24, h - groundTop + 24);
+      grassGrad.addColorStop(0, '#65a30d');
+      grassGrad.addColorStop(0.28, '#4d7c0f');
+      grassGrad.addColorStop(1, '#365314');
+      ctx.fillStyle = grassGrad;
+      ctx.fillRect(-12, groundTop, w + 24, h - groundTop + 24);
 
-      // 2. Studded Baseplate
       const tileSize = 4, half = this.arenaSize;
       for (let gx = -half; gx < half; gx += tileSize) {
         for (let gz = -half; gz < half; gz += tileSize) {
-          const p0 = this.project(gx, 0, gz, cam, fov), p1 = this.project(gx + tileSize, 0, gz, cam, fov);
-          const p2 = this.project(gx + tileSize, 0, gz + tileSize, cam, fov), p3 = this.project(gx, 0, gz + tileSize, cam, fov);
+          const p0 = this.project(gx, 0, gz, cam, fov);
+          const p1 = this.project(gx + tileSize, 0, gz, cam, fov);
+          const p2 = this.project(gx + tileSize, 0, gz + tileSize, cam, fov);
+          const p3 = this.project(gx, 0, gz + tileSize, cam, fov);
           if (!p0 || !p1 || !p2 || !p3) continue;
           const checker = (Math.floor((gx + half) / tileSize) + Math.floor((gz + half) / tileSize)) % 2 === 0;
-          const isCenter = Math.abs(gx + 2) < 12 && Math.abs(gz + 2) < 12;
-          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y); ctx.closePath();
-          ctx.fillStyle = isCenter ? (checker ? '#cbd5e1' : '#b8c4d4') : (checker ? '#65b84b' : '#58a840');
-          ctx.fill(); ctx.strokeStyle = 'rgba(15,23,42,0.12)'; ctx.lineWidth = 1; ctx.stroke();
+          const inCenter = Math.abs(gx + 2) < 12 && Math.abs(gz + 2) < 12;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y);
+          ctx.closePath();
+          ctx.fillStyle = inCenter ? (checker ? '#cbd5e1' : '#b8c4d4') : (checker ? '#65b84b' : '#58a840');
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(15,23,42,0.14)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          // Classic Roblox Baseplate 2x2 raised studs
           const avgZ = (p0.z + p1.z + p2.z + p3.z) * 0.25;
           if (avgZ < 20) {
-            const rad = Math.max(1.4, Math.min(5, 22 / avgZ));
-            ctx.fillStyle = 'rgba(255,255,255,0.22)';
-            ctx.beginPath(); ctx.ellipse((p0.x + p2.x) * 0.5, (p0.y + p2.y) * 0.5, rad * 1.4, rad * 0.75, 0, 0, Math.PI * 2); ctx.fill();
+            const rad = Math.max(1.3, Math.min(4.6, 20 / avgZ));
+            const cx = (p0.x + p2.x) * 0.5, cy = (p0.y + p2.y) * 0.5;
+            ctx.fillStyle = 'rgba(255,255,255,0.25)';
+            ctx.beginPath(); ctx.ellipse(cx, cy, rad * 1.45, rad * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = 'rgba(15,23,42,0.12)';
+            ctx.lineWidth = 0.8;
+            ctx.stroke();
           }
         }
+      }
+
+      // Roblox SpawnLocation Pad Decal in center arena
+      const spawnProj = this.project(0, 0.04, -2, cam, fov);
+      if (spawnProj && spawnProj.z < 24) {
+        const sr = Math.max(10, spawnProj.scale * 2.1);
+        ctx.save();
+        ctx.fillStyle = 'rgba(148,163,184,0.75)';
+        ctx.beginPath(); ctx.ellipse(spawnProj.x, spawnProj.y, sr, sr * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.ellipse(spawnProj.x, spawnProj.y, sr * 0.65, sr * 0.28, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
       }
 
       for (const pad of this.jumpPads) {
         const p = this.project(pad.x, 0.06, pad.z, cam, fov);
         if (!p) continue;
         const r = Math.max(8, p.scale * pad.r);
-        ctx.fillStyle = 'rgba(34, 211, 238, 0.85)';
+        ctx.fillStyle = 'rgba(34,211,238,0.85)';
         ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
       }
 
+      // 3. Collect 3D geometry & Authentic Roblox Avatars
       const queue = [];
       for (const s of this.skyline) this.pushBox(queue, s.x, s.y, s.z, s.w, s.h, s.d, s.color, cam, fov, { noStroke: true });
       for (const c of this.clouds) this.pushBox(queue, c.x, c.y, c.z, c.w, c.h, c.d, '#ffffff', cam, fov, { noStroke: true });
       for (const ob of this.obstacles) this.pushBox(queue, ob.x, ob.y, ob.z, ob.w, ob.h, ob.d, ob.color, cam, fov);
       for (const pt of this.particles) this.pushBox(queue, pt.x, pt.y, pt.z, pt.size, pt.size, pt.size, pt.color, cam, fov);
 
-      const renderBots = idleMode
-        ? [
-            { x: -4.2, z: 4.5, scale: 1.05, hopOffset: Math.abs(Math.sin(tNow * 4)) * 0.25, walkPhase: tNow * 5, skin: BOT_SKINS[0], isBoss: false, dimmed: false, hitFlash: 0, word: { w: '' } },
-            { x: 4.2, z: 4.5, scale: 1.05, hopOffset: Math.abs(Math.sin(tNow * 4 + 2)) * 0.25, walkPhase: tNow * 5 + 1, skin: BOT_SKINS[2], isBoss: false, dimmed: false, hitFlash: 0, word: { w: '' } }
-          ]
-        : this.bots;
+      const renderBots = idleMode ? [
+        { x: -4.2, z: 4.5, scale: 1.08, hopOffset: Math.abs(Math.sin(tNow * 4)) * 0.24, walkPhase: tNow * 5, avatar: ROBLOX_AVATARS[0], isBoss: false, dimmed: false, hitFlash: 0, word: { w: '' } },
+        { x: 4.2, z: 4.5, scale: 1.08, hopOffset: Math.abs(Math.sin(tNow * 4 + 2)) * 0.24, walkPhase: tNow * 5 + 1, avatar: ROBLOX_AVATARS[1], isBoss: false, dimmed: false, hitFlash: 0, word: { w: '' } }
+      ] : this.bots;
 
-      // Crosshair position: follows mouse smoothly on desktop; stays centered for touch/ADS!
-      const useCenter = this.lastInputWasTouch || this.player.aiming || !this.hasMousePos;
-      const aimX = useCenter ? w * 0.5 : this.mouseX;
-      const aimY = useCenter ? h * 0.5 : this.mouseY;
+      const useCenterAim = this.lastInputWasTouch || this.player.aiming || !this.hasMousePos;
+      const aimX = useCenterAim ? w * 0.5 : this.mouseX;
+      const aimY = useCenterAim ? h * 0.5 : this.mouseY;
 
       const labels = [];
       for (const bot of renderBots) {
-        const s = bot.scale, swing = Math.sin(bot.walkPhase) * 0.28 * s, yBase = bot.hopOffset;
-        const fl = bot.hitFlash > 0.25, dm = bot.dimmed;
+        const s = bot.scale;
+        const swing = Math.sin(bot.walkPhase) * 0.28 * s;
+        const yb = bot.hopOffset;
+        const fl = bot.hitFlash > 0.25;
+        const dm = bot.dimmed;
+        const av = bot.avatar;
 
         const sh = this.project(bot.x, 0.02, bot.z, cam, fov);
         if (sh) queue.push({ type: 'shadow', z: sh.z + 0.5, x: sh.x, y: sh.y, rx: sh.scale * 0.72 * s, ry: sh.scale * 0.28 * s });
 
-        const b1 = this.pushBox(queue, bot.x - 0.23 * s, yBase, bot.z + swing * 0.6, 0.42 * s, 0.95 * s, 0.42 * s, bot.skin.legs, cam, fov, { flash: fl, dimmed: dm });
-        const b2 = this.pushBox(queue, bot.x + 0.23 * s, yBase, bot.z - swing * 0.6, 0.42 * s, 0.95 * s, 0.42 * s, bot.skin.legs, cam, fov, { flash: fl, dimmed: dm });
-        const b3 = this.pushBox(queue, bot.x, yBase + 0.95 * s, bot.z, 0.92 * s, 1.02 * s, 0.48 * s, bot.skin.torso, cam, fov, { flash: fl, dimmed: dm });
-        this.pushBox(queue, bot.x - 0.68 * s, yBase + 0.98 * s, bot.z - swing * 0.5, 0.36 * s, 0.94 * s, 0.38 * s, bot.skin.arms, cam, fov, { flash: fl, dimmed: dm });
-        this.pushBox(queue, bot.x + 0.68 * s, yBase + 0.98 * s, bot.z + swing * 0.5, 0.36 * s, 0.94 * s, 0.38 * s, bot.skin.arms, cam, fov, { flash: fl, dimmed: dm });
-        const bHead = this.pushBox(queue, bot.x, yBase + 2.0 * s, bot.z, 0.68 * s, 0.66 * s, 0.66 * s, bot.skin.head, cam, fov, { flash: fl, dimmed: dm, faceText: bot.skin.face });
-        if (bot.isBoss) this.pushBox(queue, bot.x, yBase + 2.68 * s, bot.z, 0.78 * s, 0.30 * s, 0.78 * s, '#facc15', cam, fov, { flash: fl });
+        // Shoes + Articulated Roblox R6 Legs
+        this.pushBox(queue, bot.x - 0.23 * s, yb, bot.z + swing * 0.6, 0.44 * s, 0.24 * s, 0.48 * s, av.shoes, cam, fov, { flash: fl, dimmed: dm });
+        this.pushBox(queue, bot.x + 0.23 * s, yb, bot.z - swing * 0.6, 0.44 * s, 0.24 * s, 0.48 * s, av.shoes, cam, fov, { flash: fl, dimmed: dm });
+        const bL1 = this.pushBox(queue, bot.x - 0.23 * s, yb + 0.24 * s, bot.z + swing * 0.6, 0.42 * s, 0.72 * s, 0.42 * s, av.legs, cam, fov, { flash: fl, dimmed: dm });
+        const bL2 = this.pushBox(queue, bot.x + 0.23 * s, yb + 0.24 * s, bot.z - swing * 0.6, 0.42 * s, 0.72 * s, 0.42 * s, av.legs, cam, fov, { flash: fl, dimmed: dm });
+
+        // Torso with Roblox Shirt Emblem + Belt
+        const bTorso = this.pushBox(queue, bot.x, yb + 0.96 * s, bot.z, 0.94 * s, 1.02 * s, 0.50 * s, av.torso, cam, fov, { flash: fl, dimmed: dm, emblem: av.emblem, belt: true });
+
+        // Sleeved Roblox Arms + Blocky Hands
+        this.pushBox(queue, bot.x - 0.68 * s, yb + 1.48 * s, bot.z - swing * 0.45, 0.38 * s, 0.46 * s, 0.40 * s, av.sleeves, cam, fov, { flash: fl, dimmed: dm });
+        this.pushBox(queue, bot.x - 0.68 * s, yb + 0.98 * s, bot.z - swing * 0.55, 0.35 * s, 0.50 * s, 0.36 * s, av.arms, cam, fov, { flash: fl, dimmed: dm });
+        this.pushBox(queue, bot.x + 0.68 * s, yb + 1.48 * s, bot.z + swing * 0.45, 0.38 * s, 0.46 * s, 0.40 * s, av.sleeves, cam, fov, { flash: fl, dimmed: dm });
+        this.pushBox(queue, bot.x + 0.68 * s, yb + 0.98 * s, bot.z + swing * 0.55, 0.35 * s, 0.50 * s, 0.36 * s, av.arms, cam, fov, { flash: fl, dimmed: dm });
+
+        // Boss Golden Shoulder Pauldrons
+        if (bot.isBoss) {
+          this.pushBox(queue, bot.x - 0.74 * s, yb + 1.88 * s, bot.z, 0.46 * s, 0.24 * s, 0.56 * s, '#facc15', cam, fov, { flash: fl });
+          this.pushBox(queue, bot.x + 0.74 * s, yb + 1.88 * s, bot.z, 0.46 * s, 0.24 * s, 0.56 * s, '#facc15', cam, fov, { flash: fl });
+        }
+
+        // Authentic Roblox Rounded Cylinder Head + Classic Face + Accessory!
+        const bHead = this.pushRobloxHead(queue, bot, bot.x, yb + 2.02 * s, bot.z, s, cam, fov);
 
         if (!idleMode) {
-          const tagAnchor = this.project(bot.x, yBase + (bot.isBoss ? 3.6 : 3.3) * s, bot.z, cam, fov);
-          if (b3 && tagAnchor) {
-            const boxes = [b1, b2, b3, bHead].filter(Boolean);
-            const estTagHalf = Math.max(50, bot.word.w.length * 7.2 + 20);
+          const topAnchor = this.project(bot.x, yb + (bot.isBoss ? 3.75 : 3.35) * s, bot.z, cam, fov);
+          if (bTorso && topAnchor) {
+            const boxes = [bL1, bL2, bTorso, bHead].filter(Boolean);
+            const estHalfW = Math.max(52, bot.word.w.length * 7.4 + 22);
             bot.screenBox = {
-              x1: Math.min(...boxes.map((b) => b.x1), tagAnchor.x - estTagHalf),
-              y1: Math.min(...boxes.map((b) => b.y1), tagAnchor.y - 28),
-              x2: Math.max(...boxes.map((b) => b.x2), tagAnchor.x + estTagHalf),
+              x1: Math.min(...boxes.map((b) => b.x1), topAnchor.x - estHalfW),
+              y1: Math.min(...boxes.map((b) => b.y1), topAnchor.y - 30),
+              x2: Math.max(...boxes.map((b) => b.x2), topAnchor.x + estHalfW),
               y2: Math.max(...boxes.map((b) => b.y2)),
-              cx: (b3.x1 + b3.x2) * 0.5,
-              cy: (b3.y1 + b3.y2) * 0.5,
-              z: b3.z
+              cx: (bTorso.x1 + bTorso.x2) * 0.5,
+              cy: (bTorso.y1 + bTorso.y2) * 0.5,
+              z: bTorso.z
             };
-            labels.push({ bot, x: tagAnchor.x, y: tagAnchor.y, z: tagAnchor.z });
+            labels.push({ bot, x: topAnchor.x, y: topAnchor.y, z: topAnchor.z });
           } else {
             bot.screenBox = null;
           }
         }
       }
 
+      // Painter's depth sort
       queue.sort((a, b) => b.z - a.z);
       for (const item of queue) {
         if (item.type === 'shadow') {
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+          ctx.fillStyle = 'rgba(15,23,42,0.26)';
           ctx.beginPath(); ctx.ellipse(item.x, item.y, item.rx, item.ry, 0, 0, Math.PI * 2); ctx.fill();
+          continue;
+        }
+        if (item.type === 'robloxHead') {
+          this.drawRobloxHeadItem(ctx, item);
           continue;
         }
         ctx.save();
         if (item.alpha < 1) ctx.globalAlpha = item.alpha;
         const p = item.poly;
-        ctx.beginPath(); ctx.moveTo(p[0].x, p[0].y); ctx.lineTo(p[1].x, p[1].y); ctx.lineTo(p[2].x, p[2].y); ctx.lineTo(p[3].x, p[3].y); ctx.closePath();
-        ctx.fillStyle = item.color; ctx.fill();
-        if (item.stroke) { ctx.strokeStyle = item.stroke; ctx.lineWidth = 1; ctx.stroke(); }
-        if (item.faceLabel) {
-          const size = Math.max(10, Math.min(22, Math.abs(p[1].x - p[0].x) * 0.42));
-          ctx.fillStyle = '#0f172a'; ctx.font = `900 ${Math.round(size)}px ui-monospace, monospace`;
-          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText(item.faceLabel, (p[0].x + p[2].x) * 0.5, (p[0].y + p[2].y) * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(p[0].x, p[0].y); ctx.lineTo(p[1].x, p[1].y); ctx.lineTo(p[2].x, p[2].y); ctx.lineTo(p[3].x, p[3].y);
+        ctx.closePath();
+        ctx.fillStyle = item.color;
+        ctx.fill();
+        if (item.stroke) { ctx.strokeStyle = item.stroke; ctx.lineWidth = 1.1; ctx.stroke(); }
+
+        // Belt & Roblox Shirt Emblem on Torso front face
+        if (item.belt) {
+          const blX = p[3].x + (p[0].x - p[3].x) * 0.16, blY = p[3].y + (p[0].y - p[3].y) * 0.16;
+          const brX = p[2].x + (p[1].x - p[2].x) * 0.16, brY = p[2].y + (p[1].y - p[2].y) * 0.16;
+          ctx.strokeStyle = 'rgba(15,23,42,0.65)';
+          ctx.lineWidth = Math.max(2, Math.abs(p[1].x - p[0].x) * 0.11);
+          ctx.beginPath(); ctx.moveTo(blX, blY); ctx.lineTo(brX, brY); ctx.stroke();
+        }
+        if (item.emblem) {
+          const cx = (p[0].x + p[2].x) * 0.5, cy = (p[0].y + p[2].y) * 0.5;
+          const fs = Math.round(Math.max(10, Math.min(20, Math.abs(p[1].x - p[0].x) * 0.36)));
+          ctx.fillStyle = 'rgba(255,255,255,0.88)';
+          ctx.font = `900 ${fs}px system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(item.emblem, cx, cy - fs * 0.08);
         }
         ctx.restore();
       }
 
-      for (const beam of this.beams) {
-        const alpha = beam.life / beam.maxLife;
-        ctx.save(); ctx.globalAlpha = alpha; ctx.lineCap = 'round';
-        ctx.strokeStyle = beam.color; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(beam.x1, beam.y1); ctx.lineTo(beam.x2, beam.y2); ctx.stroke();
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(beam.x1, beam.y1); ctx.lineTo(beam.x2, beam.y2); ctx.stroke();
+      // 4. Bullet Tracers / Rail Beams / Flying Blade Waves
+      for (const bm of this.beams) {
+        const prog = bm.life / bm.maxLife;
+        ctx.save();
+        ctx.globalAlpha = prog;
+        ctx.lineCap = 'round';
+        if (bm.isBlade) {
+          // Crescent blade wave flying toward the bot!
+          const curX = bm.x1 + (bm.x2 - bm.x1) * (1 - prog * 0.65);
+          const curY = bm.y1 + (bm.y2 - bm.y1) * (1 - prog * 0.65);
+          const ang = Math.atan2(bm.y2 - bm.y1, bm.x2 - bm.x1);
+          ctx.translate(curX, curY);
+          ctx.rotate(ang);
+          ctx.strokeStyle = bm.color;
+          ctx.lineWidth = 7;
+          ctx.beginPath(); ctx.arc(-6, 0, 22, -1.0, 1.0); ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(-4, 0, 20, -0.85, 0.85); ctx.stroke();
+        } else {
+          ctx.strokeStyle = bm.color;
+          ctx.lineWidth = bm.isRail ? 12 : 5;
+          ctx.beginPath(); ctx.moveTo(bm.x1, bm.y1); ctx.lineTo(bm.x2, bm.y2); ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = bm.isRail ? 5 : 2;
+          ctx.beginPath(); ctx.moveTo(bm.x1, bm.y1); ctx.lineTo(bm.x2, bm.y2); ctx.stroke();
+        }
         ctx.restore();
       }
 
+      // 5. Melee Slash Arcs across viewport
+      for (const sl of this.slashes) {
+        const prog = sl.life / sl.maxLife;
+        ctx.save();
+        ctx.globalAlpha = prog * 0.9;
+        ctx.translate(sl.cx, sl.cy);
+        ctx.scale(sl.dir, 1);
+        ctx.rotate(-0.45 + (1 - prog) * 0.6);
+        const rad = Math.min(w, h) * 0.34;
+        ctx.strokeStyle = sl.accent;
+        ctx.lineWidth = 18 * prog;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(0, 0, rad, -1.1, 0.75); ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 6 * prog;
+        ctx.beginPath(); ctx.arc(0, 0, rad, -1.0, 0.68); ctx.stroke();
+        ctx.restore();
+      }
+
+      // 6. Floating English Word Cards with Anti-Overlap Spacing
       const lockedBot = !idleMode && !this.paused && !this.countdownActive
-        ? this.findBotAt(aimX, aimY, useCenter ? 58 : 30)
+        ? this.findBotAt(aimX, aimY, useCenterAim ? 58 : 34)
         : null;
 
-      // 5. Anti-Overlap White Roblox Overhead Word Cards!
       labels.sort((a, b) => a.x - b.x);
-      const placedBoxes = [];
-      for (const lbl of labels) {
-        const { bot, x, z } = lbl;
+      const placed = [];
+      for (const l of labels) {
+        const { bot, x, z } = l;
         const isLocked = lockedBot === bot;
-        const scale = Math.max(0.84, Math.min(1.26, 16.5 / z)) * (isLocked ? 1.12 : 1.0);
-        const fontSize = Math.round(17 * scale);
-        ctx.font = `900 ${fontSize}px system-ui, -apple-system, sans-serif`;
-        const text = bot.dimmed ? `${bot.word.w} (${bot.word.zh})` : bot.word.w;
-        const boxW = Math.max(82 * scale, ctx.measureText(text).width + Math.round(28 * scale));
-        const boxH = Math.round((bot.isBoss ? 40 : 32) * scale);
+        const sc = Math.max(0.84, Math.min(1.26, 16.5 / z)) * (isLocked ? 1.12 : 1.0);
+        const fontSize = Math.round(17 * sc);
+        ctx.font = `900 ${fontSize}px system-ui, sans-serif`;
+        const txt = bot.dimmed ? `${bot.word.w} (${bot.word.zh})` : bot.word.w;
+        const bw = Math.max(82 * sc, ctx.measureText(txt).width + Math.round(28 * sc));
+        const bh = Math.round((bot.isBoss ? 40 : 32) * sc);
+        let bx = x - bw * 0.5;
+        let by = l.y - bh;
 
-        let bx = x - boxW * 0.5;
-        let by = lbl.y - boxH;
-        // Nudge vertically if overlapping an already-placed neighbor label!
-        for (const prev of placedBoxes) {
-          if (bx < prev.x2 + 6 && bx + boxW > prev.x1 - 6 && by < prev.y2 + 4 && by + boxH > prev.y1 - 4) {
-            by = prev.y1 - boxH - 6;
+        for (const prev of placed) {
+          if (bx < prev.x2 + 6 && bx + bw > prev.x1 - 6 && by < prev.y2 + 4 && by + bh > prev.y1 - 4) {
+            by = prev.y1 - bh - 6;
           }
         }
-        placedBoxes.push({ x1: bx, y1: by, x2: bx + boxW, y2: by + boxH });
+        placed.push({ x1: bx, y1: by, x2: bx + bw, y2: by + bh });
 
         ctx.save();
         if (bot.dimmed) ctx.globalAlpha = 0.55;
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
-        this.roundRect(ctx, bx, by + 3, boxW, boxH, 10 * scale); ctx.fill();
+        ctx.fillStyle = 'rgba(15,23,42,0.35)';
+        this.roundRect(ctx, bx, by + 3, bw, bh, 10 * sc); ctx.fill();
         ctx.fillStyle = bot.isBoss ? '#fef08a' : isLocked ? '#dcfce7' : '#ffffff';
-        this.roundRect(ctx, bx, by, boxW, boxH, 10 * scale); ctx.fill();
+        this.roundRect(ctx, bx, by, bw, bh, 10 * sc); ctx.fill();
         ctx.strokeStyle = isLocked ? '#16a34a' : bot.isBoss ? '#d97706' : '#0f172a';
-        ctx.lineWidth = isLocked ? 3.5 : 2.2; ctx.stroke();
+        ctx.lineWidth = isLocked ? 3.5 : 2.2;
+        ctx.stroke();
 
         ctx.fillStyle = bot.isBoss ? '#78350f' : '#0f172a';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(text, bx + boxW * 0.5, by + (bot.isBoss ? boxH * 0.4 : boxH * 0.52));
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(txt, bx + bw * 0.5, by + (bot.isBoss ? bh * 0.40 : bh * 0.52));
 
         if (bot.isBoss && bot.maxHp) {
-          const barW = boxW - 16 * scale;
-          ctx.fillStyle = 'rgba(120, 53, 15, 0.25)';
-          ctx.fillRect(bx + 8 * scale, by + boxH - 10 * scale, barW, 6 * scale);
+          const barW = bw - 16 * sc;
+          ctx.fillStyle = 'rgba(120,53,15,0.25)';
+          ctx.fillRect(bx + 8 * sc, by + bh - 10 * sc, barW, 6 * sc);
           ctx.fillStyle = '#ea580c';
-          ctx.fillRect(bx + 8 * scale, by + boxH - 10 * scale, barW * (bot.hp / bot.maxHp), 6 * scale);
+          ctx.fillRect(bx + 8 * sc, by + bh - 10 * sc, barW * (bot.hp / bot.maxHp), 6 * sc);
         }
         ctx.restore();
       }
 
-      if (!idleMode) {
-        this.drawBlasterViewmodel(ctx, w, h);
-        if (this.player.adsFactor > 0.35) this.drawScopeOverlay(ctx, w, h, this.player.adsFactor);
-      }
-
-      for (const ft of this.floatTexts) {
-        ctx.save(); ctx.globalAlpha = Math.min(1, ft.life * 1.4);
-        ctx.font = '900 18px system-ui, -apple-system, sans-serif'; ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(15,23,42,0.85)'; ctx.fillText(ft.text, ft.x + 2, ft.y + 2);
-        ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y);
+      // 7. Flying Brass Shell Casings
+      for (const sh of this.shells) {
+        ctx.save();
+        ctx.translate(sh.x, sh.y);
+        ctx.rotate(sh.rot);
+        ctx.fillStyle = sh.color;
+        ctx.fillRect(-5, -2.5, 10, 5);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(3, -2.5, 3, 5);
         ctx.restore();
       }
 
+      // 8. Authentic Roblox First-Person Viewmodel + ADS Scope
+      if (!idleMode) {
+        const sniperScoped = this.weapon.scopeStyle === 'sniper' && this.player.adsFactor > 0.65;
+        if (!sniperScoped) this.drawWeaponViewmodel(ctx, w, h);
+        if (this.player.adsFactor > 0.35) this.drawScopeOverlay(ctx, w, h, this.player.adsFactor);
+      }
+
+      // 9. Floating Feedback Texts
+      for (const ft of this.floatTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+        ctx.font = '900 18px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(15,23,42,0.85)';
+        ctx.fillText(ft.text, ft.x + 2, ft.y + 2);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+
+      // 10. Dynamic Crosshair
       if (!idleMode && !this.paused && !this.countdownActive) {
         this.drawCrosshair(ctx, aimX, aimY, Boolean(lockedBot));
       }
 
-      if (this.damageFlash > 0) { ctx.fillStyle = `rgba(239, 68, 68, ${this.damageFlash * 0.28})`; ctx.fillRect(0, 0, w, h); }
-      if (this.hitFlash > 0) { ctx.fillStyle = `rgba(34, 197, 94, ${this.hitFlash * 0.16})`; ctx.fillRect(0, 0, w, h); }
+      if (this.damageFlash > 0) {
+        ctx.fillStyle = `rgba(239,68,68,${this.damageFlash * 0.28})`;
+        ctx.fillRect(0, 0, w, h);
+      }
+      if (this.hitFlash > 0) {
+        ctx.fillStyle = `rgba(34,197,94,${this.hitFlash * 0.16})`;
+        ctx.fillRect(0, 0, w, h);
+      }
 
       ctx.restore();
     }
 
     drawScopeOverlay(ctx, w, h, factor) {
-      ctx.save(); ctx.globalAlpha = (factor - 0.35) / 0.65;
-      const cx = w * 0.5, cy = h * 0.5, rad = Math.min(w, h) * 0.34;
-      const grad = ctx.createRadialGradient(cx, cy, rad * 0.85, cx, cy, Math.max(w, h) * 0.72);
-      grad.addColorStop(0, 'rgba(15,23,42,0)'); grad.addColorStop(0.78, 'rgba(15,23,42,0.32)'); grad.addColorStop(1, 'rgba(15,23,42,0.68)');
-      ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = this.weapon.glowColor; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke();
+      ctx.save();
+      const alpha = Math.min(1, (factor - 0.35) / 0.55);
+      ctx.globalAlpha = alpha;
+      const cx = w * 0.5, cy = h * 0.5;
+      const isSniper = this.weapon.scopeStyle === 'sniper';
+      const r = Math.min(w, h) * (isSniper ? 0.38 : 0.32);
+
+      if (isSniper) {
+        // Authentic Sniper Scope Blackout Mask + Mil-Dot Crosshair!
+        ctx.fillStyle = 'rgba(5,10,20,0.92)';
+        ctx.beginPath();
+        ctx.rect(0, 0, w, h);
+        ctx.arc(cx, cy, r, 0, Math.PI * 2, true);
+        ctx.fill('evenodd');
+
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy);
+        ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r);
+        ctx.stroke();
+
+        // Mil-dot range ticks
+        ctx.fillStyle = '#0f172a';
+        for (let k = -3; k <= 3; k++) {
+          if (k === 0) continue;
+          ctx.beginPath(); ctx.arc(cx + k * (r * 0.22), cy, 2.5, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(cx, cy + k * (r * 0.22), 2.5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.strokeStyle = this.weapon.glowColor;
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        const grad = ctx.createRadialGradient(cx, cy, r * 0.85, cx, cy, Math.max(w, h) * 0.72);
+        grad.addColorStop(0, 'rgba(15,23,42,0)');
+        grad.addColorStop(0.78, 'rgba(15,23,42,0.34)');
+        grad.addColorStop(1, 'rgba(15,23,42,0.72)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = this.weapon.glowColor;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      }
       ctx.restore();
     }
 
-    drawBlasterViewmodel(ctx, w, h) {
+    // Authentic Roblox R6 Blocky Hands holding Realistic Detailed First-Person Weapons & Knives!
+    drawWeaponViewmodel(ctx, w, h) {
+      const wp = this.weapon;
       const ads = this.player.adsFactor;
-      const bobX = Math.cos(this.player.walkCycle * 0.5) * 5 * (1 - ads * 0.7);
-      const bobY = Math.abs(Math.sin(this.player.walkCycle * 0.5)) * 5 * (1 - ads * 0.7);
+      const bobX = Math.cos(this.player.walkCycle * 0.5) * 6 * (1 - ads * 0.75);
+      const bobY = Math.abs(Math.sin(this.player.walkCycle * 0.5)) * 6 * (1 - ads * 0.75);
       const kick = this.recoil * 18;
-      const isShort = h < 480;
-      const hipX = isShort ? w * 0.68 : w * 0.75, hipY = isShort ? h * 0.92 : h * 0.86;
-      const baseX = hipX + (w * 0.52 - hipX) * ads + bobX + kick * 0.4;
-      const baseY = hipY + (h * 0.78 - hipY) * ads + bobY + kick * 0.6;
-      const sc = Math.max(0.5, Math.min(1.08, Math.min(w / 900, h / 500))) * (1 + ads * 0.12);
+      const shortH = h < 480;
+      const hipX = shortH ? w * 0.67 : w * 0.73;
+      const hipY = shortH ? h * 0.90 : h * 0.85;
+      const baseScale = Math.max(0.55, Math.min(1.12, Math.min(w / 880, h / 470))) * (1 + ads * 0.14);
 
-      ctx.save(); ctx.translate(baseX, baseY); ctx.scale(sc, sc); ctx.rotate(-0.15 * (1 - ads) + this.recoil * 0.12);
-      if (this.muzzleFlash > 0.15) {
-        ctx.save(); ctx.translate(-92, -60); ctx.globalAlpha = this.muzzleFlash;
-        ctx.fillStyle = this.weapon.glowColor; ctx.beginPath(); ctx.arc(0, 0, 32 * this.muzzleFlash, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, 15 * this.muzzleFlash, 0, Math.PI * 2); ctx.fill();
+      ctx.save();
+      if (wp.isMelee) {
+        // Dynamic Melee Knife / Karambit / Katana First-Person Swing!
+        const sw = Math.sin(this.slashAnim * Math.PI);
+        const swingX = -sw * 135 * this.slashDir;
+        const swingY = -sw * 55;
+        const swingRot = -0.25 + sw * 1.45 * this.slashDir;
+        ctx.translate(hipX + bobX + swingX, hipY + bobY + swingY);
+        ctx.scale(baseScale, baseScale);
+        ctx.rotate(swingRot);
+
+        // Roblox Blocky Right Forearm + Blue Sleeve + Yellow Blocky Hand
+        ctx.strokeStyle = 'rgba(15,23,42,0.65)';
+        ctx.lineWidth = 3;
+        ctx.fillStyle = '#2563eb';
+        ctx.fillRect(6, 42, 42, 68); ctx.strokeRect(6, 42, 42, 68);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(4, 2, 44, 44); ctx.strokeRect(4, 2, 44, 44);
+
+        if (wp.type === 'karambit') {
+          // Iconic Karambit Ring + Curved Rainbow Fade Talon Blade
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 9;
+          ctx.beginPath(); ctx.arc(24, 34, 16, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(10, -28, 22, 48); ctx.strokeRect(10, -28, 22, 48);
+          const grad = ctx.createLinearGradient(-40, -120, 30, -20);
+          grad.addColorStop(0, '#f59e0b');
+          grad.addColorStop(0.5, '#ec4899');
+          grad.addColorStop(1, '#6366f1');
+          ctx.fillStyle = grad;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(10, -28);
+          ctx.quadraticCurveTo(-22, -96, -78, -110);
+          ctx.quadraticCurveTo(-10, -68, 32, -26);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        } else if (wp.type === 'katana') {
+          // Long Glowing Cyber Katana Blade + Tsuba Guard
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(12, -26, 22, 54); ctx.strokeRect(12, -26, 22, 54);
+          ctx.fillStyle = '#f43f5e';
+          ctx.fillRect(-2, -36, 50, 11); ctx.strokeRect(-2, -36, 50, 11);
+          const grad = ctx.createLinearGradient(0, -36, -65, -210);
+          grad.addColorStop(0, '#e0f2fe');
+          grad.addColorStop(0.5, '#38bdf8');
+          grad.addColorStop(1, '#22d3ee');
+          ctx.fillStyle = grad;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(13, -36);
+          ctx.quadraticCurveTo(-14, -125, -56, -212);
+          ctx.lineTo(-34, -202);
+          ctx.quadraticCurveTo(4, -122, 31, -36);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        } else {
+          // Realistic Military Combat Knife (Bowie steel blade + fuller + crossguard)
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(12, -20, 22, 46); ctx.strokeRect(12, -20, 22, 46);
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(0, -30, 46, 10); ctx.strokeRect(0, -30, 46, 10);
+          const grad = ctx.createLinearGradient(0, -30, -30, -145);
+          grad.addColorStop(0, '#cbd5e1');
+          grad.addColorStop(0.5, '#f8fafc');
+          grad.addColorStop(1, '#94a3b8');
+          ctx.fillStyle = grad;
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(8, -30);
+          ctx.lineTo(-10, -120);
+          ctx.quadraticCurveTo(-4, -145, 16, -155);
+          ctx.lineTo(36, -30);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = '#475569';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(18, -42); ctx.lineTo(8, -120); ctx.stroke();
+        }
+        ctx.restore();
+        return;
+      }
+
+      // Realistic Firearm First-Person Viewmodel held by Roblox R6 Hands!
+      const drawX = hipX + (w * 0.51 - hipX) * ads + bobX + kick * 0.45;
+      const drawY = hipY + (h * 0.78 - hipY) * ads + bobY + kick * 0.65;
+      ctx.translate(drawX, drawY);
+      ctx.scale(baseScale, baseScale);
+      ctx.rotate(-0.14 * (1 - ads) + this.recoil * 0.11);
+
+      // Realistic Starburst Muzzle Flash
+      if (this.muzzleFlash > 0.12) {
+        const mfX = wp.type === 'sniper' || wp.type === 'minigun' || wp.type === 'railgun' ? -145 : -108;
+        const mfY = -56;
+        ctx.save();
+        ctx.translate(mfX, mfY);
+        ctx.globalAlpha = this.muzzleFlash;
+        const mColor = wp.type === 'railgun' ? '#38bdf8' : '#fb923c';
+        ctx.fillStyle = mColor;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          const r1 = (i % 2 === 0 ? 44 : 18) * this.muzzleFlash;
+          if (i === 0) ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+          else ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fef9c3';
+        ctx.beginPath(); ctx.arc(0, 0, 15 * this.muzzleFlash, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
-      ctx.strokeStyle = 'rgba(15,23,42,0.5)'; ctx.lineWidth = 3;
-      ctx.fillStyle = '#facc15'; ctx.fillRect(-56, -8, 32, 46); ctx.strokeRect(-56, -8, 32, 46);
-      ctx.fillRect(10, 10, 36, 66); ctx.strokeRect(10, 10, 36, 66);
-      ctx.fillStyle = '#2563eb'; ctx.fillRect(12, 46, 34, 38); ctx.strokeRect(12, 46, 34, 38);
-      ctx.fillStyle = this.weapon.bodyColor; ctx.fillRect(-84, -52, 140, 56); ctx.strokeRect(-84, -52, 140, 56);
-      ctx.fillStyle = shadeHex(this.weapon.bodyColor, 1.28);
-      ctx.beginPath(); ctx.moveTo(-84, -52); ctx.lineTo(-66, -70); ctx.lineTo(74, -70); ctx.lineTo(56, -52); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = this.weapon.glowColor; ctx.fillRect(-64, -38, 94, 14);
-      ctx.fillStyle = this.weapon.accentColor; ctx.fillRect(-104, -46, 22, 34); ctx.strokeRect(-104, -46, 22, 34);
-      ctx.fillRect(-32, -80, 36, 12); ctx.strokeRect(-32, -80, 36, 12);
+
+      ctx.strokeStyle = 'rgba(15,23,42,0.68)';
+      ctx.lineWidth = 3;
+
+      // Left Roblox R6 Blocky Supporting Hand + Blue Sleeve (for 2-handed rifles/shotguns/smgs)
+      if (wp.type !== 'pistol' && wp.type !== 'deagle') {
+        ctx.fillStyle = '#2563eb';
+        ctx.fillRect(-72, 16, 36, 48); ctx.strokeRect(-72, 16, 36, 48);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(-68, -14, 34, 38); ctx.strokeRect(-68, -14, 34, 38);
+      }
+
+      // Right Roblox R6 Trigger Hand + Blue Sleeve
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(10, 6, 38, 42); ctx.strokeRect(10, 6, 38, 42);
+      ctx.fillStyle = '#2563eb';
+      ctx.fillRect(10, 44, 38, 56); ctx.strokeRect(10, 44, 38, 56);
+
+      // Weapon-Specific Realistic 3D-Shaded Receiver, Barrel, Optics & Magazines
+      if (wp.type === 'pistol' || wp.type === 'deagle') {
+        const slideKick = this.recoil * 16;
+        const isDeagle = wp.type === 'deagle';
+        // Lower Frame & Grip
+        ctx.fillStyle = wp.secondaryColor;
+        ctx.fillRect(-76, -34, 118, 22); ctx.strokeRect(-76, -34, 118, 22);
+        ctx.fillRect(12, -14, 28, 38); ctx.strokeRect(12, -14, 28, 38);
+        // Metal Slide (kicks backward on recoil!)
+        const grad = ctx.createLinearGradient(0, -68, 0, -30);
+        grad.addColorStop(0, isDeagle ? '#f8fafc' : '#64748b');
+        grad.addColorStop(1, wp.bodyColor);
+        ctx.fillStyle = grad;
+        ctx.fillRect(-88 + slideKick, -64, 134, 32); ctx.strokeRect(-88 + slideKick, -64, 134, 32);
+        // Top beveled iron sights
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-82 + slideKick, -72, 10, 8);
+        ctx.fillRect(28 + slideKick, -72, 12, 8);
+        ctx.fillStyle = wp.glowColor;
+        ctx.fillRect(-80 + slideKick, -70, 5, 4);
+      } else if (wp.type === 'minigun') {
+        // Rotating 6-Barrel M134 Minigun Cluster!
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-36, -68, 102, 66); ctx.strokeRect(-36, -68, 102, 66);
+        // Top carry handle
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.moveTo(-20, -68); ctx.lineTo(-8, -94); ctx.lineTo(42, -94); ctx.lineTo(54, -68); ctx.stroke();
+        ctx.strokeStyle = 'rgba(15,23,42,0.68)'; ctx.lineWidth = 2.5;
+        // 4 visible spinning barrels with animated vertical offset
+        for (let b = 0; b < 4; b++) {
+          const offset = Math.sin(this.minigunSpin + b * 1.57) * 14;
+          ctx.fillStyle = b % 2 === 0 ? '#94a3b8' : '#475569';
+          ctx.fillRect(-144, -44 + offset, 110, 9);
+          ctx.strokeRect(-144, -44 + offset, 110, 9);
+        }
+        // Golden Barrel Clamps
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(-124, -64, 14, 52); ctx.strokeRect(-124, -64, 14, 52);
+        ctx.fillRect(-74, -64, 14, 52); ctx.strokeRect(-74, -64, 14, 52);
+      } else if (wp.type === 'railgun') {
+        // Twin Electromagnetic Rails + Glowing Plasma Core
+        ctx.fillStyle = '#1e1b4b';
+        ctx.fillRect(-38, -66, 108, 56); ctx.strokeRect(-38, -66, 108, 56);
+        ctx.fillStyle = '#312e81';
+        ctx.fillRect(-142, -68, 108, 18); ctx.strokeRect(-142, -68, 108, 18);
+        ctx.fillRect(-142, -32, 108, 18); ctx.strokeRect(-142, -32, 108, 18);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(-136, -48, 128, 14);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-130, -68, 18, 6); ctx.fillRect(-84, -68, 18, 6);
+        // Holographic Scope
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-16, -92, 54, 24); ctx.strokeRect(-16, -92, 54, 24);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(-6, -86, 34, 12);
+      } else if (wp.type === 'shotgun') {
+        // M870 Pump-Action Shotgun with Wood Forend Slide!
+        const pumpSlide = this.recoil * 22;
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(-30, -56, 98, 42); ctx.strokeRect(-30, -56, 98, 42);
+        // Twin steel barrel & tube
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(-136, -56, 110, 14); ctx.strokeRect(-136, -56, 110, 14);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-124, -40, 98, 12); ctx.strokeRect(-124, -40, 98, 12);
+        // Wood Pump Forend
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(-98 + pumpSlide, -42, 54, 22); ctx.strokeRect(-98 + pumpSlide, -42, 54, 22);
+        // Wood Stock
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(64, -48, 36, 36); ctx.strokeRect(64, -48, 36, 36);
+      } else {
+        // Realistic Tactical Rifle / AK-47 / SMG / AWP Sniper
+        const isSniper = wp.type === 'sniper';
+        const isAk = wp.type === 'ak';
+        const barrelLen = isSniper ? 148 : wp.type === 'smg' ? 96 : 124;
+
+        // Upper/Lower Receiver
+        ctx.fillStyle = wp.bodyColor;
+        ctx.fillRect(-46, -60, 114, 48); ctx.strokeRect(-46, -60, 114, 48);
+
+        // Handguard & Barrel
+        ctx.fillStyle = isAk ? '#9a3412' : wp.secondaryColor;
+        ctx.fillRect(-barrelLen + 26, -56, barrelLen - 70, 32); ctx.strokeRect(-barrelLen + 26, -56, barrelLen - 70, 32);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-barrelLen, -50, 32, 14); ctx.strokeRect(-barrelLen, -50, 32, 14);
+
+        // Magazine below receiver
+        ctx.fillStyle = isAk ? '#eab308' : '#0f172a';
+        ctx.beginPath();
+        ctx.moveTo(-36, -12); ctx.lineTo(-14, -12); ctx.lineTo(-22, 30); ctx.lineTo(-44, 28); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Top Optics (Red Dot / Holo / Sniper Scope)
+        if (isSniper) {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(-44, -92, 86, 22); ctx.strokeRect(-44, -92, 86, 22);
+          ctx.fillStyle = '#34d399';
+          ctx.fillRect(-46, -90, 8, 18);
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(-26, -70, 10, 10); ctx.fillRect(16, -70, 10, 10);
+        } else if (wp.scopeStyle === 'holo' || wp.scopeStyle === 'reddot') {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(-24, -84, 44, 24); ctx.strokeRect(-24, -84, 44, 24);
+          ctx.fillStyle = wp.glowColor;
+          ctx.beginPath(); ctx.arc(-2, -72, 4, 0, Math.PI * 2); ctx.fill();
+        } else {
+          // AK Front & Rear Iron Sights
+          ctx.fillStyle = wp.accentColor;
+          ctx.fillRect(-barrelLen + 8, -64, 8, 14);
+        }
+      }
+
       ctx.restore();
     }
 
-    drawCrosshair(ctx, x, y, lockedOn = false) {
-      ctx.save(); ctx.translate(x, y);
-      const r = lockedOn ? 20 : 15;
-      ctx.strokeStyle = 'rgba(15,23,42,0.75)'; ctx.lineWidth = 4.5; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = lockedOn ? '#22c55e' : '#ffffff'; ctx.lineWidth = lockedOn ? 3 : 2; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = lockedOn ? '#4ade80' : '#facc15'; ctx.beginPath(); ctx.arc(0, 0, lockedOn ? 4 : 3, 0, Math.PI * 2); ctx.fill();
+    drawCrosshair(ctx, x, y, locked) {
+      ctx.save();
+      ctx.translate(x, y);
+      const r = locked ? 20 : 15;
+      ctx.strokeStyle = 'rgba(15,23,42,0.75)';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.strokeStyle = locked ? '#22c55e' : '#ffffff';
+      ctx.lineWidth = locked ? 3 : 2;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.fillStyle = locked ? '#4ade80' : '#facc15';
+      ctx.beginPath(); ctx.arc(0, 0, locked ? 4 : 3, 0, Math.PI * 2); ctx.fill();
+
       if (this.hitmarker > 0.05) {
-        ctx.globalAlpha = this.hitmarker; ctx.strokeStyle = this.hitmarkerColor; ctx.lineWidth = 3.5;
+        ctx.globalAlpha = this.hitmarker;
+        ctx.strokeStyle = this.hitmarkerColor;
+        ctx.lineWidth = 3.5;
         [[-13, -13, -5, -5], [13, -13, 5, -5], [-13, 13, -5, 5], [13, 13, 5, 5]].forEach(([x1, y1, x2, y2]) => {
           ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
         });
@@ -1296,9 +2254,17 @@
     }
 
     roundRect(ctx, x, y, w, h, r) {
-      ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-      ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h);
-      ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
     }
   }
 

@@ -1,0 +1,571 @@
+(function () {
+  'use strict';
+
+  window.BLOX_WEAPON_CATEGORIES = [
+    { id: 'all', label: '全部武器' },
+    { id: 'melee', label: '🔪 小刀近戰' },
+    { id: 'sidearm', label: '🔫 手槍衝鋒' },
+    { id: 'rifle', label: '🎯 步槍狙擊' },
+    { id: 'heavy', label: '💥 重型傳說' }
+  ];
+
+  // 12 realistic Roblox-inspired weapons redeemable with 🏆 Points (積分)
+  window.BLOX_WEAPONS = [
+    {
+      id: 'glock_tactical',
+      name: 'M9 戰術手槍',
+      enName: 'M9 Tactical',
+      category: 'sidearm',
+      type: 'pistol',
+      isMelee: false,
+      cost: 0,
+      damage: 1,
+      fireRate: 210,
+      moveBoost: 1.04,
+      pellets: 1,
+      scopeStyle: 'iron',
+      soundProfile: 'pistol',
+      bodyColor: '#334155',
+      secondaryColor: '#1e293b',
+      accentColor: '#94a3b8',
+      glowColor: '#38bdf8',
+      beamColor: '#fde047',
+      statPower: 45,
+      statSpeed: 72,
+      statMobility: 88,
+      desc: '新手免費配備！經典金屬滑套戰術手槍，精準好上手。'
+    },
+    {
+      id: 'combat_knife',
+      name: '軍用戰術小刀',
+      enName: 'Combat Knife',
+      category: 'melee',
+      type: 'knife',
+      isMelee: true,
+      cost: 250,
+      damage: 1,
+      fireRate: 250,
+      moveBoost: 1.24,
+      pellets: 1,
+      scopeStyle: 'none',
+      soundProfile: 'knife',
+      bodyColor: '#cbd5e1',
+      secondaryColor: '#475569',
+      accentColor: '#1e293b',
+      glowColor: '#e2e8f0',
+      beamColor: '#f8fafc',
+      statPower: 55,
+      statSpeed: 78,
+      statMobility: 98,
+      desc: '經典軍用鋸齒小刀！跑速大幅提升，揮刀可放出飛刀斬擊命中遠近單字。'
+    },
+    {
+      id: 'mp5_sub',
+      name: 'MP5 特警衝鋒槍',
+      enName: 'MP5 Tactical',
+      category: 'sidearm',
+      type: 'smg',
+      isMelee: false,
+      cost: 450,
+      damage: 1,
+      fireRate: 130,
+      moveBoost: 1.06,
+      pellets: 1,
+      scopeStyle: 'reddot',
+      soundProfile: 'smg',
+      bodyColor: '#1e293b',
+      secondaryColor: '#334155',
+      accentColor: '#64748b',
+      glowColor: '#ef4444',
+      beamColor: '#fbbf24',
+      statPower: 50,
+      statSpeed: 92,
+      statMobility: 86,
+      desc: '高射速輕型戰術衝鋒槍，搭配紅點瞄具，連射打字超順手！'
+    },
+    {
+      id: 'karambit_fade',
+      name: '幻彩爪子刀',
+      enName: 'Karambit Fade',
+      category: 'melee',
+      type: 'karambit',
+      isMelee: true,
+      cost: 650,
+      damage: 2,
+      fireRate: 225,
+      moveBoost: 1.28,
+      pellets: 1,
+      scopeStyle: 'none',
+      soundProfile: 'karambit',
+      bodyColor: '#ec4899',
+      secondaryColor: '#8b5cf6',
+      accentColor: '#f59e0b',
+      glowColor: '#f472b6',
+      beamColor: '#f472b6',
+      statPower: 76,
+      statSpeed: 84,
+      statMobility: 100,
+      desc: '人氣彎刃爪子刀！附指環與漸層幻彩刀身，雙倍破盾斬擊＋極速移動。'
+    },
+    {
+      id: 'm870_shotgun',
+      name: 'M870 幫浦散彈槍',
+      enName: 'M870 Breacher',
+      category: 'rifle',
+      type: 'shotgun',
+      isMelee: false,
+      cost: 780,
+      damage: 2,
+      fireRate: 350,
+      moveBoost: 0.98,
+      pellets: 5,
+      scopeStyle: 'iron',
+      soundProfile: 'shotgun',
+      bodyColor: '#334155',
+      secondaryColor: '#78350f',
+      accentColor: '#92400e',
+      glowColor: '#fb923c',
+      beamColor: '#fb923c',
+      statPower: 84,
+      statSpeed: 50,
+      statMobility: 72,
+      desc: '實木護木與雙管造型，一次擊發五發散彈，對黃金 Boss 造成雙倍傷害！'
+    },
+    {
+      id: 'm4a1_carbine',
+      name: 'M4A1 特戰卡賓槍',
+      enName: 'M4A1 Carbine',
+      category: 'rifle',
+      type: 'rifle',
+      isMelee: false,
+      cost: 980,
+      damage: 1,
+      fireRate: 140,
+      moveBoost: 1.0,
+      pellets: 1,
+      scopeStyle: 'holo',
+      soundProfile: 'rifle',
+      bodyColor: '#1f2937',
+      secondaryColor: '#374151',
+      accentColor: '#9ca3af',
+      glowColor: '#22c55e',
+      beamColor: '#fde047',
+      statPower: 66,
+      statSpeed: 88,
+      statMobility: 78,
+      desc: '特種部隊制式突擊步槍，附戰術導軌與全息瞄準鏡，穩定精準！'
+    },
+    {
+      id: 'deagle_chrome',
+      name: '沙漠之鷹 .50',
+      enName: 'Desert Eagle .50',
+      category: 'sidearm',
+      type: 'deagle',
+      isMelee: false,
+      cost: 1150,
+      damage: 2,
+      fireRate: 270,
+      moveBoost: 1.05,
+      pellets: 1,
+      scopeStyle: 'iron',
+      soundProfile: 'deagle',
+      bodyColor: '#cbd5e1',
+      secondaryColor: '#94a3b8',
+      accentColor: '#1e293b',
+      glowColor: '#facc15',
+      beamColor: '#fef08a',
+      statPower: 86,
+      statSpeed: 64,
+      statMobility: 88,
+      desc: '重型亮銀鍍鉻大口徑手槍，槍聲震撼，單發即可重創 Boss 護盾！'
+    },
+    {
+      id: 'ak47_gold',
+      name: '黃金 AK-47 步槍',
+      enName: 'AK-47 Gold',
+      category: 'rifle',
+      type: 'ak',
+      isMelee: false,
+      cost: 1350,
+      damage: 2,
+      fireRate: 185,
+      moveBoost: 0.99,
+      pellets: 1,
+      scopeStyle: 'iron',
+      soundProfile: 'ak',
+      bodyColor: '#d97706',
+      secondaryColor: '#7c2d12',
+      accentColor: '#fde047',
+      glowColor: '#facc15',
+      beamColor: '#facc15',
+      statPower: 82,
+      statSpeed: 76,
+      statMobility: 75,
+      desc: '經典彎彈匣與實木槍托配上黃金槍身，雙倍火力連發超霸氣！'
+    },
+    {
+      id: 'awp_sniper',
+      name: 'AWP 戰術狙擊槍',
+      enName: 'AWP Sniper',
+      category: 'rifle',
+      type: 'sniper',
+      isMelee: false,
+      cost: 1650,
+      damage: 3,
+      fireRate: 410,
+      moveBoost: 0.94,
+      pellets: 1,
+      scopeStyle: 'sniper',
+      soundProfile: 'sniper',
+      bodyColor: '#15803d',
+      secondaryColor: '#1e293b',
+      accentColor: '#0f172a',
+      glowColor: '#34d399',
+      beamColor: '#fef08a',
+      statPower: 100,
+      statSpeed: 42,
+      statMobility: 66,
+      desc: '軍綠槍身＋高倍十字狙擊鏡，三倍超高傷害，一槍直接秒殺黃金 Boss！'
+    },
+    {
+      id: 'cyber_katana',
+      name: '霓虹武士刀',
+      enName: 'Cyber Katana',
+      category: 'melee',
+      type: 'katana',
+      isMelee: true,
+      cost: 1950,
+      damage: 2,
+      fireRate: 205,
+      moveBoost: 1.32,
+      pellets: 1,
+      scopeStyle: 'none',
+      soundProfile: 'katana',
+      bodyColor: '#38bdf8',
+      secondaryColor: '#0f172a',
+      accentColor: '#f43f5e',
+      glowColor: '#22d3ee',
+      beamColor: '#22d3ee',
+      statPower: 88,
+      statSpeed: 88,
+      statMobility: 100,
+      desc: '傳說級光刃武士刀！最快移動速度，每次揮刀斬出炫目電光劍氣！'
+    },
+    {
+      id: 'm134_minigun',
+      name: 'M134 六管火神機槍',
+      enName: 'M134 Minigun',
+      category: 'heavy',
+      type: 'minigun',
+      isMelee: false,
+      cost: 2400,
+      damage: 1,
+      fireRate: 92,
+      moveBoost: 0.92,
+      pellets: 1,
+      scopeStyle: 'reddot',
+      soundProfile: 'minigun',
+      bodyColor: '#334155',
+      secondaryColor: '#0f172a',
+      accentColor: '#f59e0b',
+      glowColor: '#f97316',
+      beamColor: '#fb923c',
+      statPower: 75,
+      statSpeed: 100,
+      statMobility: 60,
+      desc: '六管高速旋轉加特林機槍，全場最快極速射速，掃射超紓壓！'
+    },
+    {
+      id: 'railgun_omega',
+      name: '傳說磁軌重砲',
+      enName: 'Omega Railgun',
+      category: 'heavy',
+      type: 'railgun',
+      isMelee: false,
+      cost: 3200,
+      damage: 3,
+      fireRate: 250,
+      moveBoost: 1.0,
+      pellets: 1,
+      scopeStyle: 'sniper',
+      soundProfile: 'railgun',
+      bodyColor: '#1e1b4b',
+      secondaryColor: '#312e81',
+      accentColor: '#facc15',
+      glowColor: '#38bdf8',
+      beamColor: '#38bdf8',
+      statPower: 100,
+      statSpeed: 74,
+      statMobility: 78,
+      desc: '終極滿分神武！雙軌電磁光束＋三倍傷害一發破 Boss，收藏必換！'
+    }
+  ];
+
+  // High-detail realistic SVG illustrations for the Shop Armory cards
+  window.renderWeaponSVG = function (wp) {
+    const id = `grad_${wp.id}`;
+    switch (wp.type) {
+      case 'pistol':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_8px_rgba(0,0,0,0.65)]">
+            <defs>
+              <linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#64748b"/>
+                <stop offset="50%" stop-color="#334155"/>
+                <stop offset="100%" stop-color="#0f172a"/>
+              </linearGradient>
+            </defs>
+            <rect x="64" y="24" width="114" height="22" rx="3" fill="url(#${id})" stroke="#94a3b8" stroke-width="1.5"/>
+            <rect x="178" y="28" width="14" height="12" rx="2" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
+            <rect x="74" y="29" width="22" height="4" rx="1" fill="#0f172a"/>
+            <rect x="74" y="36" width="22" height="4" rx="1" fill="#0f172a"/>
+            <rect x="116" y="26" width="26" height="8" rx="1" fill="#94a3b8"/>
+            <rect x="166" y="20" width="7" height="4" fill="#38bdf8"/>
+            <rect x="68" y="20" width="8" height="4" fill="#cbd5e1"/>
+            <path d="M68 46 H166 L160 54 H122 L114 54 L106 88 H74 L84 54 H68 Z" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+            <path d="M108 54 H132 C132 66 122 69 112 69 L109 69" fill="none" stroke="#475569" stroke-width="3"/>
+            <path d="M117 54 Q115 62 121 64" fill="none" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M84 58 L98 58 L91 83 L78 83 Z" fill="#0f172a" opacity="0.7"/>
+          </svg>`;
+
+      case 'deagle':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_8px_rgba(0,0,0,0.65)]">
+            <defs>
+              <linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#f8fafc"/>
+                <stop offset="45%" stop-color="#cbd5e1"/>
+                <stop offset="100%" stop-color="#64748b"/>
+              </linearGradient>
+            </defs>
+            <polygon points="56,22 186,22 194,30 194,45 56,45" fill="url(#${id})" stroke="#ffffff" stroke-width="1.4"/>
+            <line x1="120" y1="22" x2="120" y2="45" stroke="#475569" stroke-width="2"/>
+            <rect x="128" y="26" width="52" height="5" rx="1" fill="#475569" opacity="0.55"/>
+            <rect x="64" y="27" width="4" height="14" fill="#475569"/>
+            <rect x="71" y="27" width="4" height="14" fill="#475569"/>
+            <rect x="78" y="27" width="4" height="14" fill="#475569"/>
+            <path d="M62 45 H170 L162 55 H122 L106 89 H68 L82 55 H62 Z" fill="#94a3b8" stroke="#e2e8f0" stroke-width="1.2"/>
+            <path d="M82 56 L104 56 L93 85 L74 85 Z" fill="#1e293b"/>
+            <path d="M108 55 H134 C134 67 124 70 112 70" fill="none" stroke="#64748b" stroke-width="3.2"/>
+            <path d="M119 55 Q116 63 123 65" fill="none" stroke="#facc15" stroke-width="2.5"/>
+          </svg>`;
+
+      case 'knife':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_10px_rgba(0,0,0,0.7)]">
+            <defs>
+              <linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#f8fafc"/>
+                <stop offset="45%" stop-color="#cbd5e1"/>
+                <stop offset="100%" stop-color="#64748b"/>
+              </linearGradient>
+            </defs>
+            <!-- Steel Bowie/Combat Blade -->
+            <path d="M104 42 L182 32 C196 30 208 36 216 46 C198 58 176 62 146 61 L104 59 Z" fill="url(#${id})" stroke="#e2e8f0" stroke-width="1.5"/>
+            <!-- Fuller groove & serrated spine -->
+            <path d="M114 47 L186 41" stroke="#475569" stroke-width="3" stroke-linecap="round"/>
+            <path d="M110 40 L116 36 L122 39 L128 35 L134 38 L140 34 L146 37" fill="none" stroke="#94a3b8" stroke-width="2"/>
+            <!-- Crossguard -->
+            <rect x="96" y="28" width="10" height="44" rx="3" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+            <!-- Tactial Gripped Handle -->
+            <rect x="34" y="40" width="62" height="20" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+            <line x1="48" y1="41" x2="48" y2="59" stroke="#475569" stroke-width="3"/>
+            <line x1="60" y1="41" x2="60" y2="59" stroke="#475569" stroke-width="3"/>
+            <line x1="72" y1="41" x2="72" y2="59" stroke="#475569" stroke-width="3"/>
+            <line x1="84" y1="41" x2="84" y2="59" stroke="#475569" stroke-width="3"/>
+            <circle cx="40" cy="50" r="3.5" fill="#94a3b8"/>
+          </svg>`;
+
+      case 'karambit':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_12px_rgba(236,72,153,0.45)]">
+            <defs>
+              <linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#f59e0b"/>
+                <stop offset="50%" stop-color="#ec4899"/>
+                <stop offset="100%" stop-color="#6366f1"/>
+              </linearGradient>
+            </defs>
+            <!-- Iconic Karambit Curved Talon Blade -->
+            <path d="M112 36 C148 22 186 30 202 68 C184 54 156 50 116 58 Z" fill="url(#${id})" stroke="#fdf2f8" stroke-width="1.6"/>
+            <path d="M124 44 C154 36 176 42 190 58" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.65"/>
+            <!-- Ergonomic Curved Handle -->
+            <path d="M56 56 C72 34 94 30 116 36 L118 58 C96 54 78 58 66 72 Z" fill="#1e293b" stroke="#64748b" stroke-width="1.6"/>
+            <circle cx="84" cy="46" r="3" fill="#94a3b8"/>
+            <circle cx="102" cy="45" r="3" fill="#94a3b8"/>
+            <!-- Iconic Finger Retention Ring -->
+            <circle cx="52" cy="68" r="14" fill="none" stroke="#334155" stroke-width="7"/>
+            <circle cx="52" cy="68" r="14" fill="none" stroke="#94a3b8" stroke-width="1.6"/>
+          </svg>`;
+
+      case 'katana':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_14px_rgba(56,189,248,0.5)]">
+            <defs>
+              <linearGradient id="${id}" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#e0f2fe"/>
+                <stop offset="50%" stop-color="#38bdf8"/>
+                <stop offset="100%" stop-color="#22d3ee"/>
+              </linearGradient>
+            </defs>
+            <!-- Long Slightly Curved Katana Blade -->
+            <path d="M84 44 Q158 40 226 28 L218 40 Q154 52 84 54 Z" fill="url(#${id})" stroke="#ffffff" stroke-width="1.5"/>
+            <path d="M88 49 Q154 46 214 35" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.75"/>
+            <!-- Tsuba Guard -->
+            <rect x="78" y="32" width="8" height="34" rx="3" fill="#f43f5e" stroke="#fda4af" stroke-width="1.2"/>
+            <!-- Tsuka Wrapped Handle -->
+            <rect x="18" y="43" width="60" height="12" rx="3" fill="#0f172a" stroke="#38bdf8" stroke-width="1.4"/>
+            <path d="M26 43 L34 55 L42 43 L50 55 L58 43 L66 55 L74 43" fill="none" stroke="#f43f5e" stroke-width="2.4"/>
+          </svg>`;
+
+      case 'smg':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_8px_rgba(0,0,0,0.65)]">
+            <!-- Collapsible Stock -->
+            <rect x="20" y="34" width="44" height="8" rx="2" fill="#334155" stroke="#64748b"/>
+            <rect x="16" y="30" width="8" height="24" rx="2" fill="#0f172a"/>
+            <!-- Receiver & Shroud -->
+            <rect x="60" y="28" width="114" height="22" rx="4" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+            <rect x="174" y="34" width="32" height="10" rx="2" fill="#0f172a" stroke="#475569"/>
+            <rect x="132" y="32" width="40" height="14" rx="3" fill="#334155"/>
+            <!-- Red Dot Optic -->
+            <rect x="92" y="16" width="26" height="12" rx="2" fill="#0f172a" stroke="#94a3b8"/>
+            <circle cx="105" cy="22" r="3" fill="#ef4444"/>
+            <!-- Curved Magazine & Grip -->
+            <path d="M126 50 L140 50 L148 84 L134 86 Z" fill="#0f172a" stroke="#475569" stroke-width="1.4"/>
+            <path d="M76 50 L92 50 L84 82 L68 80 Z" fill="#1e293b" stroke="#475569" stroke-width="1.4"/>
+            <path d="M90 50 H112 C112 60 104 63 94 63" fill="none" stroke="#64748b" stroke-width="2.5"/>
+          </svg>`;
+
+      case 'shotgun':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_8px_rgba(0,0,0,0.65)]">
+            <!-- Wood Stock -->
+            <path d="M16 42 L68 36 L72 54 L20 68 Z" fill="#92400e" stroke="#d97706" stroke-width="1.4"/>
+            <rect x="12" y="42" width="6" height="27" rx="2" fill="#0f172a"/>
+            <!-- Steel Receiver -->
+            <rect x="66" y="30" width="54" height="22" rx="3" fill="#334155" stroke="#94a3b8" stroke-width="1.4"/>
+            <rect x="82" y="35" width="22" height="7" rx="1" fill="#0f172a"/>
+            <!-- Long Barrel + Under Magazine Tube -->
+            <rect x="120" y="31" width="102" height="9" rx="1.5" fill="#475569" stroke="#cbd5e1" stroke-width="1"/>
+            <rect x="120" y="41" width="88" height="8" rx="1.5" fill="#1e293b" stroke="#64748b" stroke-width="1"/>
+            <!-- Wood Pump Forend -->
+            <rect x="134" y="40" width="44" height="14" rx="4" fill="#b45309" stroke="#f59e0b" stroke-width="1.2"/>
+            <line x1="144" y1="41" x2="144" y2="53" stroke="#78350f" stroke-width="2.5"/>
+            <line x1="154" y1="41" x2="154" y2="53" stroke="#78350f" stroke-width="2.5"/>
+            <line x1="164" y1="41" x2="164" y2="53" stroke="#78350f" stroke-width="2.5"/>
+            <!-- Trigger Guard -->
+            <path d="M72 52 H96 C96 62 86 64 76 64" fill="none" stroke="#64748b" stroke-width="2.5"/>
+          </svg>`;
+
+      case 'rifle':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_8px_rgba(0,0,0,0.65)]">
+            <!-- Tactical Crane Stock -->
+            <path d="M14 32 L58 32 L58 48 L14 58 Z" fill="#1f2937" stroke="#6b7280" stroke-width="1.3"/>
+            <rect x="52" y="34" width="18" height="10" fill="#374151"/>
+            <!-- Upper/Lower Receiver -->
+            <rect x="68" y="30" width="60" height="22" rx="2" fill="#1f2937" stroke="#9ca3af" stroke-width="1.4"/>
+            <!-- Picatinny Handguard & Barrel -->
+            <rect x="128" y="31" width="56" height="16" rx="2" fill="#374151" stroke="#9ca3af" stroke-width="1.2"/>
+            <line x1="132" y1="36" x2="180" y2="36" stroke="#111827" stroke-width="3" stroke-dasharray="5 3"/>
+            <rect x="184" y="35" width="34" height="7" fill="#4b5563"/>
+            <rect x="216" y="33" width="12" height="11" rx="1.5" fill="#111827" stroke="#9ca3af"/>
+            <!-- Holographic Sight -->
+            <rect x="86" y="16" width="28" height="14" rx="2" fill="#111827" stroke="#9ca3af" stroke-width="1.3"/>
+            <rect x="92" y="19" width="16" height="8" fill="#064e3b"/>
+            <circle cx="100" cy="23" r="2.2" fill="#22c55e"/>
+            <!-- Curved STANAG Mag, Grip, Vertical Foregrip -->
+            <path d="M104 52 L122 52 L128 84 L110 86 Z" fill="#374151" stroke="#6b7280" stroke-width="1.3"/>
+            <path d="M74 52 L88 52 L80 80 L66 78 Z" fill="#111827" stroke="#4b5563" stroke-width="1.3"/>
+            <rect x="150" y="47" width="10" height="22" rx="2" fill="#111827" stroke="#6b7280"/>
+          </svg>`;
+
+      case 'ak':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_12px_rgba(250,204,21,0.4)]">
+            <defs>
+              <linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fef08a"/>
+                <stop offset="50%" stop-color="#eab308"/>
+                <stop offset="100%" stop-color="#a16207"/>
+              </linearGradient>
+            </defs>
+            <!-- Classic Wood Stock -->
+            <path d="M14 40 L68 35 L68 52 L16 64 Z" fill="#9a3412" stroke="#ea580c" stroke-width="1.4"/>
+            <!-- Gold Receiver -->
+            <rect x="66" y="30" width="66" height="22" rx="2" fill="url(#${id})" stroke="#fef9c3" stroke-width="1.4"/>
+            <!-- Wood Handguard + Gas Tube -->
+            <rect x="132" y="32" width="44" height="16" rx="3" fill="#9a3412" stroke="#ea580c" stroke-width="1.2"/>
+            <rect x="176" y="36" width="44" height="7" fill="url(#${id})"/>
+            <polygon points="204,36 212,24 216,36" fill="#ca8a04"/>
+            <!-- Iconic Banana Mag -->
+            <path d="M108 52 L126 52 C130 68 138 78 148 86 L130 90 C118 80 112 68 108 52 Z" fill="url(#${id})" stroke="#fef9c3" stroke-width="1.3"/>
+            <!-- Pistol Grip -->
+            <path d="M72 52 L86 52 L78 80 L64 78 Z" fill="#7c2d12" stroke="#c2410c" stroke-width="1.3"/>
+          </svg>`;
+
+      case 'sniper':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_10px_rgba(0,0,0,0.7)]">
+            <!-- AWP Green Chassis & Thumbhole Stock -->
+            <path d="M10 38 H152 L148 54 H88 L74 68 H14 V54 H44 V46 H10 Z" fill="#15803d" stroke="#4ade80" stroke-width="1.3"/>
+            <!-- Long Fluted Barrel & Muzzle Brake -->
+            <rect x="152" y="35" width="68" height="8" fill="#1e293b" stroke="#64748b" stroke-width="1"/>
+            <rect x="218" y="32" width="14" height="14" rx="2" fill="#0f172a" stroke="#94a3b8"/>
+            <!-- Huge Sniper Scope -->
+            <rect x="78" y="14" width="64" height="12" rx="3" fill="#0f172a" stroke="#94a3b8" stroke-width="1.4"/>
+            <rect x="138" y="11" width="16" height="18" rx="3" fill="#1e293b" stroke="#34d399" stroke-width="1.4"/>
+            <rect x="66" y="13" width="14" height="14" rx="2" fill="#1e293b" stroke="#94a3b8"/>
+            <rect x="92" y="26" width="6" height="11" fill="#475569"/>
+            <rect x="122" y="26" width="6" height="11" fill="#475569"/>
+            <!-- Mag & Bipod -->
+            <rect x="98" y="54" width="18" height="18" rx="2" fill="#0f172a" stroke="#64748b"/>
+            <line x1="150" y1="54" x2="164" y2="78" stroke="#64748b" stroke-width="3" stroke-linecap="round"/>
+            <line x1="150" y1="54" x2="142" y2="78" stroke="#475569" stroke-width="3" stroke-linecap="round"/>
+          </svg>`;
+
+      case 'minigun':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_12px_rgba(249,115,22,0.4)]">
+            <!-- Motor Housing & Top Carry Handle -->
+            <path d="M54 34 L62 18 H114 L122 34" fill="none" stroke="#94a3b8" stroke-width="5" stroke-linejoin="round"/>
+            <rect x="34" y="32" width="90" height="34" rx="6" fill="#1e293b" stroke="#94a3b8" stroke-width="1.6"/>
+            <rect x="22" y="40" width="14" height="18" rx="3" fill="#0f172a" stroke="#64748b"/>
+            <!-- 6-Barrel Cluster -->
+            <rect x="124" y="34" width="100" height="5" fill="#64748b"/>
+            <rect x="124" y="42" width="100" height="5" fill="#94a3b8"/>
+            <rect x="124" y="50" width="100" height="5" fill="#64748b"/>
+            <rect x="124" y="58" width="100" height="5" fill="#475569"/>
+            <!-- Barrel Clamps -->
+            <rect x="150" y="32" width="10" height="33" rx="2" fill="#f59e0b" stroke="#fef08a"/>
+            <rect x="198" y="32" width="10" height="33" rx="2" fill="#f59e0b" stroke="#fef08a"/>
+            <!-- Ammo Drum Box -->
+            <rect x="64" y="66" width="44" height="24" rx="4" fill="#334155" stroke="#f59e0b" stroke-width="1.5"/>
+            <line x1="72" y1="74" x2="100" y2="74" stroke="#facc15" stroke-width="4" stroke-dasharray="4 3"/>
+          </svg>`;
+
+      case 'railgun':
+      default:
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_14px_rgba(56,189,248,0.55)]">
+            <defs>
+              <linearGradient id="${id}" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#38bdf8"/>
+                <stop offset="50%" stop-color="#a855f7"/>
+                <stop offset="100%" stop-color="#facc15"/>
+              </linearGradient>
+            </defs>
+            <path d="M16 36 L68 30 H128 L122 58 H74 L62 74 H48 L56 54 H16 Z" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5"/>
+            <!-- Split Twin Electromagnetic Rails -->
+            <rect x="126" y="28" width="98" height="10" rx="2" fill="#312e81" stroke="#facc15" stroke-width="1.3"/>
+            <rect x="126" y="48" width="98" height="10" rx="2" fill="#312e81" stroke="#facc15" stroke-width="1.3"/>
+            <!-- Plasma Core Beam -->
+            <rect x="92" y="40" width="128" height="6" rx="3" fill="url(#${id})"/>
+            <!-- Holographic Precision Scope -->
+            <rect x="76" y="14" width="42" height="14" rx="3" fill="#0f172a" stroke="#38bdf8" stroke-width="1.4"/>
+            <circle cx="97" cy="21" r="4" fill="#38bdf8"/>
+          </svg>`;
+    }
+  };
+})();

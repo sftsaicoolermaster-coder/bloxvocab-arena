@@ -1,15 +1,18 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'bloxvocab_arena_kids_v2';
+  const STORAGE_KEY = 'bloxvocab_arena_kids_v3';
+  const LEGACY_KEY = 'bloxvocab_arena_kids_v2';
   const RANKS = ['新手積木兵', '單字見習生', '積木神射手', '英文突擊隊長', '黃金單字王', '傳說積木大師'];
 
   const defaultSave = () => ({
-    coins: 80,
+    points: 300, // Starter 300 🏆 Points so kids can immediately try redeeming the 250-point Combat Knife!
     xp: 0,
     stageNumber: 1,
-    unlockedWeapons: ['noob_blaster'],
-    equippedWeapon: 'noob_blaster',
+    unlockedWeapons: ['glock_tactical'],
+    equippedWeapon: 'glock_tactical',
+    lastGunId: 'glock_tactical',
+    lastMeleeId: null,
     mastered: {},
     mistakes: {},
     bestScore: 0,
@@ -20,8 +23,27 @@
   function loadSave() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return defaultSave();
-      return Object.assign(defaultSave(), JSON.parse(raw));
+      if (raw) {
+        const parsed = Object.assign(defaultSave(), JSON.parse(raw));
+        if (!window.BLOX_WEAPONS.some((w) => w.id === parsed.equippedWeapon)) {
+          parsed.equippedWeapon = 'glock_tactical';
+        }
+        return parsed;
+      }
+      // Migrate legacy v2 coins smoothly into v3 points
+      const oldRaw = localStorage.getItem(LEGACY_KEY);
+      if (oldRaw) {
+        const old = JSON.parse(oldRaw);
+        const migrated = defaultSave();
+        migrated.points = Math.max(300, (old.coins || 0) * 5 + 250);
+        migrated.xp = old.xp || 0;
+        migrated.stageNumber = old.stageNumber || 1;
+        migrated.mastered = old.mastered || {};
+        migrated.mistakes = old.mistakes || {};
+        migrated.bestScore = old.bestScore || 0;
+        return migrated;
+      }
+      return defaultSave();
     } catch {
       return defaultSave();
     }
@@ -44,13 +66,15 @@
   const modalOverlay = $('modalOverlay');
   const modalTitle = $('modalTitle');
   const modalBody = $('modalBody');
-  const modalCoins = $('modalCoins');
+  const modalPoints = $('modalPoints');
 
   const hudBar = $('hudBar');
   const hudHearts = $('hudHearts');
   const hudStageBadge = $('hudStageBadge');
   const hudCombo = $('hudCombo');
-  const hudCoins = $('hudCoins');
+  const hudPoints = $('hudPoints');
+  const hudWeaponBtn = $('hudWeaponBtn');
+  const hudWeaponText = $('hudWeaponText');
   const promptBanner = $('promptBanner');
   const promptMain = $('promptMain');
   const promptSub = $('promptSub');
@@ -65,13 +89,15 @@
   const joyBase = $('joyBase');
   const joyKnob = $('joyKnob');
   const touchFireBtn = $('touchFireBtn');
+  const fireBtnIcon = $('fireBtnIcon');
+  const fireBtnLabel = $('fireBtnLabel');
   const touchJumpBtn = $('touchJumpBtn');
   const touchAdsBtn = $('touchAdsBtn');
 
   let selectedWorld = 'elem';
   let selectedMode = 'arena';
+  let activeShopCategory = 'all';
 
-  // Auto-enable dual-hand controls ONLY on actual touch devices (never confuse desktop mouse users!)
   const isRealTouchDevice = () =>
     'ontouchstart' in window ||
     (navigator.maxTouchPoints || 0) > 0 ||
@@ -82,8 +108,13 @@
 
   let toastTimer = null;
 
+  function getWeaponById(id) {
+    return window.BLOX_WEAPONS.find((w) => w.id === id) || window.BLOX_WEAPONS[0];
+  }
+
   const engine = new window.BloxArenaEngine(canvas, {
     getMistakeWords: () => Object.keys(save.mistakes).filter((w) => save.mistakes[w] > 0),
+    onQuickSwapWeapon: () => quickSwapWeapon(),
     onCountdown: (label, isGo) => {
       if (!label) {
         countdownOverlay.classList.add('hidden');
@@ -111,13 +142,13 @@
       save.totalShots += 1;
       if (res.correct) {
         save.totalCorrect += 1;
-        save.coins += res.coins;
+        save.points += res.points;
         save.mastered[res.target.w] = (save.mastered[res.target.w] || 0) + 1;
         if (save.mistakes[res.target.w]) {
           save.mistakes[res.target.w] -= 1;
           if (save.mistakes[res.target.w] <= 0) delete save.mistakes[res.target.w];
         }
-        showFeedback(true, `🎉 答對了！${res.target.w} = ${res.target.zh}  (+${res.coins} 金幣)`);
+        showFeedback(true, `🎉 答對了！${res.target.w} = ${res.target.zh}  (+${res.points} 積分 🏆)`);
       } else {
         save.mistakes[res.target.w] = (save.mistakes[res.target.w] || 0) + 1;
         showFeedback(false, `💡 剛才那是 ${res.shot.w}（${res.shot.zh}）喔！再找找「${res.target.zh}」～`);
@@ -125,84 +156,81 @@
       persistSave();
       updateLobbyStats();
     },
-    onStageComplete: (result) => {
-      resetJoystick();
-      stopFire();
-      hudBar.classList.add('hidden');
-      promptBanner.classList.add('hidden');
-      dualTouchOverlay.classList.add('hidden');
-      turnLeftBtn.classList.add('hidden');
-      turnRightBtn.classList.add('hidden');
-
-      save.xp += result.xpEarned;
-      if (result.score > save.bestScore) save.bestScore = result.score;
-      if (result.victory) save.stageNumber = Math.max(save.stageNumber, result.stageNumber + 1);
-      persistSave();
-      updateLobbyStats();
-
-      $('victoryStars').textContent = result.victory ? '⭐'.repeat(result.stars) + '☆'.repeat(3 - result.stars) : '💪';
-      $('victoryTitle').textContent = result.victory ? `第 ${result.stageNumber} 關過關啦！` : '差一點點就過關囉！';
-      $('victorySubtitle').textContent = `獲得 🪙 +${result.coinsEarned} B$ 金幣 · ✨ +${result.xpEarned} 經驗值 · 命中率 ${result.accuracy}%`;
-      $('nextStageBtn').textContent = result.victory ? `▶ 挑戰第 ${result.stageNumber + 1} 關！` : `🔄 再挑戰第 ${result.stageNumber} 關！`;
-
-      const wordsToReview = result.stageWords.length > 0 ? result.stageWords : [];
-      $('victoryWordChips').innerHTML = wordsToReview.length
-        ? wordsToReview.map((w) => `
-            <button data-speak="${w.w}" class="rbx-3d px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border-2 border-sky-400/40 text-xs font-black text-white cursor-pointer flex items-center gap-1.5">
-              <span class="text-sky-300">🔊</span><span>${w.w}</span><span class="text-amber-300">${w.zh}</span>
-            </button>
-          `).join('')
-        : '<span class="text-xs text-slate-400">多練習幾次，你很快就會變成單字神射手！</span>';
-
-      $('victoryWordChips').querySelectorAll('[data-speak]').forEach((btn) => {
-        btn.addEventListener('click', () => window.speakEnglishWord(btn.getAttribute('data-speak'), 0.88));
-      });
-
-      victoryOverlay.classList.remove('hidden');
-
-      if (typeof fetch === 'function' && window.location.protocol.startsWith('http')) {
-        fetch('/api/scores', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            playerName: `Lv.${getLevelInfo().level} 小特攻`,
-            score: result.score, accuracy: result.accuracy, wave: result.stageNumber,
-            maxCombo: result.maxCombo, grade: result.grade, mode: result.mode
-          })
-        }).catch(() => {});
-      }
-    }
+    onStageComplete: (res) => handleStageComplete(res)
   });
 
-  function syncWeapon() {
-    const wp = window.BLOX_WEAPONS.find((w) => w.id === save.equippedWeapon) || window.BLOX_WEAPONS[0];
+  function syncEquippedWeapon() {
+    const wp = getWeaponById(save.equippedWeapon);
     engine.setWeapon(wp);
-  }
-  syncWeapon();
+    if (wp.isMelee) save.lastMeleeId = wp.id;
+    else save.lastGunId = wp.id;
 
-  function getLevelInfo() {
-    const level = Math.floor(save.xp / 150) + 1;
-    const progressPct = Math.round(((save.xp % 150) / 150) * 100);
-    return { level, progressPct, title: RANKS[Math.min(RANKS.length - 1, level - 1)] };
+    const icon = wp.isMelee ? '🔪' : '🔫';
+    $('lobbyEquippedLabel').textContent = `${icon} ${wp.name}`;
+    hudWeaponText.textContent = `${icon} ${wp.name.split(' ')[0]}`;
+
+    // Dynamic right-hand Fire / Slash button & Scope button
+    if (wp.isMelee) {
+      fireBtnIcon.textContent = '⚔️';
+      fireBtnLabel.textContent = '揮刀';
+      touchAdsBtn.classList.add('opacity-35', 'pointer-events-none');
+    } else {
+      fireBtnIcon.textContent = '🔥';
+      fireBtnLabel.textContent = '射擊';
+      touchAdsBtn.classList.remove('opacity-35', 'pointer-events-none');
+    }
   }
+
+  function quickSwapWeapon() {
+    const unlocked = save.unlockedWeapons.filter((id) => window.BLOX_WEAPONS.some((w) => w.id === id));
+    if (unlocked.length <= 1) {
+      showFeedback(true, '🔪 累積 250 積分到「武器庫」兌換小刀或新槍，就能戰鬥中一鍵切換！');
+      return;
+    }
+    const cur = getWeaponById(save.equippedWeapon);
+    const unlockedMelees = unlocked.filter((id) => getWeaponById(id).isMelee);
+    const unlockedGuns = unlocked.filter((id) => !getWeaponById(id).isMelee);
+
+    let nextId = null;
+    if (cur.isMelee && unlockedGuns.length) {
+      nextId = unlockedGuns.includes(save.lastGunId) ? save.lastGunId : unlockedGuns[0];
+    } else if (!cur.isMelee && unlockedMelees.length) {
+      nextId = unlockedMelees.includes(save.lastMeleeId) ? save.lastMeleeId : unlockedMelees[0];
+    } else {
+      const idx = unlocked.indexOf(cur.id);
+      nextId = unlocked[(idx + 1) % unlocked.length];
+    }
+
+    save.equippedWeapon = nextId;
+    persistSave();
+    syncEquippedWeapon();
+    const wp = getWeaponById(nextId);
+    engine.sfx.playWeapon(wp.isMelee ? wp.soundProfile : 'pistol');
+    showFeedback(true, `${wp.isMelee ? '🔪 已切換近戰：' : '🔫 已切換槍枝：'}${wp.name}`);
+  }
+
+  hudWeaponBtn.addEventListener('click', () => quickSwapWeapon());
+  syncEquippedWeapon();
 
   function updateLobbyStats() {
-    const { level, progressPct, title } = getLevelInfo();
+    const level = Math.floor(save.xp / 150) + 1;
+    const xpPct = Math.round(((save.xp % 150) / 150) * 100);
     $('lobbyLevelBadge').textContent = `Lv.${level}`;
-    $('lobbyRankTitle').textContent = title;
-    $('lobbyXpBar').style.width = `${Math.max(10, progressPct)}%`;
-    $('coinDisplay').textContent = String(save.coins);
-    modalCoins.textContent = String(save.coins);
+    $('lobbyRankTitle').textContent = RANKS[Math.min(RANKS.length - 1, level - 1)];
+    $('lobbyXpBar').style.width = `${Math.max(10, xpPct)}%`;
+    $('pointsDisplay').textContent = String(save.points);
+    modalPoints.textContent = String(save.points);
     $('lobbyStageNum').textContent = String(save.stageNumber);
-    const mCount = Object.keys(save.mistakes).filter((k) => save.mistakes[k] > 0).length;
-    $('mistakeBadge').textContent = String(mCount);
-    $('mistakeBadge').classList.toggle('hidden', mCount === 0);
+
+    const mistakeCount = Object.keys(save.mistakes).filter((k) => save.mistakes[k] > 0).length;
+    $('mistakeBadge').textContent = String(mistakeCount);
+    $('mistakeBadge').classList.toggle('hidden', mistakeCount === 0);
   }
 
-  function showFeedback(isGood, message) {
-    feedbackToast.textContent = message;
+  function showFeedback(isGood, msg) {
+    feedbackToast.textContent = msg;
     feedbackToast.className =
-      'pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 z-30 max-w-[80%] rounded-2xl px-4 py-2 text-xs sm:text-sm font-black shadow-xl border-2 text-center ' +
+      'pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 z-30 max-w-[82%] rounded-2xl px-4 py-2 text-xs sm:text-sm font-black shadow-xl border-2 text-center ' +
       (isGood ? 'bg-emerald-500 text-slate-950 border-white' : 'bg-amber-400 text-slate-950 border-slate-950');
     feedbackToast.classList.remove('hidden');
     clearTimeout(toastTimer);
@@ -212,35 +240,76 @@
   function updateHud(hud) {
     hudHearts.textContent = '❤️'.repeat(Math.max(0, hud.hp)) + '🤍'.repeat(Math.max(0, hud.maxHp - hud.hp));
     hudStageBadge.textContent = `第 ${hud.stageNumber} 關`;
-    hudCoins.textContent = String(hud.coinsEarned);
+    hudPoints.textContent = String(hud.pointsEarned);
     hudCombo.classList.toggle('hidden', hud.combo < 2);
     hudCombo.textContent = `🔥 ${hud.combo} 連擊`;
 
     let dotsHtml = '';
     for (let i = 0; i < hud.wordsPerStage; i++) {
-      const done = i < hud.wordIndex, current = i === hud.wordIndex;
-      if (i === hud.wordsPerStage - 1) {
-        dotsHtml += `<span class="text-xs sm:text-sm ${done ? 'opacity-100' : current ? 'scale-125' : 'opacity-45'}">👑</span>`;
+      const isBossDot = i === hud.wordsPerStage - 1;
+      const done = i < hud.wordIndex;
+      const cur = i === hud.wordIndex;
+      if (isBossDot) {
+        dotsHtml += `<span class="text-xs sm:text-sm ${done ? 'opacity-100' : cur ? 'scale-125' : 'opacity-45'}">👑</span>`;
       } else {
-        dotsHtml += `<span class="w-2.5 h-2.5 rounded-full ${done ? 'bg-emerald-500' : current ? 'bg-amber-400 ring-2 ring-slate-900' : 'bg-slate-300'}"></span>`;
+        dotsHtml += `<span class="w-2.5 h-2.5 rounded-full ${done ? 'bg-emerald-500' : cur ? 'bg-amber-400 ring-2 ring-slate-900' : 'bg-slate-300'}"></span>`;
       }
     }
     stageDots.innerHTML = dotsHtml;
 
-    const t = hud.targetWord;
-    if (!t) return;
+    const target = hud.targetWord;
+    if (!target) return;
     if (hud.mode === 'listen') {
-      promptMain.textContent = hud.hintRevealed ? `${t.zh} (${t.w[0].toUpperCase()}...)` : '🔊 聽聲音找單字！';
-      promptSub.textContent = hud.hintRevealed ? `音標 ${t.ipa}` : '點 🔊 可以再聽一次喔';
+      promptMain.textContent = hud.hintRevealed ? `${target.zh} (${target.w[0].toUpperCase()}...)` : '🔊 聽標準發音找單字！';
+      promptSub.textContent = hud.hintRevealed ? `音標 ${target.ipa}` : '點 🔊 再聽一次美式發音';
     } else if (hud.mode === 'cloze') {
-      promptMain.textContent = t.zh;
-      promptSub.textContent = hud.hintRevealed ? `${t.ex} · 首字母「${t.w[0].toUpperCase()}」` : t.ex;
+      promptMain.textContent = target.zh;
+      promptSub.textContent = hud.hintRevealed ? `${target.ex} · 首字母「${target.w[0].toUpperCase()}」` : target.ex;
     } else {
-      promptMain.textContent = hud.isBossWave ? `👑 BOSS：${t.zh}` : t.zh;
+      promptMain.textContent = hud.isBossWave ? `👑 BOSS：${target.zh}` : target.zh;
       promptSub.textContent = hud.hintRevealed
-        ? `提示：${t.w[0].toUpperCase()}${'_'.repeat(Math.max(1, t.w.length - 1))}  ${t.ipa}`
-        : hud.isBossWave ? '連打黃金單字巨人 3 下就過關！' : '點機器人或按 🔥 射擊正確英文！';
+        ? `提示：${target.w[0].toUpperCase()}${'_'.repeat(Math.max(1, target.w.length - 1))}  ${target.ipa}`
+        : hud.isBossWave
+          ? '攻擊黃金 Boss 單字巨人過關！'
+          : engine.weapon.isMelee ? '點機器人或按 ⚔️ 揮刀斬擊正確英文！' : '點機器人或按 🔥 射擊正確英文！';
     }
+  }
+
+  function handleStageComplete(res) {
+    resetJoystick();
+    stopFire();
+    hudBar.classList.add('hidden');
+    promptBanner.classList.add('hidden');
+    dualTouchOverlay.classList.add('hidden');
+    turnLeftBtn.classList.add('hidden');
+    turnRightBtn.classList.add('hidden');
+
+    if (res.stageBonusPts > 0) save.points += res.stageBonusPts;
+    save.xp += res.xpEarned;
+    if (res.score > save.bestScore) save.bestScore = res.score;
+    if (res.victory) save.stageNumber = Math.max(save.stageNumber, res.stageNumber + 1);
+    persistSave();
+    updateLobbyStats();
+
+    $('victoryStars').textContent = res.victory ? '⭐'.repeat(res.stars) + '☆'.repeat(3 - res.stars) : '💪';
+    $('victoryTitle').textContent = res.victory ? `第 ${res.stageNumber} 關過關啦！` : '差一點點就過關囉！';
+    $('victorySubtitle').textContent =
+      `本關獲得 🏆 +${res.pointsEarned} 積分（目前共 ${save.points} 積分）· 命中率 ${res.accuracy}%`;
+    $('nextStageBtn').textContent = res.victory ? `▶ 挑戰第 ${res.stageNumber + 1} 關！` : `🔄 再挑戰第 ${res.stageNumber} 關！`;
+
+    $('victoryWordChips').innerHTML = res.stageWords.length
+      ? res.stageWords.map((w) => `
+          <button data-speak="${w.w}" class="rbx-3d px-3 py-1.5 rounded-xl bg-slate-800 border-2 border-slate-600 text-xs font-black text-white hover:border-sky-400 cursor-pointer flex items-center gap-1.5">
+            <span>🔊</span><span>${w.w}</span><span class="text-sky-300">${w.zh}</span>
+          </button>
+        `).join('')
+      : '<span class="text-xs text-slate-400">再試一次很快就會過關喔！</span>';
+
+    $('victoryWordChips').querySelectorAll('[data-speak]').forEach((btn) => {
+      btn.addEventListener('click', () => window.speakEnglishWord(btn.getAttribute('data-speak'), 0.9));
+    });
+
+    victoryOverlay.classList.remove('hidden');
   }
 
   document.querySelectorAll('[data-world]').forEach((btn) => {
@@ -262,7 +331,7 @@
       if (!document.fullscreenElement) {
         if (arenaStage.requestFullscreen) await arenaStage.requestFullscreen();
         else if (arenaStage.webkitRequestFullscreen) arenaStage.webkitRequestFullscreen();
-        if (screen.orientation && typeof screen.orientation.lock === 'function') {
+        if (screen.orientation && screen.orientation.lock) {
           await screen.orientation.lock('landscape').catch(() => {});
         }
       } else if (document.exitFullscreen) {
@@ -276,35 +345,40 @@
   $('tipLandscapeBtn').addEventListener('click', toggleLandscapeFullscreen);
   $('dismissRotateTipBtn').addEventListener('click', () => document.body.classList.add('dismiss-rotate-tip'));
 
-  function applyDualHand() {
+  function applyDualHandMode() {
     engine.setTouchControlsActive(dualHandEnabled);
     dualHandPrefToggle.checked = dualHandEnabled;
     touchToggleBtn.classList.toggle('bg-sky-500/40', dualHandEnabled);
     if (engine.running) dualTouchOverlay.classList.toggle('hidden', !dualHandEnabled);
   }
-  dualHandPrefToggle.addEventListener('change', () => { dualHandEnabled = dualHandPrefToggle.checked; applyDualHand(); });
-  touchToggleBtn.addEventListener('click', () => {
-    dualHandEnabled = !dualHandEnabled;
-    applyDualHand();
-    showFeedback(true, dualHandEnabled ? '🕹️ 已顯示雙手觸控搖桿與射擊鍵' : '🖱️ 已隱藏雙手觸控鍵');
+
+  dualHandPrefToggle.addEventListener('change', () => {
+    dualHandEnabled = dualHandPrefToggle.checked;
+    applyDualHandMode();
   });
 
-  // Clean Non-Blocking Left Joystick Disc
+  touchToggleBtn.addEventListener('click', () => {
+    dualHandEnabled = !dualHandEnabled;
+    applyDualHandMode();
+    showFeedback(true, dualHandEnabled ? '🕹️ 已顯示雙手搖桿鍵' : '🖱️ 已隱藏雙手搖桿鍵');
+  });
+
+  // Left-Hand Non-Blocking Joystick Disc
   let joyTouchId = null;
   let joyMouseDown = false;
-  const maxJoyRadius = 40;
+  const maxJoyR = 40;
 
-  function updateJoyFromClient(clientX, clientY) {
+  function updateJoystickFromPoint(clientX, clientY) {
     const rect = joyBase.getBoundingClientRect();
     let dx = clientX - (rect.left + rect.width * 0.5);
     let dy = clientY - (rect.top + rect.height * 0.5);
     const dist = Math.hypot(dx, dy);
-    if (dist > maxJoyRadius && dist > 0) {
-      dx = (dx / dist) * maxJoyRadius;
-      dy = (dy / dist) * maxJoyRadius;
+    if (dist > maxJoyR && dist > 0) {
+      dx = (dx / dist) * maxJoyR;
+      dy = (dy / dist) * maxJoyR;
     }
     joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
-    engine.setJoystick(dx / maxJoyRadius, -dy / maxJoyRadius);
+    engine.setJoystick(dx / maxJoyR, -dy / maxJoyR);
   }
 
   function resetJoystick() {
@@ -318,35 +392,40 @@
     e.preventDefault(); e.stopPropagation();
     if (joyTouchId === null && e.changedTouches[0]) {
       joyTouchId = e.changedTouches[0].identifier;
-      updateJoyFromClient(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+      updateJoystickFromPoint(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
     }
   }, { passive: false });
 
   joyBase.addEventListener('touchmove', (e) => {
     e.preventDefault(); e.stopPropagation();
     for (const t of Array.from(e.changedTouches)) {
-      if (t.identifier === joyTouchId) { updateJoyFromClient(t.clientX, t.clientY); break; }
+      if (t.identifier === joyTouchId) {
+        updateJoystickFromPoint(t.clientX, t.clientY);
+        break;
+      }
     }
   }, { passive: false });
 
-  const endJoy = (e) => {
+  const endJoyTouch = (e) => {
     for (const t of Array.from(e.changedTouches)) {
       if (t.identifier === joyTouchId) { resetJoystick(); break; }
     }
   };
-  joyBase.addEventListener('touchend', endJoy, { passive: true });
-  joyBase.addEventListener('touchcancel', endJoy, { passive: true });
+  joyBase.addEventListener('touchend', endJoyTouch, { passive: true });
+  joyBase.addEventListener('touchcancel', endJoyTouch, { passive: true });
 
   joyBase.addEventListener('mousedown', (e) => {
     e.preventDefault(); e.stopPropagation();
     joyMouseDown = true;
-    updateJoyFromClient(e.clientX, e.clientY);
+    updateJoystickFromPoint(e.clientX, e.clientY);
   });
-  window.addEventListener('mousemove', (e) => { if (joyMouseDown) updateJoyFromClient(e.clientX, e.clientY); });
+  window.addEventListener('mousemove', (e) => { if (joyMouseDown) updateJoystickFromPoint(e.clientX, e.clientY); });
   window.addEventListener('mouseup', () => { if (joyMouseDown) resetJoystick(); });
 
-  // Right-Hand FIRE Button (Supports Move-Camera-While-Shooting!)
-  let fireTouchId = null, fireLastX = 0, fireLastY = 0;
+  // Right-Hand FIRE / SLASH Button with Move-Camera-While-Shooting
+  let fireTouchId = null;
+  let fireLastX = 0;
+  let fireLastY = 0;
 
   function stopFire() {
     fireTouchId = null;
@@ -370,7 +449,8 @@
     for (const t of Array.from(e.changedTouches)) {
       if (t.identifier === fireTouchId) {
         engine.addLookDelta(t.clientX - fireLastX, t.clientY - fireLastY);
-        fireLastX = t.clientX; fireLastY = t.clientY;
+        fireLastX = t.clientX;
+        fireLastY = t.clientY;
         break;
       }
     }
@@ -378,9 +458,12 @@
 
   touchFireBtn.addEventListener('touchend', (e) => {
     e.stopPropagation();
-    for (const t of Array.from(e.changedTouches)) { if (t.identifier === fireTouchId) { stopFire(); break; } }
+    for (const t of Array.from(e.changedTouches)) {
+      if (t.identifier === fireTouchId) { stopFire(); break; }
+    }
   }, { passive: true });
   touchFireBtn.addEventListener('touchcancel', stopFire, { passive: true });
+
   touchFireBtn.addEventListener('mousedown', (e) => {
     e.preventDefault(); e.stopPropagation();
     touchFireBtn.classList.add('pressed');
@@ -414,7 +497,8 @@
 
     hudBar.classList.remove('hidden');
     promptBanner.classList.remove('hidden');
-    applyDualHand();
+    syncEquippedWeapon();
+    applyDualHandMode();
     if (dualHandEnabled) dualTouchOverlay.classList.remove('hidden');
 
     engine.unlockAudio();
@@ -429,6 +513,7 @@
     [hudBar, promptBanner, dualTouchOverlay, pauseOverlay, victoryOverlay, countdownOverlay, turnLeftBtn, turnRightBtn].forEach((el) => el.classList.add('hidden'));
     lobbyOverlay.classList.remove('hidden');
     updateLobbyStats();
+    syncEquippedWeapon();
   }
 
   $('startGameBtn').addEventListener('click', () => launchStage(save.stageNumber));
@@ -450,73 +535,137 @@
 
   function openModal(title, renderFn) {
     modalTitle.textContent = title;
-    modalCoins.textContent = String(save.coins);
+    modalPoints.textContent = String(save.points);
     renderFn();
     modalOverlay.classList.remove('hidden');
   }
   $('closeModalBtn').addEventListener('click', () => modalOverlay.classList.add('hidden'));
 
-  function renderShopModal() {
-    modalCoins.textContent = String(save.coins);
-    modalBody.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${window.BLOX_WEAPONS.map((wp) => {
+  // Tactical Armory Shop Modal (12 Realistic Weapons + Category Tabs + 🏆 Points Redemption!)
+  function renderShopModal(cat = activeShopCategory) {
+    activeShopCategory = cat;
+    modalPoints.textContent = String(save.points);
+    const list = cat === 'all'
+      ? window.BLOX_WEAPONS
+      : window.BLOX_WEAPONS.filter((w) => w.category === cat);
+
+    const tabsHtml = `
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${window.BLOX_WEAPON_CATEGORIES.map((c) => {
+            const count = c.id === 'all' ? window.BLOX_WEAPONS.length : window.BLOX_WEAPONS.filter((w) => w.category === c.id).length;
+            const active = c.id === cat;
+            return `<button data-cat="${c.id}" class="rbx-3d px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer border-2 ${
+              active ? 'bg-amber-400 text-slate-950 border-white' : 'bg-slate-800 text-slate-200 border-slate-700 hover:border-slate-500'
+            }">${c.label} (${count})</button>`;
+          }).join('')}
+        </div>
+        <span class="text-xs font-bold text-sky-300">💡 答對單字累積 🏆 積分即可免費兌換武器！</span>
+      </div>`;
+
+    const cardsHtml = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${list.map((wp) => {
       const unlocked = save.unlockedWeapons.includes(wp.id);
       const equipped = save.equippedWeapon === wp.id;
-      const canBuy = save.coins >= wp.cost;
-      const disabled = !unlocked && !canBuy;
+      const canRedeem = save.points >= wp.cost;
+      const disabled = !unlocked && !canRedeem;
+
+      const badges = [];
+      if (wp.isMelee) badges.push('<span class="px-1.5 py-0.5 rounded bg-pink-500/25 text-pink-300 text-[11px] font-black">🔪 小刀＋飛刃</span>');
+      if (wp.damage >= 3) badges.push('<span class="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 text-[11px] font-black">💥 x3 秒殺Boss</span>');
+      else if (wp.damage === 2) badges.push('<span class="px-1.5 py-0.5 rounded bg-orange-500/25 text-orange-300 text-[11px] font-black">⚡ x2 破盾</span>');
+      if (wp.pellets > 1) badges.push('<span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 text-[11px] font-black">5發散彈</span>');
+      if (wp.scopeStyle === 'sniper') badges.push('<span class="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 text-[11px] font-black">🎯 狙擊鏡</span>');
+
       return `
-        <div class="rounded-2xl border-2 ${equipped ? 'border-amber-400 bg-amber-950/25' : 'border-slate-700 bg-slate-950/75'} p-4 flex flex-col justify-between gap-3">
+        <div class="rounded-2xl border-2 ${equipped ? 'border-amber-400 bg-amber-950/20 shadow-[0_0_20px_rgba(250,204,21,0.18)]' : 'border-slate-700 bg-slate-950/80'} p-3.5 flex flex-col justify-between gap-2.5">
           <div>
-            <div class="flex items-center justify-between gap-2 mb-2">
-              <span class="text-base font-black text-white">${wp.name}</span>
-              <span class="text-xs font-black px-2 py-0.5 rounded-full ${equipped ? 'bg-amber-400 text-slate-950' : unlocked ? 'bg-emerald-500/25 text-emerald-300' : 'bg-slate-800 text-amber-300'}">${equipped ? '使用中' : unlocked ? '已擁有' : `${wp.cost} B$`}</span>
-            </div>
-            <div class="h-14 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center mb-2.5">
-              <div class="flex items-center gap-1">
-                <div style="background:${wp.accentColor}" class="w-4 h-6 rounded-sm"></div>
-                <div style="background:${wp.bodyColor}" class="w-24 h-8 rounded-sm border border-white/25 flex items-center px-2">
-                  <div style="background:${wp.glowColor}" class="w-full h-2.5 rounded-full"></div>
-                </div>
+            <div class="flex items-start justify-between gap-2 mb-1.5">
+              <div>
+                <div class="text-sm sm:text-base font-black text-white leading-tight">${wp.name}</div>
+                <div class="text-[11px] font-bold text-slate-400">${wp.enName}</div>
               </div>
+              <span class="shrink-0 text-xs font-black px-2 py-0.5 rounded-full ${
+                equipped ? 'bg-amber-400 text-slate-950' : unlocked ? 'bg-emerald-500/25 text-emerald-300' : 'bg-slate-800 text-amber-300 border border-amber-400/35'
+              }">${equipped ? '裝備中' : unlocked ? '已擁有' : `🏆 ${wp.cost}`}</span>
             </div>
-            <p class="text-xs text-slate-300 font-bold">${wp.desc}</p>
+
+            <div class="armory-grid-bg h-24 rounded-xl border border-slate-700/80 px-2 py-1 mb-2 flex items-center justify-center overflow-hidden">
+              ${window.renderWeaponSVG(wp)}
+            </div>
+
+            <div class="flex flex-wrap gap-1 mb-2">${badges.join('')}</div>
+
+            <div class="space-y-1 mb-2 text-[11px] font-bold text-slate-300">
+              <div class="flex items-center gap-2"><span class="w-8">威力</span><div class="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-rose-500" style="width:${wp.statPower}%"></div></div></div>
+              <div class="flex items-center gap-2"><span class="w-8">射速</span><div class="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-amber-400" style="width:${wp.statSpeed}%"></div></div></div>
+              <div class="flex items-center gap-2"><span class="w-8">移速</span><div class="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-sky-400" style="width:${wp.statMobility}%"></div></div></div>
+            </div>
+
+            <p class="text-xs text-slate-300 font-bold leading-snug">${wp.desc}</p>
           </div>
-          <button data-wp="${wp.id}" ${disabled ? 'disabled' : ''} class="rbx-3d w-full py-2.5 rounded-xl text-sm font-black ${
+
+          <button data-wp="${wp.id}" ${disabled ? 'disabled' : ''} class="rbx-3d w-full py-2.5 rounded-xl text-xs sm:text-sm font-black ${
             equipped ? 'bg-slate-700 text-amber-300 cursor-default'
-            : unlocked ? 'bg-sky-500 border-b-4 border-sky-700 text-slate-950 cursor-pointer'
-            : canBuy ? 'bg-lime-400 border-b-4 border-emerald-600 text-slate-950 cursor-pointer'
+            : unlocked ? 'bg-sky-400 border-b-4 border-sky-600 text-slate-950 cursor-pointer'
+            : canRedeem ? 'bg-gradient-to-b from-lime-400 to-emerald-500 border-b-4 border-emerald-700 text-slate-950 cursor-pointer'
             : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-          }">${equipped ? '✅ 裝備中' : unlocked ? '換這把槍' : canBuy ? `🪙 ${wp.cost} B$ 購買` : `還差 ${wp.cost - save.coins} B$`}</button>
-        </div>
-      `;
+          }">
+            ${equipped ? '✅ 裝備中' : unlocked ? '裝備這把武器' : canRedeem ? `🏆 ${wp.cost} 積分兌換` : `還差 ${wp.cost - save.points} 積分`}
+          </button>
+        </div>`;
     }).join('')}</div>`;
+
+    modalBody.innerHTML = tabsHtml + cardsHtml;
+
+    modalBody.querySelectorAll('[data-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => renderShopModal(btn.getAttribute('data-cat')));
+    });
 
     modalBody.querySelectorAll('[data-wp]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-wp'), wp = window.BLOX_WEAPONS.find((x) => x.id === id);
+        const id = btn.getAttribute('data-wp');
+        const wp = getWeaponById(id);
         if (!wp) return;
-        if (save.unlockedWeapons.includes(id)) save.equippedWeapon = id;
-        else if (save.coins >= wp.cost) { save.coins -= wp.cost; save.unlockedWeapons.push(id); save.equippedWeapon = id; }
-        else return;
-        persistSave(); syncWeapon(); updateLobbyStats(); renderShopModal();
+        engine.unlockAudio();
+        if (save.unlockedWeapons.includes(id)) {
+          save.equippedWeapon = id;
+          engine.sfx.playWeapon(wp.soundProfile);
+        } else if (save.points >= wp.cost) {
+          save.points -= wp.cost;
+          save.unlockedWeapons.push(id);
+          save.equippedWeapon = id;
+          engine.sfx.playVictory();
+          showFeedback(true, `🎉 兌換成功！已裝備「${wp.name}」！`);
+        } else {
+          return;
+        }
+        persistSave();
+        syncEquippedWeapon();
+        updateLobbyStats();
+        renderShopModal(activeShopCategory);
       });
     });
   }
 
   function renderDexModal(filterGrade = 'all', query = '') {
     const q = query.trim().toLowerCase();
-    const list = window.BLOX_VOCAB_BANK.filter((i) => (filterGrade === 'all' || i.grade === filterGrade) && (!q || i.w.includes(q) || i.zh.includes(q)));
-    const elemM = window.BLOX_VOCAB_BANK.filter((w) => w.grade === 'elem' && save.mastered[w.w]).length;
-    const jhM = window.BLOX_VOCAB_BANK.filter((w) => w.grade === 'jh' && save.mastered[w.w]).length;
+    const list = window.BLOX_VOCAB_BANK.filter((item) => {
+      if (filterGrade !== 'all' && item.grade !== filterGrade) return false;
+      if (q && !item.w.includes(q) && !item.zh.includes(q)) return false;
+      return true;
+    });
+    const elemMastered = window.BLOX_VOCAB_BANK.filter((w) => w.grade === 'elem' && save.mastered[w.w]).length;
+    const jhMastered = window.BLOX_VOCAB_BANK.filter((w) => w.grade === 'jh' && save.mastered[w.w]).length;
 
     modalBody.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div class="flex items-center gap-2 text-xs font-black">
-          <span class="px-2.5 py-1 rounded-xl bg-emerald-500/20 text-emerald-300">🌳 國小已學會 ${elemM}/90</span>
-          <span class="px-2.5 py-1 rounded-xl bg-violet-500/20 text-violet-300">🏙️ 國中已學會 ${jhM}/90</span>
+          <span class="px-2.5 py-1 rounded-xl bg-emerald-500/20 text-emerald-300">🌳 國小 ${elemMastered}/90</span>
+          <span class="px-2.5 py-1 rounded-xl bg-violet-500/20 text-violet-300">🏙️ 國中 ${jhMastered}/90</span>
         </div>
         <div class="flex items-center gap-1.5">
-          <input id="mDexSearch" type="search" value="${q}" placeholder="找單字..." class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white" />
-          <select id="mDexGrade" class="rounded-xl bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white">
+          <input id="modalDexSearch" type="search" value="${query}" placeholder="找單字..." class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white" />
+          <select id="modalDexGrade" class="rounded-xl bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white">
             <option value="all" ${filterGrade === 'all' ? 'selected' : ''}>全部(180)</option>
             <option value="elem" ${filterGrade === 'elem' ? 'selected' : ''}>國小(90)</option>
             <option value="jh" ${filterGrade === 'jh' ? 'selected' : ''}>國中(90)</option>
@@ -524,61 +673,86 @@
         </div>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-        ${list.map((i) => `
+        ${list.map((item) => `
           <div class="rounded-xl border border-slate-700 bg-slate-950/75 p-3 flex flex-col gap-1.5">
             <div class="flex items-center justify-between gap-2">
-              <div><span class="text-base font-black text-white">${i.w}</span><span class="text-xs text-amber-300 font-bold ml-1.5">${i.zh}</span></div>
-              <button data-speak="${i.w}" class="rbx-3d px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊</button>
+              <div><span class="text-base font-black text-white">${item.w}</span> <span class="text-xs text-sky-300 font-bold">${item.zh}</span></div>
+              <button data-speak="${item.w}" class="rbx-3d px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊</button>
             </div>
-            <div class="text-xs text-slate-400">${i.ipa} · ${i.pos} · ${(save.mastered[i.w] || 0) > 0 ? '⭐'.repeat(Math.min(3, save.mastered[i.w])) : '還沒答對過'}</div>
-            <div class="text-xs text-slate-300">${i.ex.replace('___', `<strong class="text-emerald-300">${i.w}</strong>`)}</div>
+            <div class="text-xs text-slate-400">${item.ipa} · ${item.pos} · ${(save.mastered[item.w] || 0) > 0 ? '⭐'.repeat(Math.min(3, save.mastered[item.w])) : '還沒答對過'}</div>
+            <div class="text-xs text-slate-300">${item.ex.replace('___', `<strong class="text-amber-300">${item.w}</strong>`)}</div>
           </div>
         `).join('')}
-      </div>
-    `;
-    $('mDexSearch').addEventListener('input', (e) => renderDexModal($('mDexGrade').value, e.target.value));
-    $('mDexGrade').addEventListener('change', (e) => renderDexModal(e.target.value, $('mDexSearch').value));
-    modalBody.querySelectorAll('[data-speak]').forEach((b) => b.addEventListener('click', () => window.speakEnglishWord(b.getAttribute('data-speak'), 0.88)));
+      </div>`;
+
+    $('modalDexSearch').addEventListener('input', (e) => renderDexModal($('modalDexGrade').value, e.target.value));
+    $('modalDexGrade').addEventListener('change', (e) => renderDexModal(e.target.value, $('modalDexSearch').value));
+    modalBody.querySelectorAll('[data-speak]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        engine.unlockAudio();
+        window.speakEnglishWord(btn.getAttribute('data-speak'), 0.9);
+      });
+    });
   }
 
   function renderMistakesModal() {
     const keys = Object.keys(save.mistakes).filter((k) => save.mistakes[k] > 0);
     if (!keys.length) {
-      modalBody.innerHTML = '<div class="py-10 text-center"><div class="text-5xl mb-2">🎉</div><div class="text-lg font-black text-white">目前完全沒有錯題！</div><p class="text-xs text-slate-400 mt-1">打錯的單字會自動收進這裡，讓你隨時特訓變強！</p></div>';
+      modalBody.innerHTML = `<div class="py-10 text-center"><div class="text-5xl mb-2">🎉</div><div class="text-lg font-black text-white">目前完全沒有錯題！</div><p class="text-xs text-slate-400 mt-1">打錯的單字會自動收進這裡，讓你隨時特訓變強！</p></div>`;
       return;
     }
     const items = keys.map((w) => ({ word: window.BLOX_VOCAB_BANK.find((b) => b.w === w), count: save.mistakes[w] })).filter((x) => x.word);
     modalBody.innerHTML = `
       <div class="flex items-center justify-between gap-2 mb-3">
-        <span class="text-xs font-bold text-slate-300">共 ${items.length} 個待複習單字</span>
+        <span class="text-xs text-slate-300 font-bold">共 ${items.length} 個待複習單字</span>
         <button id="drillNowBtn" class="rbx-3d px-4 py-2 rounded-xl bg-rose-500 border-b-4 border-rose-700 text-white text-xs font-black cursor-pointer">🔥 馬上特訓這些單字！</button>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
         ${items.map(({ word, count }) => `
-          <div class="rounded-xl border-2 border-rose-500/50 bg-rose-950/30 p-3 flex flex-col gap-1.5">
+          <div class="rounded-xl border-2 border-rose-500/60 bg-slate-950/75 p-3 flex flex-col gap-1.5">
             <div class="flex items-center justify-between">
-              <div><span class="text-base font-black text-white">${word.w}</span> <span class="text-amber-300 font-bold text-sm">${word.zh}</span></div>
+              <div><span class="text-base font-black text-white">${word.w}</span> <span class="text-sky-300 font-bold text-sm">${word.zh}</span></div>
               <span class="text-xs font-black px-2 py-0.5 rounded-full bg-rose-500 text-white">錯 ${count} 次</span>
             </div>
-            <div class="text-xs text-slate-300">${word.ex.replace('___', `<strong class="text-amber-300">${word.w}</strong>`)}</div>
+            <div class="text-xs text-slate-400">${word.ex.replace('___', `<strong class="text-amber-300">${word.w}</strong>`)}</div>
             <div class="flex justify-between pt-1">
-              <button data-speak="${word.w}" class="rbx-3d px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊 聽發音</button>
+              <button data-speak="${word.w}" class="rbx-3d px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊 聽標準發音</button>
               <button data-clear="${word.w}" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">已會了</button>
             </div>
           </div>
         `).join('')}
-      </div>
-    `;
-    $('drillNowBtn').addEventListener('click', () => { selectedMode = 'mistakes'; modalOverlay.classList.add('hidden'); launchStage(save.stageNumber, 'mistakes'); });
-    modalBody.querySelectorAll('[data-speak]').forEach((b) => b.addEventListener('click', () => window.speakEnglishWord(b.getAttribute('data-speak'), 0.88)));
-    modalBody.querySelectorAll('[data-clear]').forEach((b) => b.addEventListener('click', () => { delete save.mistakes[b.getAttribute('data-clear')]; persistSave(); updateLobbyStats(); renderMistakesModal(); }));
+      </div>`;
+
+    $('drillNowBtn').addEventListener('click', () => {
+      selectedMode = 'mistakes';
+      modalOverlay.classList.add('hidden');
+      launchStage(save.stageNumber, 'mistakes');
+    });
+    modalBody.querySelectorAll('[data-speak]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        engine.unlockAudio();
+        window.speakEnglishWord(btn.getAttribute('data-speak'), 0.9);
+      });
+    });
+    modalBody.querySelectorAll('[data-clear]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        delete save.mistakes[btn.getAttribute('data-clear')];
+        persistSave();
+        updateLobbyStats();
+        renderMistakesModal();
+      });
+    });
   }
 
-  $('openShopBtn').addEventListener('click', () => openModal('🔫 積木武器商店', renderShopModal));
-  $('victoryShopBtn').addEventListener('click', () => { victoryOverlay.classList.add('hidden'); returnToLobby(); openModal('🔫 積木武器商店', renderShopModal); });
+  $('openShopBtn').addEventListener('click', () => openModal('🔫 積木武器庫（積分兌換）', () => renderShopModal('all')));
+  $('victoryShopBtn').addEventListener('click', () => {
+    victoryOverlay.classList.add('hidden');
+    returnToLobby();
+    openModal('🔫 積木武器庫（積分兌換）', () => renderShopModal('all'));
+  });
   $('openDexBtn').addEventListener('click', () => openModal('📖 國小 & 國中單字圖鑑', () => renderDexModal('all', '')));
   $('openMistakesBtn').addEventListener('click', () => openModal('📕 我的錯題特訓本', renderMistakesModal));
 
   updateLobbyStats();
-  applyDualHand();
+  applyDualHandMode();
 })();
