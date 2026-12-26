@@ -13,6 +13,7 @@
     equippedGun: 'glock_tactical',
     equippedKnife: 'starter_knife',
     activeSlot: 'gun', // 'gun' | 'knife'
+    customWords: [], // Parent photo-imported worksheet vocabulary
     mastered: {},
     mistakes: {},
     bestScore: 0,
@@ -29,6 +30,7 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = Object.assign(defaultSave(), JSON.parse(raw));
+        if (!Array.isArray(parsed.customWords)) parsed.customWords = [];
         if (!parsed.unlockedWeapons.includes('glock_tactical')) parsed.unlockedWeapons.push('glock_tactical');
         if (!parsed.unlockedWeapons.includes('starter_knife')) parsed.unlockedWeapons.push('starter_knife');
         if (!getWeaponById(parsed.equippedGun) || getWeaponById(parsed.equippedGun).slot !== 'gun') {
@@ -134,6 +136,7 @@
 
   const engine = new window.BloxArenaEngine(canvas, {
     getMistakeWords: () => Object.keys(save.mistakes).filter((w) => save.mistakes[w] > 0),
+    getCustomWords: () => save.customWords || [],
     onSelectSlot: (slot) => selectWeaponSlot(slot, true),
     onCountdown: (label, isGo) => {
       if (!label) {
@@ -248,6 +251,12 @@
     modalPoints.textContent = save.points.toLocaleString();
     $('lobbyStageNum').textContent = String(save.stageNumber);
 
+    const customLen = (save.customWords || []).length;
+    const customBadge = $('customWorldCount');
+    if (customBadge) {
+      customBadge.textContent = customLen > 0 ? `已匯入 ${customLen} 單字` : '拍照匯入出題';
+    }
+
     const mistakeCount = Object.keys(save.mistakes).filter((k) => save.mistakes[k] > 0).length;
     $('mistakeBadge').textContent = String(mistakeCount);
     $('mistakeBadge').classList.toggle('hidden', mistakeCount === 0);
@@ -265,12 +274,12 @@
 
   function updateHud(hud) {
     hudHearts.textContent = '❤️'.repeat(Math.max(0, hud.hp)) + '🤍'.repeat(Math.max(0, hud.maxHp - hud.hp));
-    hudStageBadge.textContent = `第 ${hud.stageNumber} 關`;
+    hudStageBadge.textContent = selectedWorld === 'custom' ? '📸 家長習題' : `第 ${hud.stageNumber} 關`;
     hudPoints.textContent = hud.pointsEarned.toLocaleString();
     hudCombo.classList.toggle('hidden', hud.combo < 2);
     hudCombo.textContent = `🔥 ${hud.combo} 連擊`;
 
-    // Clean 10-question progress bar (9 compact dots + Wave 10 Boss crown + counter)
+    // Clean progress bar (dots + final Boss crown + counter)
     let dotsHtml = '';
     for (let i = 0; i < hud.wordsPerStage; i++) {
       const isBossDot = i === hud.wordsPerStage - 1;
@@ -287,16 +296,17 @@
 
     const target = hud.targetWord;
     if (!target) return;
+    const displayZh = target.zh && target.zh.trim() ? target.zh : `🔊 聽發音（${target.w[0].toUpperCase()}...）`;
     if (hud.mode === 'listen') {
-      promptMain.textContent = hud.hintRevealed ? `${target.zh} (${target.w[0].toUpperCase()}...)` : '🔊 聽標準發音找單字！';
-      promptSub.textContent = hud.hintRevealed ? `音標 ${target.ipa}` : '點 🔊 再聽一次美式發音';
+      promptMain.textContent = hud.hintRevealed ? `${displayZh} (${target.w[0].toUpperCase()}...)` : '🔊 聽標準發音找單字！';
+      promptSub.textContent = hud.hintRevealed ? (target.ipa ? `音標 ${target.ipa}` : `首字母 ${target.w[0].toUpperCase()}`) : '點 🔊 再聽一次美式發音';
     } else if (hud.mode === 'cloze') {
-      promptMain.textContent = target.zh;
+      promptMain.textContent = displayZh;
       promptSub.textContent = hud.hintRevealed ? `${target.ex} · 首字母「${target.w[0].toUpperCase()}」` : target.ex;
     } else {
-      promptMain.textContent = hud.isBossWave ? `👑 隱藏魔王：${target.zh}` : target.zh;
+      promptMain.textContent = hud.isBossWave ? `👑 隱藏魔王：${displayZh}` : displayZh;
       promptSub.textContent = hud.hintRevealed
-        ? `提示：${target.w[0].toUpperCase()}${'_'.repeat(Math.max(1, target.w.length - 1))}  ${target.ipa}`
+        ? `提示：${target.w[0].toUpperCase()}${'_'.repeat(Math.max(1, target.w.length - 1))}  ${target.ipa || ''}`
         : hud.isBossWave
           ? '🕵️ 魔王偽裝在人群裡！找出正確英文連打牠就過關！'
           : engine.weapon.isMelee ? '走近機器人再按 ⚔️ 貼身揮刀！（遠距離請切 [1] 🔫 槍枝）' : '點機器人或按 🔥 射擊正確英文！';
@@ -321,15 +331,17 @@
     updateLobbyStats();
 
     $('victoryStars').textContent = res.victory ? '⭐'.repeat(res.stars) + '☆'.repeat(3 - res.stars) : '💪';
-    $('victoryTitle').textContent = res.victory ? `第 ${res.stageNumber} 關（10 題）過關啦！` : '差一點點就過關囉！';
+    $('victoryTitle').textContent = res.victory
+      ? (selectedWorld === 'custom' ? '📸 家長習題關過關啦！' : `第 ${res.stageNumber} 關（10 題）過關啦！`)
+      : '差一點點就過關囉！';
     $('victorySubtitle').textContent =
       `本關獲得 🏆 +${res.pointsEarned.toLocaleString()} 積分（目前共 ${save.points.toLocaleString()} 積分）· 命中率 ${res.accuracy}%`;
-    $('nextStageBtn').textContent = res.victory ? `▶ 挑戰第 ${res.stageNumber + 1} 關！` : `🔄 再挑戰第 ${res.stageNumber} 關！`;
+    $('nextStageBtn').textContent = res.victory ? `▶ 挑戰下一關！` : `🔄 再挑戰一次！`;
 
     $('victoryWordChips').innerHTML = res.stageWords.length
       ? res.stageWords.map((w) => `
           <button data-speak="${w.w}" class="rbx-3d px-3 py-1.5 rounded-xl bg-slate-800 border-2 border-slate-600 text-xs font-black text-white hover:border-sky-400 cursor-pointer flex items-center gap-1.5">
-            <span>🔊</span><span>${w.w}</span><span class="text-sky-300">${w.zh}</span>
+            <span>🔊</span><span>${w.w}</span><span class="text-sky-300">${w.zh || ''}</span>
           </button>
         `).join('')
       : '<span class="text-xs text-slate-400">再試一次很快就會過關喔！</span>';
@@ -341,10 +353,21 @@
     victoryOverlay.classList.remove('hidden');
   }
 
+  function selectWorldCard(worldId) {
+    selectedWorld = worldId;
+    document.querySelectorAll('[data-world]').forEach((b) => {
+      b.setAttribute('data-selected', b.getAttribute('data-world') === worldId ? 'true' : 'false');
+    });
+  }
+
   document.querySelectorAll('[data-world]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      selectedWorld = btn.getAttribute('data-world');
-      document.querySelectorAll('[data-world]').forEach((b) => b.setAttribute('data-selected', b === btn ? 'true' : 'false'));
+      const worldId = btn.getAttribute('data-world');
+      if (worldId === 'custom' && !(save.customWords && save.customWords.length)) {
+        openModal('👨‍👩‍👧 家長專區：拍照匯入習題出題', renderParentModal);
+        return;
+      }
+      selectWorldCard(worldId);
     });
   });
 
@@ -513,6 +536,11 @@
 
   function launchStage(stageNum, overrideMode) {
     const mode = overrideMode || selectedMode;
+    if (selectedWorld === 'custom' && !(save.customWords && save.customWords.length)) {
+      openModal('👨‍👩‍👧 家長專區：拍照匯入習題出題', renderParentModal);
+      showFeedback(false, '📸 請先拍照或匯入習題單字再開始挑戰喔！');
+      return;
+    }
     if (mode === 'mistakes' && !Object.keys(save.mistakes).some((k) => save.mistakes[k] > 0)) {
       showFeedback(true, '🎉 目前沒有錯題！直接開始看中文射英文！');
       selectedMode = 'arena';
@@ -533,13 +561,15 @@
 
     engine.unlockAudio();
     engine.resize();
+    const customLen = (save.customWords || []).length;
+    const wordsPerStage = selectedWorld === 'custom' ? Math.min(10, Math.max(customLen, 3)) : 10;
     engine.startStage({
       grade: selectedWorld,
       topic: 'all',
       mode: selectedMode,
       autoSpeak: true,
       stageNumber: stageNum || save.stageNumber,
-      wordsPerStage: 10
+      wordsPerStage
     });
   }
 
@@ -811,6 +841,301 @@
     });
   }
 
+  // ---------- Parent Page: Photo/Camera Worksheet OCR & Custom Game Quiz Builder ----------
+  let parentPendingWords = [];
+  let parentPreviewUrl = '';
+
+  function escapeAttr(str) {
+    return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function mergeIntoCustomWords(newItems, replaceAll = false) {
+    const base = replaceAll ? [] : (save.customWords || []).slice();
+    const byWord = new Map(base.map((item) => [item.w.toLowerCase(), item]));
+    for (const item of newItems) {
+      const cleanW = String(item.w || '').trim().toLowerCase().replace(/[^a-z\-']/g, '');
+      if (cleanW.length < 2) continue;
+      byWord.set(cleanW, {
+        w: cleanW,
+        zh: String(item.zh || '').trim(),
+        pos: item.pos || '習題',
+        ipa: item.ipa || '',
+        ex: item.ex || `Find "${cleanW}" from your worksheet!`,
+        grade: 'custom',
+        topic: 'parent_sheet'
+      });
+    }
+    save.customWords = Array.from(byWord.values());
+    persistSave();
+    updateLobbyStats();
+  }
+
+  function renderParentModal() {
+    const saved = save.customWords || [];
+
+    const reviewHtml = parentPendingWords.length
+      ? `
+        <div id="ocrReviewBox" class="rounded-2xl border-2 border-amber-400/75 bg-amber-950/20 p-3.5 mb-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <div>
+              <div class="text-sm font-black text-amber-300">✨ 辨識出 ${parentPendingWords.length} 個英文單字（可勾選或修改中文）</div>
+              <div class="text-xs text-slate-300 font-bold">取消勾選不要的字，確認無誤後點右側按鈕加入出題！</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="savePendingAppendBtn" class="rbx-3d px-3 py-2 rounded-xl bg-emerald-400 border-b-4 border-emerald-600 text-slate-950 text-xs font-black cursor-pointer">➕ 加入習題庫</button>
+              <button id="savePendingPlayBtn" class="rbx-3d px-3 py-2 rounded-xl bg-lime-400 border-b-4 border-emerald-700 text-slate-950 text-xs font-black cursor-pointer">🎮 取代並直接開玩！</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
+            ${parentPendingWords.map((item, idx) => `
+              <div class="flex items-center gap-1.5 rounded-xl bg-slate-950/90 border border-slate-700 px-2.5 py-1.5">
+                <input type="checkbox" data-pcheck="${idx}" ${item.checked ? 'checked' : ''} class="accent-emerald-400 w-4 h-4 shrink-0 cursor-pointer" />
+                <input type="text" data-pw="${idx}" value="${escapeAttr(item.w)}" class="w-28 sm:w-32 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs font-black text-white" placeholder="英文" />
+                <input type="text" data-pzh="${idx}" value="${escapeAttr(item.zh)}" class="flex-1 min-w-0 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs font-bold text-sky-200" placeholder="中文意思" />
+                <button data-pspeak="${idx}" class="rbx-3d shrink-0 w-7 h-7 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>`
+      : '';
+
+    const savedListHtml = saved.length
+      ? `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 mb-3">
+          ${saved.map((item, idx) => `
+            <div class="rounded-xl border border-slate-700 bg-slate-950/85 px-3 py-2 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-sm font-black text-white truncate">${escapeAttr(item.w)}</div>
+                <div class="text-xs font-bold text-sky-300 truncate">${escapeAttr(item.zh || '（聽發音作答）')}</div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button data-saved-speak="${escapeAttr(item.w)}" class="rbx-3d w-7 h-7 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊</button>
+                <button data-saved-del="${idx}" class="rbx-3d w-7 h-7 rounded-lg bg-slate-800 text-rose-300 text-xs font-black cursor-pointer" title="移除">✕</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>`
+      : `<div class="rounded-2xl border-2 border-dashed border-slate-700 bg-slate-950/50 p-5 text-center text-xs text-slate-400 font-bold mb-3">尚未匯入習題單字——拍一張課本或考卷照片，系統就會自動抓出單字出題！</div>`;
+
+    modalBody.innerHTML = `
+      <div class="space-y-4">
+        <!-- Step 1: Camera & Photo Upload -->
+        <div class="rounded-2xl border-2 border-emerald-400/50 bg-slate-950/80 p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <div>
+              <h3 class="text-sm sm:text-base font-black text-emerald-300">📸 步驟 1：拍習題照或從相簿匯入</h3>
+              <p class="text-xs text-slate-300 font-bold">直接拍下英文課本、單字表或考卷，照片只在手機本機辨識不上傳雲端！</p>
+            </div>
+            <button id="parentSampleBtn" class="rbx-3d px-3 py-1.5 rounded-xl bg-slate-800 border-2 border-sky-400/60 text-sky-200 text-xs font-black cursor-pointer">📄 測試範例習題圖</button>
+          </div>
+
+          <input id="parentCameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+          <input id="parentGalleryInput" type="file" accept="image/*" class="hidden" />
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="triggerCameraBtn" class="rbx-3d py-3 px-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-500 border-b-4 border-green-700 text-slate-950 font-black text-sm sm:text-base cursor-pointer flex items-center justify-center gap-2">
+              <span class="text-xl">📷</span><span>直接拍習題</span>
+            </button>
+            <button id="triggerGalleryBtn" class="rbx-3d py-3 px-3 rounded-2xl bg-gradient-to-b from-sky-400 to-blue-500 border-b-4 border-blue-700 text-slate-950 font-black text-sm sm:text-base cursor-pointer flex items-center justify-center gap-2">
+              <span class="text-xl">🖼️</span><span>從相簿匯入照片</span>
+            </button>
+          </div>
+
+          <!-- Progress & Preview -->
+          <div id="ocrStatusWrap" class="${parentPreviewUrl ? '' : 'hidden'} mt-3 flex flex-col sm:flex-row items-center gap-3 rounded-xl bg-slate-900 border border-slate-700 p-2.5">
+            <img id="ocrPreviewImg" src="${parentPreviewUrl}" alt="習題照片預覽" class="${parentPreviewUrl ? '' : 'hidden'} w-28 h-20 object-cover rounded-lg border border-slate-600 shrink-0 bg-white" />
+            <div class="flex-1 w-full">
+              <div id="ocrStatusText" class="text-xs font-black text-amber-300 mb-1.5">${parentPendingWords.length ? `✅ 已辨識出 ${parentPendingWords.length} 個英文單字` : '準備辨識...'}</div>
+              <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+                <div id="ocrProgressBar" class="h-full bg-gradient-to-r from-emerald-400 to-sky-400 transition-all duration-200" style="width:${parentPendingWords.length ? 100 : 0}%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: OCR Review Table -->
+        ${reviewHtml}
+
+        <!-- Optional Manual Paste Box -->
+        <div class="rounded-2xl border border-slate-700 bg-slate-950/70 p-3.5">
+          <div class="text-xs font-black text-sky-300 mb-1.5">⌨️ 也可直接貼上老師 LINE 傳的單字清單（自動補中文）：</div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <textarea id="parentManualInput" rows="2" placeholder="例如：dinosaur, volcano, umbrella 或每行輸入 apple 蘋果" class="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white font-bold resize-none"></textarea>
+            <button id="parentManualAddBtn" class="rbx-3d sm:w-36 py-2 px-3 rounded-xl bg-amber-400 border-b-4 border-amber-600 text-slate-950 text-xs font-black cursor-pointer shrink-0">✨ 解析並加入</button>
+          </div>
+        </div>
+
+        <!-- Step 3: Saved Parent Custom Worksheet Deck -->
+        <div class="rounded-2xl border-2 border-amber-400/50 bg-slate-950/80 p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <div class="text-sm sm:text-base font-black text-white">📚 目前家長習題出題庫（共 <span class="text-amber-300">${saved.length}</span> 個單字）</div>
+            ${saved.length ? '<button id="clearCustomWordsBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 text-rose-300 text-xs font-bold cursor-pointer">🗑️ 清空習題</button>' : ''}
+          </div>
+          ${savedListHtml}
+          <button id="playCustomWorksheetBtn" ${saved.length ? '' : 'disabled'} class="rbx-3d w-full py-3 rounded-2xl text-base font-black ${
+            saved.length
+              ? 'bg-gradient-to-b from-lime-400 to-emerald-500 border-b-4 border-emerald-700 text-slate-950 cursor-pointer shadow-xl'
+              : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+          }">
+            ${saved.length ? `🎮 用這 ${saved.length} 個習題單字開始 3D 射擊闖關！` : '請先拍照或輸入單字後即可開始闖關'}
+          </button>
+        </div>
+      </div>`;
+
+    async function runOcrFlow(fileOrDataUrl) {
+      const statusWrap = $('ocrStatusWrap');
+      const previewImg = $('ocrPreviewImg');
+      const statusText = $('ocrStatusText');
+      const progressBar = $('ocrProgressBar');
+      statusWrap.classList.remove('hidden');
+      progressBar.style.width = '10%';
+      statusText.className = 'text-xs font-black text-amber-300 mb-1.5';
+      statusText.textContent = '正在讀取習題照片...';
+
+      try {
+        const result = await window.BloxParentOCR.recognizeWorksheetPhoto(fileOrDataUrl, (pct, msg) => {
+          progressBar.style.width = `${pct}%`;
+          statusText.textContent = msg;
+        });
+        parentPreviewUrl = result.previewUrl;
+        if (previewImg) {
+          previewImg.src = parentPreviewUrl;
+          previewImg.classList.remove('hidden');
+        }
+        parentPendingWords = result.words;
+        if (!parentPendingWords.length) {
+          statusText.className = 'text-xs font-black text-rose-300 mb-1.5';
+          statusText.textContent = '⚠️ 照片裡沒有辨識到清晰的英文單字，請靠近一點重拍或用下方手動輸入！';
+          return;
+        }
+        renderParentModal();
+      } catch (err) {
+        statusText.className = 'text-xs font-black text-rose-300 mb-1.5';
+        statusText.textContent = `⚠️ ${err && err.message ? err.message : '辨識失敗，請重試或使用下方手動貼上'}`;
+      }
+    }
+
+    $('triggerCameraBtn').addEventListener('click', () => $('parentCameraInput').click());
+    $('triggerGalleryBtn').addEventListener('click', () => $('parentGalleryInput').click());
+    $('parentCameraInput').addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (f) runOcrFlow(f);
+    });
+    $('parentGalleryInput').addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (f) runOcrFlow(f);
+    });
+    $('parentSampleBtn').addEventListener('click', () => {
+      const sampleUrl = window.BloxParentOCR.generateSampleWorksheetDataUrl();
+      runOcrFlow(sampleUrl);
+    });
+
+    // Review table bindings
+    if (parentPendingWords.length) {
+      modalBody.querySelectorAll('[data-pcheck]').forEach((el) => {
+        el.addEventListener('change', () => {
+          parentPendingWords[Number(el.getAttribute('data-pcheck'))].checked = el.checked;
+        });
+      });
+      modalBody.querySelectorAll('[data-pw]').forEach((el) => {
+        el.addEventListener('input', () => {
+          parentPendingWords[Number(el.getAttribute('data-pw'))].w = el.value;
+        });
+      });
+      modalBody.querySelectorAll('[data-pzh]').forEach((el) => {
+        el.addEventListener('input', () => {
+          parentPendingWords[Number(el.getAttribute('data-pzh'))].zh = el.value;
+        });
+      });
+      modalBody.querySelectorAll('[data-pspeak]').forEach((el) => {
+        el.addEventListener('click', () => {
+          const item = parentPendingWords[Number(el.getAttribute('data-pspeak'))];
+          if (item && item.w) {
+            engine.unlockAudio();
+            window.speakEnglishWord(item.w, 0.9);
+          }
+        });
+      });
+
+      const commitPending = (replaceAndPlay) => {
+        const chosen = parentPendingWords.filter((item) => item.checked && item.w && item.w.trim().length >= 2);
+        if (!chosen.length) {
+          showFeedback(false, '請至少勾選 1 個英文單字喔！');
+          return;
+        }
+        mergeIntoCustomWords(chosen, replaceAndPlay);
+        parentPendingWords = [];
+        selectWorldCard('custom');
+        if (replaceAndPlay) {
+          modalOverlay.classList.add('hidden');
+          launchStage(save.stageNumber);
+        } else {
+          showFeedback(true, `✅ 已加入 ${chosen.length} 個習題單字到「📸 家長習題關」！`);
+          renderParentModal();
+        }
+      };
+
+      $('savePendingAppendBtn').addEventListener('click', () => commitPending(false));
+      $('savePendingPlayBtn').addEventListener('click', () => commitPending(true));
+    }
+
+    // Manual paste button
+    $('parentManualAddBtn').addEventListener('click', async () => {
+      const txt = ($('parentManualInput').value || '').trim();
+      if (!txt) return;
+      const btn = $('parentManualAddBtn');
+      btn.disabled = true;
+      btn.textContent = '翻譯整理中...';
+      try {
+        const items = await window.BloxParentOCR.extractAndEnrichWords(txt);
+        if (!items.length) {
+          showFeedback(false, '沒有找到英文單字，請輸入英文單字再試試看！');
+        } else {
+          mergeIntoCustomWords(items, false);
+          selectWorldCard('custom');
+          showFeedback(true, `✅ 已解析並加入 ${items.length} 個習題單字！`);
+        }
+      } finally {
+        renderParentModal();
+      }
+    });
+
+    // Saved deck management
+    modalBody.querySelectorAll('[data-saved-speak]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        engine.unlockAudio();
+        window.speakEnglishWord(btn.getAttribute('data-saved-speak'), 0.9);
+      });
+    });
+    modalBody.querySelectorAll('[data-saved-del]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-saved-del'));
+        save.customWords.splice(idx, 1);
+        persistSave();
+        updateLobbyStats();
+        renderParentModal();
+      });
+    });
+    const clearBtn = $('clearCustomWordsBtn');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        save.customWords = [];
+        persistSave();
+        updateLobbyStats();
+        renderParentModal();
+      });
+    }
+    const playCustomBtn = $('playCustomWorksheetBtn');
+    if (playCustomBtn && saved.length) {
+      playCustomBtn.addEventListener('click', () => {
+        selectWorldCard('custom');
+        modalOverlay.classList.add('hidden');
+        launchStage(save.stageNumber);
+      });
+    }
+  }
+
+  $('openParentBtn').addEventListener('click', () => openModal('👨‍👩‍👧 家長專區：拍照匯入習題出題', renderParentModal));
   $('openShopBtn').addEventListener('click', () => openModal('🔫 積木武器庫（槍枝欄 ＋ 小刀欄）', () => renderShopModal('all')));
   $('victoryShopBtn').addEventListener('click', () => {
     victoryOverlay.classList.add('hidden');

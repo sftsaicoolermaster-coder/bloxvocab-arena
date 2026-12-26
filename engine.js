@@ -867,28 +867,39 @@
 
     getCandidatePool() {
       const bank = window.BLOX_VOCAB_BANK || [];
-      let pool = bank.slice();
+      const custom = (this.cb.getCustomWords && this.cb.getCustomWords()) || [];
+      const combined = [...custom, ...bank];
       if (this.config.mode === 'mistakes' && this.cb.getMistakeWords) {
         const mw = this.cb.getMistakeWords();
-        if (mw && mw.length > 0) pool = bank.filter((i) => mw.includes(i.w));
-      } else {
-        if (this.config.grade === 'elem') pool = pool.filter((i) => i.grade === 'elem');
-        else if (this.config.grade === 'jh') pool = pool.filter((i) => i.grade === 'jh');
+        if (mw && mw.length > 0) {
+          const matched = combined.filter((i) => mw.includes(i.w));
+          if (matched.length) return matched;
+        }
       }
+      if (this.config.grade === 'custom' && custom.length > 0) {
+        return custom.slice();
+      }
+      let pool = bank.slice();
+      if (this.config.grade === 'elem') pool = pool.filter((i) => i.grade === 'elem');
+      else if (this.config.grade === 'jh') pool = pool.filter((i) => i.grade === 'jh');
       return pool.length ? pool : bank;
     }
 
     pickDistractors(target, count) {
       const bank = window.BLOX_VOCAB_BANK || [];
-      const sameGrade = bank.filter((i) => i.w !== target.w && i.grade === target.grade);
-      const sameTopic = sameGrade.filter((i) => i.topic === target.topic);
+      const custom = (this.cb.getCustomWords && this.cb.getCustomWords()) || [];
       const chosen = [];
       const addUnique = (arr) => {
         for (const item of arr.slice().sort(() => Math.random() - 0.5)) {
           if (chosen.length >= count) break;
-          if (!chosen.some((c) => c.w === item.w)) chosen.push(item);
+          if (item.w !== target.w && !chosen.some((c) => c.w === item.w)) chosen.push(item);
         }
       };
+      if (this.config.grade === 'custom' && custom.length > 1) {
+        addUnique(custom.filter((i) => i.w !== target.w));
+      }
+      const sameGrade = bank.filter((i) => i.w !== target.w && i.grade === target.grade);
+      const sameTopic = sameGrade.filter((i) => i.topic === target.topic);
       if (sameTopic.length) addUnique(sameTopic.slice(0, Math.max(1, count - 1)));
       addUnique(sameGrade);
       addUnique(bank.filter((i) => i.w !== target.w));
