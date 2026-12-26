@@ -372,6 +372,41 @@
         osc.stop(t + 0.24);
       });
     }
+
+    playEnemyShot() {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(160, now + 0.14);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    }
+
+    playPlayerHurt() {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      this.playNoiseBurst(ctx, now, 0.16, 480, 0.9, 0.22, 'lowpass');
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(180, now);
+      osc.frequency.exponentialRampToValueAtTime(55, now + 0.22);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    }
   }
 
   function shadeHex(hex, factor) {
@@ -439,7 +474,7 @@
       this.player = {
         x: 0, y: 1.85, z: -11,
         vy: 0, yaw: 0, pitch: -0.02,
-        grounded: true, aiming: false, adsFactor: 0, walkCycle: 0
+        grounded: true, aiming: false, adsFactor: 0, walkCycle: 0, invulnTimer: 0
       };
 
       this.keys = Object.create(null);
@@ -516,6 +551,7 @@
 
       this.bots = [];
       this.beams = [];
+      this.enemyBolts = [];
       this.slashes = [];
       this.shells = [];
       this.particles = [];
@@ -529,7 +565,7 @@
       this.config = { grade: 'elem', topic: 'all', mode: 'arena', autoSpeak: true, stageNumber: 1, wordsPerStage: 10 };
       this.state = {
         stageNumber: 1, wordIndex: 0, wordsPerStage: 10, stageWords: [],
-        score: 0, pointsEarned: 0, hp: 5, maxHp: 5, combo: 0, maxCombo: 0,
+        score: 0, pointsEarned: 0, hp: 6, maxHp: 6, combo: 0, maxCombo: 0,
         correctCount: 0, shotCount: 0, targetWord: null, isBossWave: false,
         hintRevealed: false, waveTimer: 0
       };
@@ -770,17 +806,18 @@
       this.config = Object.assign({}, this.config, opts || {});
       if (this.idleRafId) cancelAnimationFrame(this.idleRafId);
 
-      this.player = { x: 0, y: 1.85, z: -11, vy: 0, yaw: 0, pitch: -0.02, grounded: true, aiming: false, adsFactor: 0, walkCycle: 0 };
+      this.player = { x: 0, y: 1.85, z: -11, vy: 0, yaw: 0, pitch: -0.02, grounded: true, aiming: false, adsFactor: 0, walkCycle: 0, invulnTimer: 0 };
       this.state = {
         stageNumber: this.config.stageNumber || 1,
         wordIndex: 0, wordsPerStage: this.config.wordsPerStage || 10, stageWords: [],
-        score: 0, pointsEarned: 0, hp: 5, maxHp: 5, combo: 0, maxCombo: 0,
+        score: 0, pointsEarned: 0, hp: 6, maxHp: 6, combo: 0, maxCombo: 0,
         correctCount: 0, shotCount: 0, targetWord: null, isBossWave: false,
         hintRevealed: false, waveTimer: 0
       };
 
       this.bots = [];
       this.beams = [];
+      this.enemyBolts = [];
       this.slashes = [];
       this.shells = [];
       this.particles = [];
@@ -872,6 +909,7 @@
       this.state.isBossWave = isBoss;
       this.state.hintRevealed = false;
       this.state.waveTimer = 0;
+      this.enemyBolts = [];
 
       const fwdX = Math.sin(this.player.yaw);
       const fwdZ = Math.cos(this.player.yaw);
@@ -890,17 +928,21 @@
         const maxHp = isBoss && isCorrect ? (7 + Math.min(5, (this.state.stageNumber - 1) * 2)) : 1;
         // Boss blends in with normal Roblox avatars (never obviously golden or oversized!)
         const avatar = ROBLOX_AVATARS[(idx + this.state.wordIndex * 2 + this.state.stageNumber) % ROBLOX_AVATARS.length];
-        const speedBase = Math.min(1.22, 0.72 + this.state.stageNumber * 0.08);
+        const speedBase = Math.min(1.45, 0.85 + this.state.stageNumber * 0.1);
 
         return {
           id: `${this.state.stageNumber}-${this.state.wordIndex}-${idx}`,
           word: wObj, isCorrect, isBoss: isBoss && isCorrect, bossRevealed: false, dimmed: false,
           x: bx, y: 0, z: bz, homeX: bx,
           vx: (idx % 2 === 0 ? 1 : -1) * speedBase,
-          vz: (Math.random() - 0.5) * 0.3,
+          vz: (Math.random() - 0.5) * 0.35,
           scale, hp: maxHp, maxHp, avatar,
           walkPhase: Math.random() * Math.PI * 2,
-          hitFlash: 0, hopOffset: 0, screenBox: null
+          hitFlash: 0, hopOffset: 0, screenBox: null,
+          // Aggressive enemy combat state (staggered so kids can read the word first, then dodge!)
+          fireCooldown: 2.2 + idx * 1.15 + Math.random() * 0.65,
+          attackCharge: 0,
+          meleeCooldown: 1.4
         };
       });
 
@@ -1005,17 +1047,20 @@
         if (c.x > 48) c.x = -48;
       }
 
+      this.player.invulnTimer = Math.max(0, (this.player.invulnTimer || 0) - dt);
       const prevL = this.offscreenLeft, prevR = this.offscreenRight;
       this.offscreenLeft = false;
       this.offscreenRight = false;
       const cosY = Math.cos(this.player.yaw), sinY = Math.sin(this.player.yaw);
+      const stageAggro = Math.min(0.65, (this.state.stageNumber - 1) * 0.12);
 
       for (const bot of this.bots) {
-        bot.walkPhase += dt * (bot.isBoss ? 5.0 : 6.4);
+        const enragedBoss = bot.isBoss && bot.bossRevealed;
+        bot.walkPhase += dt * (enragedBoss ? 8.2 : 6.6);
         bot.hitFlash = Math.max(0, bot.hitFlash - dt * 5);
         bot.x += bot.vx * dt;
         bot.z += bot.vz * dt;
-        if (Math.abs(bot.x - bot.homeX) > 1.5 || bot.x < -15 || bot.x > 15) {
+        if (Math.abs(bot.x - bot.homeX) > 2.2 || bot.x < -15 || bot.x > 15) {
           bot.vx *= -1;
           bot.x = Math.max(-15, Math.min(15, bot.x));
         }
@@ -1023,13 +1068,51 @@
           bot.vz *= -1;
           bot.z = Math.max(-13, Math.min(15.5, bot.z));
         }
+
         const dx = bot.x - this.player.x, dz = bot.z - this.player.z;
         const d = Math.hypot(dx, dz);
-        // Allow walking right up close for melee knife combat (only prevent overlapping inside the bot)
-        if (d < 2.2 && d > 0.01) {
-          bot.x += (dx / d) * 2.5 * dt;
-          bot.z += (dz / d) * 2.5 * dt;
+
+        // Aggressive advancing / chasing toward combat range!
+        if (!bot.dimmed && d > 0.01) {
+          const desiredMin = enragedBoss ? 4.2 : 6.2;
+          if (d > desiredMin) {
+            const chaseSpeed = enragedBoss ? 2.8 : (1.15 + stageAggro * 0.85);
+            bot.x -= (dx / d) * chaseSpeed * dt;
+            bot.z -= (dz / d) * chaseSpeed * dt;
+            bot.homeX += (this.player.x - bot.homeX) * 0.12 * dt;
+          } else if (d < 2.2) {
+            // Prevent clipping inside the player while allowing close melee duels
+            bot.x += (dx / d) * 2.5 * dt;
+            bot.z += (dz / d) * 2.5 * dt;
+          }
+
+          // Enemy Attack AI (after brief wave grace period so kids can hear/read the new word!)
+          if (this.state.waveTimer > 1.8) {
+            bot.meleeCooldown = Math.max(0, (bot.meleeCooldown || 0) - dt);
+            // Close-range melee bash if bot gets right in player's face
+            if (d < 2.7 && bot.meleeCooldown <= 0) {
+              bot.meleeCooldown = enragedBoss ? 1.5 : 2.1;
+              bot.hopOffset = 0.35;
+              this.damagePlayer('被敵人近身撞擊');
+            }
+
+            // Telegraphed ranged blaster attack
+            bot.fireCooldown -= dt * (enragedBoss ? 1.55 : 1.0);
+            if (bot.fireCooldown <= 0) {
+              const chargeDuration = enragedBoss ? 0.55 : 0.72;
+              bot.attackCharge = (bot.attackCharge || 0) + dt;
+              if (bot.attackCharge >= chargeDuration) {
+                bot.attackCharge = 0;
+                this.spawnEnemyBolt(bot, enragedBoss);
+                const baseCd = enragedBoss ? 1.75 : Math.max(2.2, 3.6 - stageAggro * 1.4);
+                bot.fireCooldown = baseCd + Math.random() * 1.1;
+              }
+            }
+          }
+        } else {
+          bot.attackCharge = 0;
         }
+
         bot.hopOffset = Math.abs(Math.sin(bot.walkPhase)) * 0.14;
         if (!bot.dimmed) {
           const rx = dx * cosY - dz * sinY;
@@ -1043,6 +1126,26 @@
 
       if (prevL !== this.offscreenLeft || prevR !== this.offscreenRight) {
         if (this.cb.onEdgeArrows) this.cb.onEdgeArrows(this.offscreenLeft, this.offscreenRight);
+      }
+
+      // Update flying 3D enemy projectiles (dodgeable by moving left/right or jumping!)
+      for (let i = this.enemyBolts.length - 1; i >= 0; i--) {
+        const b = this.enemyBolts[i];
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.z += b.vz * dt;
+        b.life -= dt;
+
+        const distXZ = Math.hypot(b.x - this.player.x, b.z - this.player.z);
+        const distY = Math.abs(b.y - (this.player.y - 0.35));
+        if (distXZ < 1.1 && distY < 1.1) {
+          this.enemyBolts.splice(i, 1);
+          this.damagePlayer('被敵人雷射打中');
+          continue;
+        }
+        if (b.life <= 0 || Math.abs(b.x) > this.arenaSize + 6 || Math.abs(b.z) > this.arenaSize + 6) {
+          this.enemyBolts.splice(i, 1);
+        }
       }
 
       for (let i = this.beams.length - 1; i >= 0; i--) {
@@ -1082,6 +1185,67 @@
         ft.y -= 48 * dt;
         ft.life -= dt;
         if (ft.life <= 0) this.floatTexts.splice(i, 1);
+      }
+    }
+
+    spawnEnemyBolt(bot, isEnraged = false) {
+      this.sfx.playEnemyShot();
+      const startX = bot.x;
+      const startY = 1.45 * bot.scale;
+      const startZ = bot.z;
+      const dx = this.player.x - startX;
+      const dy = (this.player.y - 0.35) - startY;
+      const dz = this.player.z - startZ;
+      const len = Math.max(0.01, Math.hypot(dx, dy, dz));
+      const speed = isEnraged ? 13.8 : Math.min(13.2, 10.6 + (this.state.stageNumber - 1) * 0.45);
+
+      const angles = isEnraged ? [-0.08, 0.08] : [0];
+      for (const a of angles) {
+        const nx = dx / len, ny = dy / len, nz = dz / len;
+        const rx = nx * Math.cos(a) - nz * Math.sin(a);
+        const rz = nx * Math.sin(a) + nz * Math.cos(a);
+        this.enemyBolts.push({
+          x: startX, y: startY, z: startZ,
+          vx: rx * speed, vy: ny * speed, vz: rz * speed,
+          color: isEnraged ? '#f97316' : '#ef4444',
+          life: 2.6
+        });
+      }
+    }
+
+    damagePlayer(reason = '被敵人攻擊') {
+      if (!this.running || this.paused || this.countdownActive) return;
+      if ((this.player.invulnTimer || 0) > 0) return;
+
+      this.player.invulnTimer = 1.15;
+      this.state.hp = Math.max(0, this.state.hp - 1);
+      this.state.combo = 0;
+      this.damageFlash = 0.85;
+      this.screenShake = 9;
+      this.sfx.playPlayerHurt();
+      this.floatTexts.push({
+        x: this.width * 0.5,
+        y: this.height * 0.42,
+        text: `💥 ${reason}！記得左右閃躲或跳躍！`,
+        color: '#fca5a5',
+        life: 1.25
+      });
+      if (this.cb.onPlayerHit) this.cb.onPlayerHit({ reason, hp: this.state.hp, maxHp: this.state.maxHp });
+      this.emitHud();
+
+      if (this.state.hp <= 0) {
+        this.running = false;
+        this.player.aiming = false;
+        const acc = this.state.shotCount > 0 ? Math.round((this.state.correctCount / this.state.shotCount) * 100) : 0;
+        if (this.cb.onStageComplete) {
+          this.cb.onStageComplete({
+            victory: false, stars: 0, stageNumber: this.state.stageNumber,
+            score: this.state.score, pointsEarned: this.state.pointsEarned,
+            stageBonusPts: 0, xpEarned: 25, accuracy: acc,
+            maxCombo: this.state.maxCombo, stageWords: this.state.stageWords.slice(),
+            grade: this.config.grade, mode: this.config.mode
+          });
+        }
       }
     }
 
@@ -1206,6 +1370,8 @@
         if (hit.hp > 0) {
           const firstReveal = hit.isBoss && !hit.bossRevealed;
           if (hit.isBoss) hit.bossRevealed = true;
+          hit.attackCharge = 0;
+          hit.fireCooldown = Math.max(hit.fireCooldown || 0, 0.75);
           this.sfx.playCorrect(this.state.combo + 1);
           this.spawnShatter(hit.x, 1.8 * hit.scale, hit.z, '#ef4444', 12);
           this.floatTexts.push({
@@ -1253,6 +1419,7 @@
         if (this.state.wordIndex >= this.state.wordsPerStage) {
           if (this.config.autoSpeak) window.speakEnglishWord(matchedWord.w, 0.92);
           this.bots = [];
+          this.enemyBolts = [];
           this.sfx.playVictory();
           this.emitHud();
           setTimeout(() => {
@@ -1731,6 +1898,19 @@
         this.pushBox(queue, bot.x + 0.68 * s, yb + 1.48 * s, bot.z + swing * 0.45, 0.38 * s, 0.46 * s, 0.40 * s, av.sleeves, cam, fov, { flash: fl, dimmed: dm });
         this.pushBox(queue, bot.x + 0.68 * s, yb + 0.98 * s, bot.z + swing * 0.55, 0.35 * s, 0.50 * s, 0.36 * s, av.arms, cam, fov, { flash: fl, dimmed: dm });
 
+        // Enemy 3D Blocky Blaster in right hand (pulses bright red/orange while charging an attack!)
+        if (!idleMode && !dm) {
+          const isCharging = (bot.attackCharge || 0) > 0;
+          const gunCol = isCharging ? '#ef4444' : '#334155';
+          this.pushBox(queue, bot.x + 0.72 * s, yb + 1.18 * s, bot.z - 0.48 * s, 0.24 * s, 0.24 * s, 0.68 * s, gunCol, cam, fov, { flash: fl });
+          if (isCharging) {
+            const muzzle = this.project(bot.x + 0.72 * s, yb + 1.32 * s, bot.z - 0.85 * s, cam, fov);
+            if (muzzle) {
+              queue.push({ type: 'attackAlert', z: muzzle.z - 0.2, x: muzzle.x, y: muzzle.y, scale: muzzle.scale, pulse: Math.sin(tNow * 24) * 0.2 + 1 });
+            }
+          }
+        }
+
         // Authentic Roblox Rounded Cylinder Head + Classic Face + Accessory!
         const bHead = this.pushRobloxHead(queue, bot, bot.x, yb + 2.02 * s, bot.z, s, cam, fov);
 
@@ -1755,6 +1935,23 @@
         }
       }
 
+      // Queue flying 3D enemy plasma bolts!
+      for (const bolt of this.enemyBolts) {
+        const bp = this.project(bolt.x, bolt.y, bolt.z, cam, fov);
+        if (!bp) continue;
+        const tail = this.project(bolt.x - bolt.vx * 0.055, bolt.y - bolt.vy * 0.055, bolt.z - bolt.vz * 0.055, cam, fov);
+        queue.push({
+          type: 'enemyBolt',
+          z: bp.z - 0.1,
+          x: bp.x,
+          y: bp.y,
+          tx: tail ? tail.x : bp.x,
+          ty: tail ? tail.y : bp.y,
+          r: Math.max(5, Math.min(28, bp.scale * 0.28)),
+          color: bolt.color
+        });
+      }
+
       // Painter's depth sort
       queue.sort((a, b) => b.z - a.z);
       for (const item of queue) {
@@ -1765,6 +1962,34 @@
         }
         if (item.type === 'robloxHead') {
           this.drawRobloxHeadItem(ctx, item);
+          continue;
+        }
+        if (item.type === 'attackAlert') {
+          ctx.save();
+          const rad = Math.max(8, Math.min(24, item.scale * 0.26)) * item.pulse;
+          ctx.fillStyle = 'rgba(239,68,68,0.45)';
+          ctx.beginPath(); ctx.arc(item.x, item.y, rad * 1.45, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath(); ctx.arc(item.x, item.y, rad * 0.72, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#7f1d1d';
+          ctx.font = `900 ${Math.round(rad * 1.15)}px system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('!', item.x, item.y + 1);
+          ctx.restore();
+          continue;
+        }
+        if (item.type === 'enemyBolt') {
+          ctx.save();
+          ctx.strokeStyle = item.color;
+          ctx.lineWidth = item.r * 1.25;
+          ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(item.tx, item.ty); ctx.lineTo(item.x, item.y); ctx.stroke();
+          ctx.fillStyle = 'rgba(239,68,68,0.45)';
+          ctx.beginPath(); ctx.arc(item.x, item.y, item.r * 1.65, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath(); ctx.arc(item.x, item.y, item.r * 0.75, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
           continue;
         }
         ctx.save();

@@ -157,6 +157,9 @@
       pauseOverlay.classList.toggle('hidden', !paused);
       if (paused) { resetJoystick(); stopFire(); }
     },
+    onPlayerHit: (info) => {
+      showFeedback(false, `⚠️ ${info.reason}！用搖桿左右移動或跳躍閃躲喔！（剩 ${info.hp} ❤️）`);
+    },
     onHudUpdate: (hud) => updateHud(hud),
     onWordResult: (res) => {
       save.totalShots += 1;
