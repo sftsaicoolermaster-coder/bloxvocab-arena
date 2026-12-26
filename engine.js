@@ -2,16 +2,43 @@
   'use strict';
 
   // ---------- Single-Speaker Standard American English (en-US) Voice Engine ----------
-  // Synchronous tap-safe en-US Web Speech API (TANet / school Wi-Fi friendly)
-  // with automatic recovery if a browser/WebView TTS engine stalls or is unavailable.
+  // Primary: Verified native American English (en-US) studio dictionary recordings (653/658 built-in words)
+  // Fallback: Hardened strict en-US single-speaker Web Speech API (blocks all UK/AU/IN/Chinese/novelty voices)
+  const US_AUDIO_BASE = 'https://ssl.gstatic.com/dictionary/static/sounds/';
+  const US_AUDIO_OVERRIDES = {"dolphin":"20200429/dolphin--_us_1_rr","turtle":"20200429/turtle--_us_2","zebra":"20200429/zebra--_us_2","watermelon":"20200429/watermelon--_us_1_rr","chocolate":"20200429/chocolate--_us_1_rr","orange":"20200429/orange--_us_1_rr","cheese":"20200429/cheese--_us_2","classroom":"20200429/classroom--_us_1_rr","subject":"20200429/subject--_us_3","wash":"20200429/wash--_us_1_rr","sunshine":"20200429/sunshine--_us_2","forest":"20200429/forest--_us_1_rr","winter":"20200429/winter--_us_2","spring":"20200429/spring--_us_3","restaurant":"20200429/restaurant--_us_1_rr","schedule":"20200429/schedule--_us_4","vocabulary":"20200429/vocabulary--_us_2","progress":"20200429/progress--_us_1_rr","internet":"20200429/internet--_us_2","community":"20200429/community--_us_2","suggest":"20200429/suggest--_us_2","solve":"20200429/solve--_us_1_rr","phenomenon":"20200429/phenomenon--_us_1_rr","theory":"20200429/theory--_us_1_rr","legislation":"20200429/legislation--_us_2","diversity":"20200429/diversity--_us_1_rr","transparent":"20200429/transparent--_us_2","nostalgia":"20200429/nostalgia--_us_1_rr","aesthetic":"20200429/aesthetic--_us_1_rr","biodiversity":"20200429/biodiversity--_us_2_rr","entrepreneur":"20200429/entrepreneur--_us_1_rr","commodity":"20200429/commodity--_us_3","undermine":"20200429/undermine--_us_3","yellow":"20200429/yellow--_us_2","bedroom":"20200429/bedroom--_us_1_rr","bathroom":"20200429/bathroom--_us_1_rr","window":"20200429/window--_us_3","crayon":"20200429/crayon--_us_1_rr","badminton":"20200429/badminton--_us_4","firefighter":"20200429/firefighter--_us_2","medicine":"20200429/medicine--_us_2","august":"20200429/august--_us_3","envelope":"20200429/envelope--_us_1_rr","astronaut":"20200429/astronaut--_us_2_rr","donkey":"20200429/donkey--_us_1_rr","camouflage":"20200429/camouflage--_us_3","herbivore":"20200429/herbivore--_us_2","labyrinth":"20200429/labyrinth--_us_2","predator":"20200429/predator--_us_2","reptile":"20200429/reptile--_us_1_rr","usually":"20200429/usually--_us_1_rr","always":"20200429/always--_us_1_rr","quarter":"20200429/quarter--_us_2","yesterday":"20200429/yesterday--_us_1_rr","finger":"20200429/finger--_us_2","borrow":"20200429/borrow--_us_1_rr","analyze":"20200429/analyze--_us_2","alternative":"20200429/alternative--_us_2","credibility":"20200429/credibility--_us_2","deforestation":"20200429/deforestation--_us_1_rr","catalyst":"20200429/catalyst--_us_2","ubiquitous":"20200429/ubiquitous--_us_2","confident":"20200429/xconfident--_us_1","convenient":"20200429/xconvenient--_us_1","globalization":"20220808/globalization--_us_1","controversy":"20200429/xcontroversy--_us_1","consensus":"20200429/xconsensus--_us_1","conscience":"20200429/xconscience--_us_1","contemplate":"20200429/xcontemplate--_us_1","conservation":"20200429/xconservation--_us_1","concert":"20200429/xconcert--_us_2","contest":"20200429/xcontest--_us_1","continent":"20200429/xcontinent--_us_2","tomorrow":"20200429/tomorrow--_us_5","consider":"20200429/xconsider--_us_1","produce":"20220808/produce--_us_2","contribute":"20200429/xcontribute--_us_1","convince":"20200429/xconvince--_us_1","consent":"20200429/xconsent--_us_1","consequence":"20200429/xconsequence--_us_2_rr","noodles":"https://api.dictionaryapi.dev/media/pronunciations/en/noodles-us.mp3","culture":"https://api.dictionaryapi.dev/media/pronunciations/en/culture-us.mp3","japan":"https://api.dictionaryapi.dev/media/pronunciations/en/japan-us.mp3","volcano":"https://api.dictionaryapi.dev/media/pronunciations/en/volcano-us.mp3"};
+  const US_AUDIO_TTS_ONLY = new Set(["sneakers","australia","taiwan","mooncake","stomachache"]);
+  const SILENT_WAV_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
   let cachedVoices = [];
   let lockedUsVoice = null;
   let activeUtterance = null;
-  let fallbackAudio = null;
+  let usAudioEl = null;
+  let audioUnlocked = false;
   let speakSeq = 0;
 
   const EXCLUDED_VOICE_RE = /zh|chinese|mandarin|cantonese|taiwan|espeak|zarvox|bells|boing|bubbles|cellos|good news|bad news|trinoids|whisper|wobble|albert|bahh|jester|organ|superstar|flo|grandma|grandpa|eddy|reed|rocko|sandy|shelley/i;
-  const NON_US_ACCENT_RE = /\b(gb|uk|au|nz|in|ie|za|british|australian|indian|scottish|irish)\b/i;
+  const NON_US_ACCENT_RE = /\b(gb|uk|au|nz|in|ie|za|british|australian|indian|scottish|irish|daniel|arthur|martha|serena|kate|oliver|stephanie|karen|lee|matilda|gordon|catherine|moira|tessa|rishi|veena|sangeeta|fiona|libby|sonia|ryan|hazel|george|susan)\b/i;
+
+  function ensureUsAudioEl() {
+    if (!usAudioEl && typeof Audio !== 'undefined') {
+      usAudioEl = new Audio();
+      usAudioEl.preload = 'auto';
+      try { usAudioEl.setAttribute('playsinline', ''); } catch {}
+    }
+    return usAudioEl;
+  }
+
+  function resolveUsStudioAudioUrl(word) {
+    const lower = String(word || '').trim().toLowerCase();
+    if (!lower || !/^[a-z]+$/.test(lower)) return null;
+    if (US_AUDIO_TTS_ONLY.has(lower)) return null;
+    if (Object.prototype.hasOwnProperty.call(US_AUDIO_OVERRIDES, lower)) {
+      const val = US_AUDIO_OVERRIDES[lower];
+      return /^https?:\/\//i.test(val) ? val : `${US_AUDIO_BASE}${val}.mp3`;
+    }
+    const stem = /^con/i.test(lower) ? `x${lower}` : lower;
+    return `${US_AUDIO_BASE}20200429/${encodeURIComponent(stem)}--_us_1.mp3`;
+  }
 
   function refreshSpeechVoices() {
     if (typeof window.speechSynthesis === 'undefined') return;
@@ -54,12 +81,13 @@
     const pool = preferLocalOnly ? allUs.filter((v) => v.localService) : allUs;
     if (!pool.length) return null;
 
-    // Prefer crisp, reliable single American English voices (local OS voices prioritized to avoid network stalls!)
+    // Prefer crisp, single-speaker standard American English (en-US) voices
     const orderedPatterns = [
       /(Samantha|Ava|Nicky|Allison|Alex|Aaron).*(Enhanced|Premium)/i,
       /^Samantha\b/i,
       /^Ava\b/i,
       /^Nicky\b/i,
+      /^Allison\b/i,
       /^Alex\b/i,
       /^Aaron\b/i,
       /Microsoft (Aria|Jenny|Guy|Ana).*Natural/i,
@@ -86,25 +114,8 @@
     return chosen;
   }
 
-  function playFallbackUsAudio(word, rate, mySeq) {
-    if (mySeq !== speakSeq) return;
-    const clean = String(word || '').trim().toLowerCase().replace(/[^a-z\-']/g, '');
-    if (!clean) return;
-    try {
-      if (!fallbackAudio) {
-        fallbackAudio = new Audio();
-        fallbackAudio.preload = 'auto';
-      }
-      fallbackAudio.pause();
-      fallbackAudio.currentTime = 0;
-      fallbackAudio.src = `https://ssl.gstatic.com/dictionary/static/sounds/20200429/${encodeURIComponent(clean)}--_us_1.mp3`;
-      fallbackAudio.playbackRate = Math.max(0.85, Math.min(1.05, rate + 0.04));
-      const p = fallbackAudio.play();
-      if (p && typeof p.catch === 'function') p.catch(() => {});
-    } catch {}
-  }
-
-  // Only refresh voice list (NEVER queue a dummy utterance that collides with real taps!)
+  // Unlock persistent HTMLAudioElement on the user's first tap so iOS Safari & Android Chrome
+  // allow both manual speaker taps and automatic Wave-start American English audio!
   window.unlockVoiceAudio = function () {
     refreshSpeechVoices();
     if (typeof window.speechSynthesis !== 'undefined') {
@@ -112,25 +123,33 @@
         if (window.speechSynthesis.paused) window.speechSynthesis.resume();
       } catch {}
     }
+    const el = ensureUsAudioEl();
+    if (el && !audioUnlocked) {
+      audioUnlocked = true;
+      const unlockSeq = speakSeq;
+      try {
+        if (!el.src) {
+          el.src = SILENT_WAV_URI;
+          const p = el.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              if (speakSeq === unlockSeq && el.src === SILENT_WAV_URI) {
+                try { el.pause(); } catch {}
+              }
+            }).catch(() => {
+              if (speakSeq === unlockSeq) audioUnlocked = false;
+            });
+          }
+        }
+      } catch {
+        audioUnlocked = false;
+      }
+    }
   };
 
-  // Synchronous strict American English (en-US) speech with automatic stuck-TTS recovery!
-  window.speakEnglishWord = function (text, rate = 0.92) {
-    if (!text) return;
-    const clean = String(text).trim();
-    if (!clean) return;
-
-    const mySeq = ++speakSeq;
-    const safeRate = Math.max(0.78, Math.min(1.04, rate));
-
-    if (fallbackAudio) {
-      try { fallbackAudio.pause(); } catch {}
-    }
-
-    if (typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
-      playFallbackUsAudio(clean, safeRate, mySeq);
-      return;
-    }
+  function speakWithUsWebSpeech(clean, safeRate, mySeq) {
+    if (mySeq !== speakSeq) return;
+    if (typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return;
 
     const speakAttempt = (voiceObj, allowRecovery) => {
       if (mySeq !== speakSeq) return;
@@ -142,11 +161,7 @@
         if (settled || started || mySeq !== speakSeq) return;
         settled = true;
         clearTimeout(watchdog);
-        if (!allowRecovery) {
-          playFallbackUsAudio(clean, safeRate, mySeq);
-          return;
-        }
-        // If remote voice hung or failed, unlock and retry with local US voice (or default en-US), else US audio fallback
+        if (!allowRecovery) return;
         try {
           window.speechSynthesis.cancel();
           if (window.speechSynthesis.paused) window.speechSynthesis.resume();
@@ -157,8 +172,6 @@
           speakAttempt(localUs, false);
         } else if (voiceObj) {
           speakAttempt(null, false);
-        } else {
-          playFallbackUsAudio(clean, safeRate, mySeq);
         }
       };
 
@@ -190,7 +203,6 @@
           triggerRecovery();
         };
 
-        // Always invoke synchronously inside user tap so iOS Safari & Android Chrome never block playback!
         if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
           window.speechSynthesis.cancel();
         }
@@ -199,12 +211,11 @@
         }
         window.speechSynthesis.speak(utter);
 
-        // Watchdog: if mobile browser/WebView silently dropped the utterance, recover cleanly
         watchdog = setTimeout(() => {
           if (!started && !settled && mySeq === speakSeq) {
             triggerRecovery();
           }
-        }, 750);
+        }, 800);
       } catch {
         triggerRecovery();
       }
@@ -212,7 +223,80 @@
 
     const usVoice = pickAmericanVoice(false);
     speakAttempt(usVoice, true);
+  }
+
+  // Standard American English (en-US) Pronunciation Engine:
+  // Plays authentic native US studio recordings first, falling back seamlessly to strict en-US Web Speech API.
+  window.speakEnglishWord = function (text, rate = 0.92) {
+    if (!text) return;
+    const clean = String(text).trim();
+    if (!clean) return;
+
+    const mySeq = ++speakSeq;
+    const safeRate = Math.max(0.8, Math.min(1.04, rate));
+
+    // Stop any previous speech/audio cleanly
+    if (typeof window.speechSynthesis !== 'undefined') {
+      try {
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
+      } catch {}
+    }
+
+    const studioUrl = resolveUsStudioAudioUrl(clean);
+    const el = ensureUsAudioEl();
+    if (!studioUrl || !el) {
+      speakWithUsWebSpeech(clean, safeRate, mySeq);
+      return;
+    }
+
+    let settled = false;
+    let started = false;
+    let watchdog = null;
+
+    const fallbackToTts = () => {
+      if (settled || started || mySeq !== speakSeq) return;
+      settled = true;
+      clearTimeout(watchdog);
+      try { el.pause(); } catch {}
+      speakWithUsWebSpeech(clean, safeRate, mySeq);
+    };
+
+    try {
+      el.onplaying = () => {
+        if (mySeq !== speakSeq) return;
+        started = true;
+        audioUnlocked = true;
+        clearTimeout(watchdog);
+      };
+      el.onended = () => {
+        if (mySeq !== speakSeq) return;
+        settled = true;
+        clearTimeout(watchdog);
+      };
+      el.onerror = () => fallbackToTts();
+
+      el.pause();
+      el.src = studioUrl;
+      el.currentTime = 0;
+      el.playbackRate = Math.max(0.88, Math.min(1.04, safeRate + 0.05));
+      const playPromise = el.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => fallbackToTts());
+      }
+
+      // If network stalls or firewall blocks audio, seamlessly fall back to local en-US Web Speech
+      watchdog = setTimeout(() => {
+        if (!started && !settled && mySeq === speakSeq) {
+          fallbackToTts();
+        }
+      }, 1200);
+    } catch {
+      fallbackToTts();
+    }
   };
+  window._resolveUsStudioAudioUrl = resolveUsStudioAudioUrl;
 
   // ---------- Realistic Weapon & Roblox Acoustic Synthesizer ----------
   class SoundFX {
