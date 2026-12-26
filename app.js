@@ -161,7 +161,7 @@
       if (paused) { resetJoystick(); stopFire(); }
     },
     onPlayerHit: (info) => {
-      showFeedback(false, `⚠️ ${info.reason}！用搖桿左右移動或跳躍閃躲喔！（剩 ${info.hp} ❤️）`);
+      showFeedback(false, `⚠️ ${info.reason}！快用搖桿拉開距離或跳躍閃躲！（剩 ${info.hp} ❤️）`);
     },
     onHudUpdate: (hud) => updateHud(hud),
     onWordResult: (res) => {

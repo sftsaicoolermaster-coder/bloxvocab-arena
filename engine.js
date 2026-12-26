@@ -1067,11 +1067,12 @@
 
       for (const bot of this.bots) {
         const enragedBoss = bot.isBoss && bot.bossRevealed;
-        bot.walkPhase += dt * (enragedBoss ? 8.2 : 6.6);
+        bot.walkPhase += dt * (enragedBoss ? 8.6 : 7.0);
         bot.hitFlash = Math.max(0, bot.hitFlash - dt * 5);
+        bot.meleeSwing = Math.max(0, (bot.meleeSwing || 0) - dt * 4.5);
         bot.x += bot.vx * dt;
         bot.z += bot.vz * dt;
-        if (Math.abs(bot.x - bot.homeX) > 2.2 || bot.x < -15 || bot.x > 15) {
+        if (Math.abs(bot.x - bot.homeX) > 2.4 || bot.x < -15 || bot.x > 15) {
           bot.vx *= -1;
           bot.x = Math.max(-15, Math.min(15, bot.x));
         }
@@ -1083,42 +1084,36 @@
         const dx = bot.x - this.player.x, dz = bot.z - this.player.z;
         const d = Math.hypot(dx, dz);
 
-        // Aggressive advancing / chasing toward combat range!
+        // Melee-only enemies rush directly toward the player! (Zero ranged attacks)
         if (!bot.dimmed && d > 0.01) {
-          const desiredMin = enragedBoss ? 4.2 : 6.2;
-          if (d > desiredMin) {
-            const chaseSpeed = enragedBoss ? 2.8 : (1.15 + stageAggro * 0.85);
-            bot.x -= (dx / d) * chaseSpeed * dt;
-            bot.z -= (dz / d) * chaseSpeed * dt;
-            bot.homeX += (this.player.x - bot.homeX) * 0.12 * dt;
-          } else if (d < 2.2) {
-            // Prevent clipping inside the player while allowing close melee duels
+          const stopDist = 2.15;
+          if (d > stopDist) {
+            const rushSpeed = enragedBoss ? 3.2 : (1.75 + stageAggro * 0.95);
+            bot.x -= (dx / d) * rushSpeed * dt;
+            bot.z -= (dz / d) * rushSpeed * dt;
+            bot.homeX += (this.player.x - bot.homeX) * 0.16 * dt;
+          } else if (d < 1.85) {
             bot.x += (dx / d) * 2.5 * dt;
             bot.z += (dz / d) * 2.5 * dt;
           }
 
-          // Enemy Attack AI (after brief wave grace period so kids can hear/read the new word!)
-          if (this.state.waveTimer > 1.8) {
-            bot.meleeCooldown = Math.max(0, (bot.meleeCooldown || 0) - dt);
-            // Close-range melee bash if bot gets right in player's face
-            if (d < 2.7 && bot.meleeCooldown <= 0) {
-              bot.meleeCooldown = enragedBoss ? 1.5 : 2.1;
-              bot.hopOffset = 0.35;
-              this.damagePlayer('被敵人近身撞擊');
-            }
-
-            // Telegraphed ranged blaster attack
-            bot.fireCooldown -= dt * (enragedBoss ? 1.55 : 1.0);
-            if (bot.fireCooldown <= 0) {
-              const chargeDuration = enragedBoss ? 0.55 : 0.72;
-              bot.attackCharge = (bot.attackCharge || 0) + dt;
-              if (bot.attackCharge >= chargeDuration) {
-                bot.attackCharge = 0;
-                this.spawnEnemyBolt(bot, enragedBoss);
-                const baseCd = enragedBoss ? 1.75 : Math.max(2.2, 3.6 - stageAggro * 1.4);
-                bot.fireCooldown = baseCd + Math.random() * 1.1;
+          // Telegraphed close-range melee blade attack (after 1.6s wave grace period)
+          bot.meleeCooldown = Math.max(0, (bot.meleeCooldown || 0) - dt);
+          if (this.state.waveTimer > 1.6 && d <= 3.2 && bot.meleeCooldown <= 0) {
+            const windupDur = enragedBoss ? 0.42 : 0.56;
+            bot.attackCharge = (bot.attackCharge || 0) + dt;
+            if (bot.attackCharge >= windupDur) {
+              bot.attackCharge = 0;
+              bot.meleeSwing = 1.0;
+              bot.meleeCooldown = enragedBoss ? 1.15 : 1.65;
+              this.sfx.playWeapon('knife');
+              // Player can dodge by jumping high over the slash or backing out of reach!
+              if (d <= 3.45 && this.player.y < 3.0) {
+                this.damagePlayer('被敵人近戰刀砍中');
               }
             }
+          } else {
+            bot.attackCharge = Math.max(0, (bot.attackCharge || 0) - dt * 2.5);
           }
         } else {
           bot.attackCharge = 0;
@@ -1137,26 +1132,6 @@
 
       if (prevL !== this.offscreenLeft || prevR !== this.offscreenRight) {
         if (this.cb.onEdgeArrows) this.cb.onEdgeArrows(this.offscreenLeft, this.offscreenRight);
-      }
-
-      // Update flying 3D enemy projectiles (dodgeable by moving left/right or jumping!)
-      for (let i = this.enemyBolts.length - 1; i >= 0; i--) {
-        const b = this.enemyBolts[i];
-        b.x += b.vx * dt;
-        b.y += b.vy * dt;
-        b.z += b.vz * dt;
-        b.life -= dt;
-
-        const distXZ = Math.hypot(b.x - this.player.x, b.z - this.player.z);
-        const distY = Math.abs(b.y - (this.player.y - 0.35));
-        if (distXZ < 1.1 && distY < 1.1) {
-          this.enemyBolts.splice(i, 1);
-          this.damagePlayer('被敵人雷射打中');
-          continue;
-        }
-        if (b.life <= 0 || Math.abs(b.x) > this.arenaSize + 6 || Math.abs(b.z) > this.arenaSize + 6) {
-          this.enemyBolts.splice(i, 1);
-        }
       }
 
       for (let i = this.beams.length - 1; i >= 0; i--) {
@@ -1196,31 +1171,6 @@
         ft.y -= 48 * dt;
         ft.life -= dt;
         if (ft.life <= 0) this.floatTexts.splice(i, 1);
-      }
-    }
-
-    spawnEnemyBolt(bot, isEnraged = false) {
-      this.sfx.playEnemyShot();
-      const startX = bot.x;
-      const startY = 1.45 * bot.scale;
-      const startZ = bot.z;
-      const dx = this.player.x - startX;
-      const dy = (this.player.y - 0.35) - startY;
-      const dz = this.player.z - startZ;
-      const len = Math.max(0.01, Math.hypot(dx, dy, dz));
-      const speed = isEnraged ? 13.8 : Math.min(13.2, 10.6 + (this.state.stageNumber - 1) * 0.45);
-
-      const angles = isEnraged ? [-0.08, 0.08] : [0];
-      for (const a of angles) {
-        const nx = dx / len, ny = dy / len, nz = dz / len;
-        const rx = nx * Math.cos(a) - nz * Math.sin(a);
-        const rz = nx * Math.sin(a) + nz * Math.cos(a);
-        this.enemyBolts.push({
-          x: startX, y: startY, z: startZ,
-          vx: rx * speed, vy: ny * speed, vz: rz * speed,
-          color: isEnraged ? '#f97316' : '#ef4444',
-          life: 2.6
-        });
       }
     }
 
@@ -1382,7 +1332,11 @@
           const firstReveal = hit.isBoss && !hit.bossRevealed;
           if (hit.isBoss) hit.bossRevealed = true;
           hit.attackCharge = 0;
-          hit.fireCooldown = Math.max(hit.fireCooldown || 0, 0.75);
+          hit.meleeCooldown = Math.max(hit.meleeCooldown || 0, 0.7);
+          const kdx = hit.x - this.player.x, kdz = hit.z - this.player.z;
+          const kd = Math.max(0.01, Math.hypot(kdx, kdz));
+          hit.x = Math.max(-15, Math.min(15, hit.x + (kdx / kd) * 0.85));
+          hit.z = Math.max(-13, Math.min(15.5, hit.z + (kdz / kd) * 0.85));
           this.sfx.playCorrect(this.state.combo + 1);
           this.spawnShatter(hit.x, 1.8 * hit.scale, hit.z, '#ef4444', 12);
           this.floatTexts.push({
@@ -1909,15 +1863,25 @@
         this.pushBox(queue, bot.x + 0.68 * s, yb + 1.48 * s, bot.z + swing * 0.45, 0.38 * s, 0.46 * s, 0.40 * s, av.sleeves, cam, fov, { flash: fl, dimmed: dm });
         this.pushBox(queue, bot.x + 0.68 * s, yb + 0.98 * s, bot.z + swing * 0.55, 0.35 * s, 0.50 * s, 0.36 * s, av.arms, cam, fov, { flash: fl, dimmed: dm });
 
-        // Enemy 3D Blocky Blaster in right hand (pulses bright red/orange while charging an attack!)
+        // Enemy 3D Roblox Melee Sword / Combat Blade in right hand (melee-only enemies!)
         if (!idleMode && !dm) {
-          const isCharging = (bot.attackCharge || 0) > 0;
-          const gunCol = isCharging ? '#ef4444' : '#334155';
-          this.pushBox(queue, bot.x + 0.72 * s, yb + 1.18 * s, bot.z - 0.48 * s, 0.24 * s, 0.24 * s, 0.68 * s, gunCol, cam, fov, { flash: fl });
-          if (isCharging) {
-            const muzzle = this.project(bot.x + 0.72 * s, yb + 1.32 * s, bot.z - 0.85 * s, cam, fov);
-            if (muzzle) {
-              queue.push({ type: 'attackAlert', z: muzzle.z - 0.2, x: muzzle.x, y: muzzle.y, scale: muzzle.scale, pulse: Math.sin(tNow * 24) * 0.2 + 1 });
+          const isWinding = (bot.attackCharge || 0) > 0;
+          const swAmt = Math.sin((bot.meleeSwing || 0) * Math.PI);
+          const liftY = isWinding ? 0.34 * s : swAmt * 0.12 * s;
+          const thrustZ = swAmt * 0.65 * s;
+          const hx = bot.x + 0.72 * s;
+          const hy = yb + 1.12 * s + liftY;
+          const hz = bot.z - 0.25 * s - thrustZ;
+          // Handle + Crossguard
+          this.pushBox(queue, hx, hy, hz, 0.14 * s, 0.26 * s, 0.14 * s, '#1e293b', cam, fov, { flash: fl });
+          this.pushBox(queue, hx, hy + 0.24 * s, hz, 0.34 * s, 0.10 * s, 0.20 * s, '#f59e0b', cam, fov, { flash: fl });
+          // Gleaming Steel Blade (glows crimson/red while winding up a slash!)
+          const bladeCol = isWinding ? '#ef4444' : '#e2e8f0';
+          this.pushBox(queue, hx, hy + 0.34 * s, hz - 0.08 * s, 0.12 * s, 0.88 * s, 0.22 * s, bladeCol, cam, fov, { flash: fl });
+          if (isWinding) {
+            const alertPos = this.project(hx, hy + 1.38 * s, hz, cam, fov);
+            if (alertPos) {
+              queue.push({ type: 'attackAlert', z: alertPos.z - 0.2, x: alertPos.x, y: alertPos.y, scale: alertPos.scale, pulse: Math.sin(tNow * 24) * 0.2 + 1 });
             }
           }
         }
@@ -1944,23 +1908,6 @@
             bot.screenBox = null;
           }
         }
-      }
-
-      // Queue flying 3D enemy plasma bolts!
-      for (const bolt of this.enemyBolts) {
-        const bp = this.project(bolt.x, bolt.y, bolt.z, cam, fov);
-        if (!bp) continue;
-        const tail = this.project(bolt.x - bolt.vx * 0.055, bolt.y - bolt.vy * 0.055, bolt.z - bolt.vz * 0.055, cam, fov);
-        queue.push({
-          type: 'enemyBolt',
-          z: bp.z - 0.1,
-          x: bp.x,
-          y: bp.y,
-          tx: tail ? tail.x : bp.x,
-          ty: tail ? tail.y : bp.y,
-          r: Math.max(5, Math.min(28, bp.scale * 0.28)),
-          color: bolt.color
-        });
       }
 
       // Painter's depth sort
