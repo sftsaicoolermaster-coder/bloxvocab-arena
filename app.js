@@ -14,6 +14,7 @@
     equippedKnife: 'starter_knife',
     activeSlot: 'gun', // 'gun' | 'knife'
     customWords: [], // Parent photo-imported worksheet vocabulary
+    ebbinghaus: {}, // Ebbinghaus Forgetting Curve spaced repetition records
     mastered: {},
     mistakes: {},
     bestScore: 0,
@@ -40,6 +41,7 @@
           parsed.equippedKnife = 'starter_knife';
         }
         if (parsed.activeSlot !== 'gun' && parsed.activeSlot !== 'knife') parsed.activeSlot = 'gun';
+        window.BloxEbbinghaus.ensureStore(parsed);
         return parsed;
       }
       for (const oldKey of LEGACY_KEYS) {
@@ -60,12 +62,17 @@
               }
             }
           }
+          window.BloxEbbinghaus.ensureStore(migrated);
           return migrated;
         }
       }
-      return defaultSave();
+      const fresh = defaultSave();
+      window.BloxEbbinghaus.ensureStore(fresh);
+      return fresh;
     } catch {
-      return defaultSave();
+      const fresh = defaultSave();
+      window.BloxEbbinghaus.ensureStore(fresh);
+      return fresh;
     }
   }
 
@@ -123,6 +130,7 @@
   let selectedWorld = 'elem';
   let selectedMode = 'arena';
   let activeShopCategory = 'all';
+  let drillIncludeScheduled = false;
 
   const isRealTouchDevice = () =>
     'ontouchstart' in window ||
@@ -135,7 +143,7 @@
   let toastTimer = null;
 
   const engine = new window.BloxArenaEngine(canvas, {
-    getMistakeWords: () => Object.keys(save.mistakes).filter((w) => save.mistakes[w] > 0),
+    getMistakeWords: () => window.BloxEbbinghaus.getDrillWords(save, drillIncludeScheduled),
     getCustomWords: () => save.customWords || [],
     onSelectSlot: (slot) => selectWeaponSlot(slot, true),
     onCountdown: (label, isGo) => {
@@ -170,14 +178,17 @@
         save.totalCorrect += 1;
         save.points += res.points;
         save.mastered[res.target.w] = (save.mastered[res.target.w] || 0) + 1;
-        if (save.mistakes[res.target.w]) {
-          save.mistakes[res.target.w] -= 1;
-          if (save.mistakes[res.target.w] <= 0) delete save.mistakes[res.target.w];
+        const ebb = window.BloxEbbinghaus.recordCorrect(save, res.target.w, selectedMode === 'mistakes');
+        if (ebb && ebb.graduated) {
+          showFeedback(true, `🏆 艾賓浩斯曲線永久記住「${res.target.w}」！(+${res.points} 積分)`);
+        } else if (ebb && ebb.advanced) {
+          showFeedback(true, `🧠 記憶升級 Lv.${ebb.newStage}/6！${res.target.w} = ${res.target.zh}（${ebb.nextShort}後再複習）`);
+        } else {
+          showFeedback(true, `🎉 答對了！${res.target.w} = ${res.target.zh}  (+${res.points} 積分 🏆)`);
         }
-        showFeedback(true, `🎉 答對了！${res.target.w} = ${res.target.zh}  (+${res.points} 積分 🏆)`);
       } else {
-        save.mistakes[res.target.w] = (save.mistakes[res.target.w] || 0) + 1;
-        showFeedback(false, `💡 剛才那是 ${res.shot.w}（${res.shot.zh}）喔！再找找「${res.target.zh}」～`);
+        window.BloxEbbinghaus.recordWrong(save, res.target.w);
+        showFeedback(false, `🧠 「${res.target.w}」已排入艾賓浩斯記憶曲線！剛才射到 ${res.shot.w}（${res.shot.zh}）喔～`);
       }
       persistSave();
       updateLobbyStats();
@@ -257,9 +268,11 @@
       customBadge.textContent = customLen > 0 ? `已匯入 ${customLen} 單字` : '拍照匯入出題';
     }
 
-    const mistakeCount = Object.keys(save.mistakes).filter((k) => save.mistakes[k] > 0).length;
-    $('mistakeBadge').textContent = String(mistakeCount);
-    $('mistakeBadge').classList.toggle('hidden', mistakeCount === 0);
+    const ebbSum = window.BloxEbbinghaus.getSummary(save);
+    const badgeCount = ebbSum.due.length > 0 ? ebbSum.due.length : ebbSum.active.length;
+    $('mistakeBadge').textContent = String(badgeCount);
+    $('mistakeBadge').classList.toggle('hidden', badgeCount === 0);
+    $('mistakeBadge').classList.toggle('animate-pulse', ebbSum.due.length > 0);
   }
 
   function showFeedback(isGood, msg) {
@@ -269,12 +282,12 @@
       (isGood ? 'bg-emerald-500 text-slate-950 border-white' : 'bg-amber-400 text-slate-950 border-slate-950');
     feedbackToast.classList.remove('hidden');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => feedbackToast.classList.add('hidden'), 2200);
+    toastTimer = setTimeout(() => feedbackToast.classList.add('hidden'), 2400);
   }
 
   function updateHud(hud) {
     hudHearts.textContent = '❤️'.repeat(Math.max(0, hud.hp)) + '🤍'.repeat(Math.max(0, hud.maxHp - hud.hp));
-    hudStageBadge.textContent = selectedWorld === 'custom' ? '📸 家長習題' : `第 ${hud.stageNumber} 關`;
+    hudStageBadge.textContent = hud.mode === 'mistakes' ? '🧠 艾賓浩斯特訓' : selectedWorld === 'custom' ? '📸 家長習題' : `第 ${hud.stageNumber} 關`;
     hudPoints.textContent = hud.pointsEarned.toLocaleString();
     hudCombo.classList.toggle('hidden', hud.combo < 2);
     hudCombo.textContent = `🔥 ${hud.combo} 連擊`;
@@ -536,14 +549,18 @@
 
   function launchStage(stageNum, overrideMode) {
     const mode = overrideMode || selectedMode;
-    if (selectedWorld === 'custom' && !(save.customWords && save.customWords.length)) {
+    if (mode !== 'mistakes' && selectedWorld === 'custom' && !(save.customWords && save.customWords.length)) {
       openModal('👨‍👩‍👧 家長專區：拍照匯入習題出題', renderParentModal);
       showFeedback(false, '📸 請先拍照或匯入習題單字再開始挑戰喔！');
       return;
     }
-    if (mode === 'mistakes' && !Object.keys(save.mistakes).some((k) => save.mistakes[k] > 0)) {
-      showFeedback(true, '🎉 目前沒有錯題！直接開始看中文射英文！');
-      selectedMode = 'arena';
+    let drillWords = [];
+    if (mode === 'mistakes') {
+      drillWords = window.BloxEbbinghaus.getDrillWords(save, drillIncludeScheduled);
+      if (!drillWords.length) {
+        showFeedback(true, '🎉 目前沒有待複習的艾賓浩斯錯題！直接開始看中文射英文！');
+        selectedMode = 'arena';
+      }
     }
     lobbyOverlay.classList.add('hidden');
     victoryOverlay.classList.add('hidden');
@@ -562,7 +579,11 @@
     engine.unlockAudio();
     engine.resize();
     const customLen = (save.customWords || []).length;
-    const wordsPerStage = selectedWorld === 'custom' ? Math.min(10, Math.max(customLen, 3)) : 10;
+    const wordsPerStage = (mode === 'mistakes' && drillWords.length)
+      ? Math.min(10, Math.max(drillWords.length, 3))
+      : selectedWorld === 'custom'
+        ? Math.min(10, Math.max(customLen, 3))
+        : 10;
     engine.startStage({
       grade: selectedWorld,
       topic: 'all',
@@ -792,48 +813,174 @@
     });
   }
 
+  function findWordMeta(wordKey) {
+    const custom = (save.customWords || []).find((b) => b.w.toLowerCase() === wordKey.toLowerCase());
+    if (custom) return custom;
+    const bank = (window.BLOX_VOCAB_BANK || []).find((b) => b.w.toLowerCase() === wordKey.toLowerCase());
+    if (bank) return bank;
+    return { w: wordKey, zh: '', ipa: '', ex: `Practice "${wordKey}" in battle!` };
+  }
+
   function renderMistakesModal() {
-    const keys = Object.keys(save.mistakes).filter((k) => save.mistakes[k] > 0);
-    if (!keys.length) {
-      modalBody.innerHTML = `<div class="py-10 text-center"><div class="text-5xl mb-2">🎉</div><div class="text-lg font-black text-white">目前完全沒有錯題！</div><p class="text-xs text-slate-400 mt-1">打錯的單字會自動收進這裡，讓你隨時特訓變強！</p></div>`;
-      return;
-    }
-    const items = keys.map((w) => ({ word: window.BLOX_VOCAB_BANK.find((b) => b.w === w), count: save.mistakes[w] })).filter((x) => x.word);
-    modalBody.innerHTML = `
-      <div class="flex items-center justify-between gap-2 mb-3">
-        <span class="text-xs text-slate-300 font-bold">共 ${items.length} 個待複習單字</span>
-        <button id="drillNowBtn" class="rbx-3d px-4 py-2 rounded-xl bg-rose-500 border-b-4 border-rose-700 text-white text-xs font-black cursor-pointer">🔥 馬上特訓這些單字！</button>
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-        ${items.map(({ word, count }) => `
-          <div class="rounded-xl border-2 border-rose-500/60 bg-slate-950/75 p-3 flex flex-col gap-1.5">
-            <div class="flex items-center justify-between">
-              <div><span class="text-base font-black text-white">${word.w}</span> <span class="text-sky-300 font-bold text-sm">${word.zh}</span></div>
-              <span class="text-xs font-black px-2 py-0.5 rounded-full bg-rose-500 text-white">錯 ${count} 次</span>
-            </div>
-            <div class="text-xs text-slate-400">${word.ex.replace('___', `<strong class="text-amber-300">${word.w}</strong>`)}</div>
-            <div class="flex justify-between pt-1">
-              <button data-speak="${word.w}" class="rbx-3d px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊 聽標準發音</button>
-              <button data-clear="${word.w}" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">已會了</button>
+    const Ebb = window.BloxEbbinghaus;
+    const now = Date.now();
+    const sum = Ebb.getSummary(save, now);
+    const totalTracked = sum.active.length + sum.graduated.length;
+
+    const headerBanner = `
+      <div class="rounded-2xl border-2 border-sky-400/50 bg-slate-950/85 p-3.5 mb-3.5">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+          <div class="md:col-span-6">
+            <div class="text-sm sm:text-base font-black text-sky-300 mb-1">🧠 艾賓浩斯遺忘曲線記憶法（6 階段抗遺忘）</div>
+            <p class="text-xs text-slate-300 font-bold leading-relaxed">
+              每次答錯都會自動排入曲線：<span class="text-amber-300">立即 → 20分 → 1小時 → 1天 → 3天 → 7天 → 永久記住</span>。
+              到期答對自動升級並延長間隔，再錯則歸零重新鞏固！
+            </p>
+            <div class="grid grid-cols-3 gap-1.5 mt-2.5 text-center">
+              <div class="rounded-xl bg-rose-500/20 border border-rose-400/50 py-1.5 px-1">
+                <div class="text-base sm:text-lg font-black text-rose-300">${sum.due.length}</div>
+                <div class="text-[10px] font-bold text-rose-200">🔴 到期必複習</div>
+              </div>
+              <div class="rounded-xl bg-sky-500/20 border border-sky-400/50 py-1.5 px-1">
+                <div class="text-base sm:text-lg font-black text-sky-300">${sum.scheduled.length}</div>
+                <div class="text-[10px] font-bold text-sky-200">⏳ 排程記憶中</div>
+              </div>
+              <div class="rounded-xl bg-emerald-500/20 border border-emerald-400/50 py-1.5 px-1">
+                <div class="text-base sm:text-lg font-black text-emerald-300">${sum.graduated.length}</div>
+                <div class="text-[10px] font-bold text-emerald-200">🏆 已永久記住</div>
+              </div>
             </div>
           </div>
-        `).join('')}
+          <div class="md:col-span-6 rounded-xl bg-slate-900/90 border border-slate-700 p-2">
+            ${Ebb.renderCurveSVG()}
+          </div>
+        </div>
       </div>`;
 
-    $('drillNowBtn').addEventListener('click', () => {
-      selectedMode = 'mistakes';
-      modalOverlay.classList.add('hidden');
-      launchStage(save.stageNumber, 'mistakes');
-    });
+    if (!totalTracked) {
+      modalBody.innerHTML = headerBanner + `
+        <div class="py-8 text-center rounded-2xl border-2 border-dashed border-slate-700 bg-slate-950/50">
+          <div class="text-5xl mb-2">🎉</div>
+          <div class="text-lg font-black text-white">目前完全沒有錯題！</div>
+          <p class="text-xs text-slate-400 font-bold mt-1">打錯的單字（含家長拍照匯入的習題）會自動進入艾賓浩斯記憶曲線排程喔！</p>
+        </div>`;
+      return;
+    }
+
+    const actionsHtml = sum.active.length
+      ? `
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <span class="text-xs text-slate-300 font-bold">依遺忘曲線緊急度排序（記憶保持率越低越優先出題）</span>
+          <div class="flex flex-wrap items-center gap-2">
+            ${sum.due.length ? `<button id="drillDueBtn" class="rbx-3d px-4 py-2 rounded-xl bg-gradient-to-b from-rose-500 to-red-600 border-b-4 border-red-800 text-white text-xs sm:text-sm font-black cursor-pointer shadow-lg">🔥 開始到期特訓（${sum.due.length} 字）</button>` : ''}
+            <button id="drillAllActiveBtn" class="rbx-3d px-3.5 py-2 rounded-xl bg-amber-400 border-b-4 border-amber-600 text-slate-950 text-xs sm:text-sm font-black cursor-pointer">⚡ ${sum.due.length ? '全部一起練' : '提前複習全部'}（${sum.active.length} 字）</button>
+          </div>
+        </div>`
+      : '';
+
+    const orderedActive = [...sum.due, ...sum.scheduled];
+    const activeCardsHtml = orderedActive.length
+      ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mb-4">
+          ${orderedActive.map((rec) => {
+            const word = findWordMeta(rec.w);
+            const isDue = now >= (rec.nextReviewAt || 0);
+            const retPct = Ebb.calcRetentionPct(rec, now);
+            const stageMeta = Ebb.STAGES[Math.min(Ebb.MAX_STAGE, rec.stage || 0)];
+            const countdown = Ebb.formatCountdown(rec.nextReviewAt, rec.stage, now);
+            const barColor = retPct < 45 ? 'bg-rose-500' : retPct < 75 ? 'bg-amber-400' : 'bg-emerald-400';
+            const dots = Array.from({ length: Ebb.MAX_STAGE }, (_, i) =>
+              `<span class="w-2.5 h-2.5 rounded-full ${i < rec.stage ? 'bg-emerald-400' : i === rec.stage && isDue ? 'bg-rose-500 ring-2 ring-white/80' : 'bg-slate-700'}"></span>`
+            ).join('');
+
+            return `
+              <div class="rounded-2xl border-2 ${isDue ? 'border-rose-500/80 bg-rose-950/20' : 'border-sky-500/45 bg-slate-950/80'} p-3 flex flex-col justify-between gap-2">
+                <div>
+                  <div class="flex items-start justify-between gap-2 mb-1">
+                    <div class="min-w-0">
+                      <span class="text-base font-black text-white">${escapeAttr(word.w)}</span>
+                      <span class="text-sky-300 font-bold text-xs ml-1">${escapeAttr(word.zh)}</span>
+                    </div>
+                    <span class="shrink-0 text-[11px] font-black px-2 py-0.5 rounded-full ${isDue ? 'bg-rose-500 text-white' : 'bg-sky-500/25 text-sky-200'}">Lv.${rec.stage}/6</span>
+                  </div>
+
+                  <div class="flex items-center justify-between gap-2 text-[11px] font-bold mb-1.5">
+                    <div class="flex items-center gap-1">${dots}</div>
+                    <span class="${isDue ? 'text-rose-300' : 'text-emerald-300'}">${countdown}</span>
+                  </div>
+
+                  <div class="mb-1.5">
+                    <div class="flex items-center justify-between text-[11px] font-bold text-slate-300 mb-0.5">
+                      <span>記憶保持率（${stageMeta.label}）</span>
+                      <span class="font-black ${retPct < 45 ? 'text-rose-300' : retPct < 75 ? 'text-amber-300' : 'text-emerald-300'}">${retPct}%</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                      <div class="h-full ${barColor} transition-all" style="width:${retPct}%"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-1.5 pt-1 border-t border-slate-800">
+                  <button data-speak="${escapeAttr(word.w)}" class="rbx-3d px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊 發音</button>
+                  <div class="flex items-center gap-1">
+                    <button data-reset="${escapeAttr(word.w)}" class="px-2 py-1 rounded-lg bg-slate-800 text-amber-300 text-[11px] font-bold cursor-pointer" title="歸零重練">🔄 重練</button>
+                    <button data-clear="${escapeAttr(word.w)}" class="px-2 py-1 rounded-lg bg-slate-800 text-slate-400 text-[11px] font-bold cursor-pointer" title="移除">✕</button>
+                  </div>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>`
+      : '';
+
+    const graduatedHtml = sum.graduated.length
+      ? `
+        <div class="rounded-2xl border border-emerald-500/40 bg-emerald-950/15 p-3">
+          <div class="text-xs font-black text-emerald-300 mb-2">🏆 已征服！完成 6 階段艾賓浩斯曲線永久記住（${sum.graduated.length} 字）：</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${sum.graduated.map((rec) => {
+              const word = findWordMeta(rec.w);
+              return `<button data-speak="${escapeAttr(word.w)}" class="rbx-3d px-2.5 py-1 rounded-xl bg-slate-900 border border-emerald-500/50 text-xs font-black text-white cursor-pointer">🔊 ${escapeAttr(word.w)} <span class="text-emerald-300">${escapeAttr(word.zh)}</span></button>`;
+            }).join('')}
+          </div>
+        </div>`
+      : '';
+
+    modalBody.innerHTML = headerBanner + actionsHtml + activeCardsHtml + graduatedHtml;
+
+    const dueBtn = $('drillDueBtn');
+    if (dueBtn) {
+      dueBtn.addEventListener('click', () => {
+        drillIncludeScheduled = false;
+        selectedMode = 'mistakes';
+        modalOverlay.classList.add('hidden');
+        launchStage(save.stageNumber, 'mistakes');
+      });
+    }
+    const allBtn = $('drillAllActiveBtn');
+    if (allBtn) {
+      allBtn.addEventListener('click', () => {
+        drillIncludeScheduled = true;
+        selectedMode = 'mistakes';
+        modalOverlay.classList.add('hidden');
+        launchStage(save.stageNumber, 'mistakes');
+      });
+    }
     modalBody.querySelectorAll('[data-speak]').forEach((btn) => {
       btn.addEventListener('click', () => {
         engine.unlockAudio();
         window.speakEnglishWord(btn.getAttribute('data-speak'), 0.9);
       });
     });
+    modalBody.querySelectorAll('[data-reset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        Ebb.resetWord(save, btn.getAttribute('data-reset'));
+        persistSave();
+        updateLobbyStats();
+        renderMistakesModal();
+      });
+    });
     modalBody.querySelectorAll('[data-clear]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        delete save.mistakes[btn.getAttribute('data-clear')];
+        Ebb.removeWord(save, btn.getAttribute('data-clear'));
         persistSave();
         updateLobbyStats();
         renderMistakesModal();
@@ -1143,8 +1290,9 @@
     openModal('🔫 積木武器庫（槍枝欄 ＋ 小刀欄）', () => renderShopModal('all'));
   });
   $('openDexBtn').addEventListener('click', () => openModal('📖 國小 & 國中單字圖鑑', () => renderDexModal('all', '')));
-  $('openMistakesBtn').addEventListener('click', () => openModal('📕 我的錯題特訓本', renderMistakesModal));
+  $('openMistakesBtn').addEventListener('click', () => openModal('🧠 艾賓浩斯記憶曲線錯題本', renderMistakesModal));
 
   updateLobbyStats();
   applyDualHandMode();
+  setInterval(updateLobbyStats, 60000);
 })();
