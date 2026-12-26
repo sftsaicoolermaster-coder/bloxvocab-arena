@@ -124,15 +124,15 @@
       </div>
 
       <div class="flex-1 flex items-center justify-center overflow-y-auto py-1">
-        <div id="lobbyCard" class="w-full max-w-2xl rounded-3xl bg-slate-950/86 border-4 border-white/25 p-4 sm:p-5 backdrop-blur-md shadow-2xl">
+        <div id="lobbyCard" class="w-full max-w-3xl rounded-3xl bg-slate-950/86 border-4 border-white/25 p-4 sm:p-5 backdrop-blur-md shadow-2xl">
           <div class="text-center mb-3">
             <h1 class="text-xl sm:text-3xl font-black tracking-wide text-white drop-shadow">
               🧱 積木英文特攻隊 <span class="text-amber-300">BLOXVOCAB</span>
             </h1>
-            <p class="text-xs sm:text-sm text-sky-200 font-bold mt-0.5">每關 10 題（第 10 題隱藏高血量魔王）！也可到「家長專區」拍習題直接出題 📸</p>
+            <p class="text-xs sm:text-sm text-sky-200 font-bold mt-0.5">國小・國中・高中 300 核心單字！每關 10 題（第 10 題隱藏魔王），支援家長拍習題 📸</p>
           </div>
 
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2 mb-3">
             <button data-world="elem" data-selected="true" class="world-card rbx-3d rounded-2xl bg-gradient-to-b from-emerald-500 to-green-600 border-b-4 border-green-800 p-2 sm:p-2.5 text-left cursor-pointer">
               <div class="text-lg sm:text-xl">🌳</div>
               <div class="text-xs sm:text-sm font-black text-white leading-tight mt-0.5">國小基礎島</div>
@@ -143,12 +143,17 @@
               <div class="text-xs sm:text-sm font-black text-white leading-tight mt-0.5">國中會考城</div>
               <div class="text-[11px] text-violet-100 font-bold">90 會考必考</div>
             </button>
+            <button data-world="hs" data-selected="false" class="world-card rbx-3d rounded-2xl bg-gradient-to-b from-rose-500 to-pink-600 border-b-4 border-pink-800 p-2 sm:p-2.5 text-left cursor-pointer">
+              <div class="text-lg sm:text-xl">🎓</div>
+              <div class="text-xs sm:text-sm font-black text-white leading-tight mt-0.5">高中學測塔</div>
+              <div class="text-[11px] text-rose-100 font-bold">120 學測必考</div>
+            </button>
             <button data-world="all" data-selected="false" class="world-card rbx-3d rounded-2xl bg-gradient-to-b from-sky-500 to-blue-600 border-b-4 border-blue-800 p-2 sm:p-2.5 text-left cursor-pointer">
               <div class="text-lg sm:text-xl">⭐</div>
               <div class="text-xs sm:text-sm font-black text-white leading-tight mt-0.5">全明星混合</div>
-              <div class="text-[11px] text-sky-100 font-bold">180 字挑戰</div>
+              <div class="text-[11px] text-sky-100 font-bold">300 字全挑戰</div>
             </button>
-            <button data-world="custom" data-selected="false" class="world-card rbx-3d rounded-2xl bg-gradient-to-b from-amber-500 to-orange-600 border-b-4 border-orange-800 p-2 sm:p-2.5 text-left cursor-pointer">
+            <button data-world="custom" data-selected="false" class="world-card rbx-3d col-span-2 sm:col-span-1 rounded-2xl bg-gradient-to-b from-amber-500 to-orange-600 border-b-4 border-orange-800 p-2 sm:p-2.5 text-left cursor-pointer">
               <div class="text-lg sm:text-xl">📸</div>
               <div class="text-xs sm:text-sm font-black text-white leading-tight mt-0.5">家長習題關</div>
               <div id="customWorldCount" class="text-[11px] text-amber-100 font-bold">拍照匯入出題</div>

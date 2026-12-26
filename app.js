@@ -287,7 +287,15 @@
 
   function updateHud(hud) {
     hudHearts.textContent = '❤️'.repeat(Math.max(0, hud.hp)) + '🤍'.repeat(Math.max(0, hud.maxHp - hud.hp));
-    hudStageBadge.textContent = hud.mode === 'mistakes' ? '🧠 艾賓浩斯特訓' : selectedWorld === 'custom' ? '📸 家長習題' : `第 ${hud.stageNumber} 關`;
+    hudStageBadge.textContent = hud.mode === 'mistakes'
+      ? '🧠 艾賓浩斯特訓'
+      : selectedWorld === 'custom'
+        ? '📸 家長習題'
+        : selectedWorld === 'hs'
+          ? `🎓 高中 第 ${hud.stageNumber} 關`
+          : selectedWorld === 'jh'
+            ? `🏙️ 國中 第 ${hud.stageNumber} 關`
+            : `第 ${hud.stageNumber} 關`;
     hudPoints.textContent = hud.pointsEarned.toLocaleString();
     hudCombo.classList.toggle('hidden', hud.combo < 2);
     hudCombo.textContent = `🔥 ${hud.combo} 連擊`;
@@ -767,40 +775,60 @@
 
   function renderDexModal(filterGrade = 'all', query = '') {
     const q = query.trim().toLowerCase();
-    const list = window.BLOX_VOCAB_BANK.filter((item) => {
+    const bank = window.BLOX_VOCAB_BANK || [];
+    const topics = window.BLOX_VOCAB_TOPICS || {};
+    const list = bank.filter((item) => {
       if (filterGrade !== 'all' && item.grade !== filterGrade) return false;
-      if (q && !item.w.includes(q) && !item.zh.includes(q)) return false;
+      if (q && !item.w.toLowerCase().includes(q) && !item.zh.includes(q)) return false;
       return true;
     });
-    const elemMastered = window.BLOX_VOCAB_BANK.filter((w) => w.grade === 'elem' && save.mastered[w.w]).length;
-    const jhMastered = window.BLOX_VOCAB_BANK.filter((w) => w.grade === 'jh' && save.mastered[w.w]).length;
+    const elemTotal = bank.filter((w) => w.grade === 'elem').length;
+    const jhTotal = bank.filter((w) => w.grade === 'jh').length;
+    const hsTotal = bank.filter((w) => w.grade === 'hs').length;
+    const elemMastered = bank.filter((w) => w.grade === 'elem' && save.mastered[w.w]).length;
+    const jhMastered = bank.filter((w) => w.grade === 'jh' && save.mastered[w.w]).length;
+    const hsMastered = bank.filter((w) => w.grade === 'hs' && save.mastered[w.w]).length;
+
+    const gradePill = (g) => {
+      if (g === 'hs') return '<span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 text-[10px] font-black">高中</span>';
+      if (g === 'jh') return '<span class="px-1.5 py-0.5 rounded bg-violet-500/25 text-violet-300 text-[10px] font-black">國中</span>';
+      return '<span class="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 text-[10px] font-black">國小</span>';
+    };
 
     modalBody.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div class="flex items-center gap-2 text-xs font-black">
-          <span class="px-2.5 py-1 rounded-xl bg-emerald-500/20 text-emerald-300">🌳 國小 ${elemMastered}/90</span>
-          <span class="px-2.5 py-1 rounded-xl bg-violet-500/20 text-violet-300">🏙️ 國中 ${jhMastered}/90</span>
+        <div class="flex flex-wrap items-center gap-1.5 text-xs font-black">
+          <span class="px-2.5 py-1 rounded-xl bg-emerald-500/20 text-emerald-300">🌳 國小 ${elemMastered}/${elemTotal}</span>
+          <span class="px-2.5 py-1 rounded-xl bg-violet-500/20 text-violet-300">🏙️ 國中 ${jhMastered}/${jhTotal}</span>
+          <span class="px-2.5 py-1 rounded-xl bg-rose-500/20 text-rose-300">🎓 高中 ${hsMastered}/${hsTotal}</span>
         </div>
         <div class="flex items-center gap-1.5">
-          <input id="modalDexSearch" type="search" value="${query}" placeholder="找單字..." class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white" />
+          <input id="modalDexSearch" type="search" value="${escapeAttr(query)}" placeholder="找單字..." class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white" />
           <select id="modalDexGrade" class="rounded-xl bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white">
-            <option value="all" ${filterGrade === 'all' ? 'selected' : ''}>全部(180)</option>
-            <option value="elem" ${filterGrade === 'elem' ? 'selected' : ''}>國小(90)</option>
-            <option value="jh" ${filterGrade === 'jh' ? 'selected' : ''}>國中(90)</option>
+            <option value="all" ${filterGrade === 'all' ? 'selected' : ''}>全部(${bank.length})</option>
+            <option value="elem" ${filterGrade === 'elem' ? 'selected' : ''}>國小(${elemTotal})</option>
+            <option value="jh" ${filterGrade === 'jh' ? 'selected' : ''}>國中(${jhTotal})</option>
+            <option value="hs" ${filterGrade === 'hs' ? 'selected' : ''}>高中(${hsTotal})</option>
           </select>
         </div>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-        ${list.map((item) => `
+        ${list.map((item) => {
+          const topicLabel = topics[item.topic] ? topics[item.topic].label : '';
+          return `
           <div class="rounded-xl border border-slate-700 bg-slate-950/75 p-3 flex flex-col gap-1.5">
             <div class="flex items-center justify-between gap-2">
-              <div><span class="text-base font-black text-white">${item.w}</span> <span class="text-xs text-sky-300 font-bold">${item.zh}</span></div>
-              <button data-speak="${item.w}" class="rbx-3d px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊</button>
+              <div class="min-w-0 flex items-center flex-wrap gap-1">
+                ${gradePill(item.grade)}
+                <span class="text-base font-black text-white">${item.w}</span>
+                <span class="text-xs text-sky-300 font-bold">${item.zh}</span>
+              </div>
+              <button data-speak="${item.w}" class="rbx-3d shrink-0 px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊</button>
             </div>
-            <div class="text-xs text-slate-400">${item.ipa} · ${item.pos} · ${(save.mastered[item.w] || 0) > 0 ? '⭐'.repeat(Math.min(3, save.mastered[item.w])) : '還沒答對過'}</div>
+            <div class="text-xs text-slate-400">${item.ipa} · ${item.pos}${topicLabel ? ` · ${topicLabel}` : ''} · ${(save.mastered[item.w] || 0) > 0 ? '⭐'.repeat(Math.min(3, save.mastered[item.w])) : '還沒答對過'}</div>
             <div class="text-xs text-slate-300">${item.ex.replace('___', `<strong class="text-amber-300">${item.w}</strong>`)}</div>
-          </div>
-        `).join('')}
+          </div>`;
+        }).join('')}
       </div>`;
 
     $('modalDexSearch').addEventListener('input', (e) => renderDexModal($('modalDexGrade').value, e.target.value));
@@ -1289,7 +1317,7 @@
     returnToLobby();
     openModal('🔫 積木武器庫（槍枝欄 ＋ 小刀欄）', () => renderShopModal('all'));
   });
-  $('openDexBtn').addEventListener('click', () => openModal('📖 國小 & 國中單字圖鑑', () => renderDexModal('all', '')));
+  $('openDexBtn').addEventListener('click', () => openModal('📖 國小・國中・高中 300 單字圖鑑', () => renderDexModal('all', '')));
   $('openMistakesBtn').addEventListener('click', () => openModal('🧠 艾賓浩斯記憶曲線錯題本', renderMistakesModal));
 
   updateLobbyStats();

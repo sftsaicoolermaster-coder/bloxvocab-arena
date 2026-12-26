@@ -882,6 +882,7 @@
       let pool = bank.slice();
       if (this.config.grade === 'elem') pool = pool.filter((i) => i.grade === 'elem');
       else if (this.config.grade === 'jh') pool = pool.filter((i) => i.grade === 'jh');
+      else if (this.config.grade === 'hs') pool = pool.filter((i) => i.grade === 'hs');
       return pool.length ? pool : bank;
     }
 
@@ -2048,10 +2049,15 @@
         const bh = Math.round((showBossBar ? 42 : 32) * sc);
         let bx = x - bw * 0.5;
         let by = l.y - bh;
+        const bannerHalfW = Math.min(230, this.width * 0.25);
+        const inBannerZone = (bx + bw) > (this.width * 0.5 - bannerHalfW) && bx < (this.width * 0.5 + bannerHalfW);
+        const minCardY = inBannerZone ? (this.height < 520 ? 92 : 108) : 50;
+        if (by < minCardY) by = minCardY;
 
         for (const prev of placed) {
           if (bx < prev.x2 + 6 && bx + bw > prev.x1 - 6 && by < prev.y2 + 4 && by + bh > prev.y1 - 4) {
-            by = prev.y1 - bh - 6;
+            const upY = prev.y1 - bh - 6;
+            by = upY >= minCardY ? upY : prev.y2 + 6;
           }
         }
         if (!bot.dimmed) placed.push({ x1: bx, y1: by, x2: bx + bw, y2: by + bh });
