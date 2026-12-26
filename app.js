@@ -485,12 +485,12 @@
       ? bank.length
       : bank.filter((w) => w.grade === selectedWorld).length;
     const allLabel = selectedWorld === 'elem'
-      ? `全部桃園國小＋何嘉仁國小 (${allCount} 字)`
+      ? `桃園市各國小全版本＋何嘉仁國小 (${allCount} 字)`
       : selectedWorld === 'jh'
-        ? `全部桃園國中＋何嘉仁國中 (${allCount} 字)`
+        ? `桃園市各國中全版本＋何嘉仁國中 (${allCount} 字)`
         : selectedWorld === 'hs'
-          ? `全部桃園高中 高一～高三 (${allCount} 字)`
-          : `全部年級＋何嘉仁各冊 (${allCount} 字)`;
+          ? `桃園市各高中全版本 高一～高三 (${allCount} 字)`
+          : `全市各校國小～高中＋何嘉仁各冊 (${allCount} 字)`;
 
     let opts = `<option value="all">${allLabel}</option>`;
     for (const [bookId, meta] of entries) {
@@ -1494,7 +1494,7 @@
     returnToLobby();
     openModal('🔫 積木武器庫（槍枝欄 ＋ 小刀欄）', () => renderShopModal('all'));
   });
-  $('openDexBtn').addEventListener('click', () => openModal('📖 桃園國小～高中 ＆ 何嘉仁讀本 658 單字圖鑑', () => renderDexModal('all', '', 'all')));
+  $('openDexBtn').addEventListener('click', () => openModal('📖 桃園市各校國小～高中 ＆ 何嘉仁讀本 658 單字圖鑑', () => renderDexModal('all', '', 'all')));
   $('openMistakesBtn').addEventListener('click', () => openModal('🧠 艾賓浩斯記憶曲線錯題本', renderMistakesModal));
 
   // ---------- Eye-Care Soft Light Mode (Default ON) ----------

@@ -4,29 +4,29 @@
   // Taoyuan (桃園市) Elementary / Junior High / Senior High (108 Curriculum)
   // & HESS (何嘉仁) Elementary / Junior High Reader Vocabulary Metadata
   window.BLOX_VOCAB_BOOKS = {
-    // 桃園國小各年級（對齊桃園常用版本：何嘉仁 Super Fun / Wow Story、康軒、翰林）
-    ty_e12: { label: '桃園國小 1–2 年級（低年級）', grade: 'elem' },
-    ty_e3:  { label: '桃園國小 3 年級（Super Fun 1–2）', grade: 'elem' },
-    ty_e4:  { label: '桃園國小 4 年級（Super Fun 3–4）', grade: 'elem' },
-    ty_e5:  { label: '桃園國小 5 年級（Super Fun 5–6）', grade: 'elem' },
-    ty_e6:  { label: '桃園國小 6 年級（Super Fun 7–8）', grade: 'elem' },
+    // 桃園市各國小（1–6 年級全版本：何嘉仁 Super Fun / Wow Story、康軒、翰林通用核心字彙）
+    ty_e12: { label: '國小 1–2 年級（全市各校・低年級全版本）', grade: 'elem' },
+    ty_e3:  { label: '國小 3 年級（康軒・翰林・何嘉仁全版本）', grade: 'elem' },
+    ty_e4:  { label: '國小 4 年級（康軒・翰林・何嘉仁全版本）', grade: 'elem' },
+    ty_e5:  { label: '國小 5 年級（康軒・翰林・何嘉仁全版本）', grade: 'elem' },
+    ty_e6:  { label: '國小 6 年級（康軒・翰林・何嘉仁全版本）', grade: 'elem' },
     // 何嘉仁國小各冊讀本（Tree House / Wow Story / Super Fun / Language Arts）
-    hess_e12: { label: '何嘉仁國小讀本 1–2 冊', grade: 'elem' },
-    hess_e34: { label: '何嘉仁國小讀本 3–4 冊', grade: 'elem' },
-    hess_e56: { label: '何嘉仁國小讀本 5–6 冊', grade: 'elem' },
-    hess_e78: { label: '何嘉仁國小讀本 7–8 冊', grade: 'elem' },
-    // 桃園國中各年級（108 課綱 康軒／翰林／南一 7–9 年級）
-    ty_j7: { label: '桃園國中 7 年級（國一 1–2 冊）', grade: 'jh' },
-    ty_j8: { label: '桃園國中 8 年級（國二 3–4 冊）', grade: 'jh' },
-    ty_j9: { label: '桃園國中 9 年級（國三 5–6 冊）', grade: 'jh' },
+    hess_e12: { label: '何嘉仁國小讀本 1–2 冊（Tree House / Wow Story）', grade: 'elem' },
+    hess_e34: { label: '何嘉仁國小讀本 3–4 冊（Tree House / Super Fun）', grade: 'elem' },
+    hess_e56: { label: '何嘉仁國小讀本 5–6 冊（Tree House / Language Arts）', grade: 'elem' },
+    hess_e78: { label: '何嘉仁國小讀本 7–8 冊（高階故事科普讀本）', grade: 'elem' },
+    // 桃園市各國中（7–9 年級 108 課綱：康軒／翰林／南一全版本）
+    ty_j7: { label: '國中 7 年級（國一 1–2 冊・康軒／翰林／南一）', grade: 'jh' },
+    ty_j8: { label: '國中 8 年級（國二 3–4 冊・康軒／翰林／南一）', grade: 'jh' },
+    ty_j9: { label: '國中 9 年級（國三 5–6 冊・康軒／翰林／南一）', grade: 'jh' },
     // 何嘉仁國中各冊讀本（HESS Junior High / Elite Readers J1–J6）
-    hess_j12: { label: '何嘉仁國中讀本 1–2 冊', grade: 'jh' },
-    hess_j34: { label: '何嘉仁國中讀本 3–4 冊', grade: 'jh' },
-    hess_j56: { label: '何嘉仁國中讀本 5–6 冊', grade: 'jh' },
-    // 桃園高中各年級（108 課綱 三民／龍騰／翰林 Book 1–6）
-    ty_h1: { label: '桃園高中 1 年級（高一 Book 1–2）', grade: 'hs' },
-    ty_h2: { label: '桃園高中 2 年級（高二 Book 3–4）', grade: 'hs' },
-    ty_h3: { label: '桃園高中 3 年級（高三 Book 5–6）', grade: 'hs' }
+    hess_j12: { label: '何嘉仁國中讀本 1–2 冊（J1–J2）', grade: 'jh' },
+    hess_j34: { label: '何嘉仁國中讀本 3–4 冊（J3–J4）', grade: 'jh' },
+    hess_j56: { label: '何嘉仁國中讀本 5–6 冊（J5–J6 精熟）', grade: 'jh' },
+    // 桃園市各高中（高一～高三 108 課綱：三民／龍騰／翰林全版本）
+    ty_h1: { label: '高中 1 年級（高一 Book 1–2・三民／龍騰／翰林）', grade: 'hs' },
+    ty_h2: { label: '高中 2 年級（高二 Book 3–4・三民／龍騰／翰林）', grade: 'hs' },
+    ty_h3: { label: '高中 3 年級（高三 Book 5–6・三民／龍騰／翰林）', grade: 'hs' }
   };
 
   // Backfill book tags on original 300 words so every built-in word maps cleanly to a Taoyuan grade
@@ -61,7 +61,7 @@
 
   // Original cloze sentences paired with grade/book-aligned vocabulary (zero copied textbook text)
   const EXTRA_WORDS = [
-    // ===== 桃園國小 1–2 年級（低年級基礎字彙 24）=====
+    // ===== 桃園市各國小 1–2 年級（低年級基礎字彙 24）=====
     { w: 'purple', zh: '紫色', pos: 'n.', ipa: '/ˈpɝː.pəl/', grade: 'elem', book: 'ty_e12', ex: 'My sister likes to draw grapes with a ___ crayon.' },
     { w: 'yellow', zh: '黃色', pos: 'n.', ipa: '/ˈjel.oʊ/', grade: 'elem', book: 'ty_e12', ex: 'The bright ___ duck is swimming in the pond.' },
     { w: 'family', zh: '家人；家庭', pos: 'n.', ipa: '/ˈfæm.əl.i/', grade: 'elem', book: 'ty_e12', ex: 'I love eating dinner with my ___ every night.' },
@@ -87,7 +87,7 @@
     { w: 'happy', zh: '開心的', pos: 'adj.', ipa: '/ˈhæp.i/', grade: 'elem', book: 'ty_e12', ex: 'Everyone feels ___ on Children\'s Day!' },
     { w: 'twelve', zh: '十二', pos: 'num.', ipa: '/twelv/', grade: 'elem', book: 'ty_e12', ex: 'There are ___ months in one year.' },
 
-    // ===== 桃園國小 3 年級（Super Fun 1–2 / 康軒 / 翰林 20）=====
+    // ===== 桃園市各國小 3 年級（Super Fun 1–2 / 康軒 / 翰林 20）=====
     { w: 'hungry', zh: '肚子餓的', pos: 'adj.', ipa: '/ˈhʌŋ.ɡri/', grade: 'elem', book: 'ty_e3', ex: 'I am very ___ after running in PE class.' },
     { w: 'thirsty', zh: '口渴的', pos: 'adj.', ipa: '/ˈθɝː.sti/', grade: 'elem', book: 'ty_e3', ex: 'Drink some warm water when you feel ___.' },
     { w: 'tired', zh: '疲累的', pos: 'adj.', ipa: '/taɪɚd/', grade: 'elem', book: 'ty_e3', ex: 'Take a short nap if you are ___.' },
@@ -109,7 +109,7 @@
     { w: 'windy', zh: '起風的', pos: 'adj.', ipa: '/ˈwɪn.di/', grade: 'elem', book: 'ty_e3', ex: 'Taoyuan can be quite ___ in autumn.' },
     { w: 'cloudy', zh: '多雲的', pos: 'adj.', ipa: '/ˈklaʊ.di/', grade: 'elem', book: 'ty_e3', ex: 'The sky is ___ today, so it feels cool.' },
 
-    // ===== 桃園國小 4 年級（Super Fun 3–4 / 康軒 / 翰林 20）=====
+    // ===== 桃園市各國小 4 年級（Super Fun 3–4 / 康軒 / 翰林 20）=====
     { w: 'jacket', zh: '夾克；外套', pos: 'n.', ipa: '/ˈdʒæk.ɪt/', grade: 'elem', book: 'ty_e4', ex: 'Put on your warm ___ before going out.' },
     { w: 'sweater', zh: '毛衣', pos: 'n.', ipa: '/ˈswet.ɚ/', grade: 'elem', book: 'ty_e4', ex: 'This knitted ___ keeps me cozy in winter.' },
     { w: 'sneakers', zh: '運動鞋', pos: 'n.', ipa: '/ˈsniː.kɚz/', grade: 'elem', book: 'ty_e4', ex: 'Wear comfortable ___ for the school race.' },
@@ -131,7 +131,7 @@
     { w: 'thirty', zh: '三十', pos: 'num.', ipa: '/ˈθɝː.t̬i/', grade: 'elem', book: 'ty_e4', ex: 'We play up to ___ minutes a day for healthy eyes.' },
     { w: 'fifteen', zh: '十五', pos: 'num.', ipa: '/ˌfɪfˈtiːn/', grade: 'elem', book: 'ty_e4', ex: 'Take a five-minute break every ___ minutes.' },
 
-    // ===== 桃園國小 5 年級（Super Fun 5–6 / 康軒 / 翰林 20）=====
+    // ===== 桃園市各國小 5 年級（Super Fun 5–6 / 康軒 / 翰林 20）=====
     { w: 'doctor', zh: '醫生', pos: 'n.', ipa: '/ˈdɑːk.tɚ/', grade: 'elem', book: 'ty_e5', ex: 'The kind ___ checked my throat and ears.' },
     { w: 'nurse', zh: '護理師', pos: 'n.', ipa: '/nɝːs/', grade: 'elem', book: 'ty_e5', ex: 'The school ___ put a bandage on my knee.' },
     { w: 'pilot', zh: '機師；飛行員', pos: 'n.', ipa: '/ˈpaɪ.lət/', grade: 'elem', book: 'ty_e5', ex: 'A ___ flies airplanes out of Taoyuan Airport.' },
@@ -153,7 +153,7 @@
     { w: 'country', zh: '國家；鄉村', pos: 'n.', ipa: '/ˈkʌn.tri/', grade: 'elem', book: 'ty_e5', ex: 'Which ___ would you like to visit someday?' },
     { w: 'language', zh: '語言', pos: 'n.', ipa: '/ˈlæŋ.ɡwɪdʒ/', grade: 'elem', book: 'ty_e5', ex: 'English is an international ___ used everywhere.' },
 
-    // ===== 桃園國小 6 年級（Super Fun 7–8 / 康軒 / 翰林 20）=====
+    // ===== 桃園市各國小 6 年級（Super Fun 7–8 / 康軒 / 翰林 20）=====
     { w: 'lantern', zh: '燈籠', pos: 'n.', ipa: '/ˈlæn.tɚn/', grade: 'elem', book: 'ty_e6', ex: 'We carried glowing paper ___ at the festival.' },
     { w: 'mooncake', zh: '月餅', pos: 'n.', ipa: '/ˈmuːn.keɪk/', grade: 'elem', book: 'ty_e6', ex: 'Families share tea and ___ under the full moon.' },
     { w: 'envelope', zh: '紅包袋；信封', pos: 'n.', ipa: '/ˈen.və.loʊp/', grade: 'elem', book: 'ty_e6', ex: 'Grandpa gave me a lucky red ___ for New Year.' },
@@ -263,7 +263,7 @@
     { w: 'satellite', zh: '人造衛星；衛星', pos: 'n.', ipa: '/ˈsæt̬.əl.aɪt/', grade: 'elem', book: 'hess_e78', ex: 'A weather ___ sends typhoon photos from space.' },
     { w: 'submarine', zh: '潛水艇', pos: 'n.', ipa: '/ˌsʌb.məˈriːn/', grade: 'elem', book: 'hess_e78', ex: 'Researchers explored deep coral reefs in a ___.' },
 
-    // ===== 桃園國中 7 年級（國一 1–2 冊課文核心字 20）=====
+    // ===== 桃園市各國中 7 年級（國一 1–2 冊課文核心字 20）=====
     { w: 'cousin', zh: '堂／表兄弟姊妹', pos: 'n.', ipa: '/ˈkʌz.ən/', grade: 'jh', book: 'ty_j7', ex: 'My ___ from Zhongli visited us during the holiday.' },
     { w: 'neighbor', zh: '鄰居', pos: 'n.', ipa: '/ˈneɪ.bɚ/', grade: 'jh', book: 'ty_j7', ex: 'Our kind ___ shared fresh mangoes with us.' },
     { w: 'classmate', zh: '同班同學', pos: 'n.', ipa: '/ˈklæs.meɪt/', grade: 'jh', book: 'ty_j7', ex: 'I practiced English dialogues with my ___.' },
@@ -285,7 +285,7 @@
     { w: 'yesterday', zh: '昨天', pos: 'adv.', ipa: '/ˈjes.tɚ.deɪ/', grade: 'jh', book: 'ty_j7', ex: 'We visited the Taoyuan Public Library ___.' },
     { w: 'tomorrow', zh: '明天', pos: 'adv.', ipa: '/təˈmɔːr.oʊ/', grade: 'jh', book: 'ty_j7', ex: 'Remember to bring your sports uniform ___.' },
 
-    // ===== 桃園國中 8 年級（國二 3–4 冊課文核心字 20）=====
+    // ===== 桃園市各國中 8 年級（國二 3–4 冊課文核心字 20）=====
     { w: 'cough', zh: '咳嗽', pos: 'v.', ipa: '/kɑːf/', grade: 'jh', book: 'ty_j8', ex: 'Cover your mouth with a tissue when you ___.' },
     { w: 'stomachache', zh: '胃痛；肚子痛', pos: 'n.', ipa: '/ˈstʌm.ək.eɪk/', grade: 'jh', book: 'ty_j8', ex: 'Eating ice cream too fast gave him a ___.' },
     { w: 'shoulder', zh: '肩膀', pos: 'n.', ipa: '/ˈʃoʊl.dɚ/', grade: 'jh', book: 'ty_j8', ex: 'Stretch your neck and ___ during every break.' },
@@ -307,7 +307,7 @@
     { w: 'believe', zh: '相信', pos: 'v.', ipa: '/bɪˈliːv/', grade: 'jh', book: 'ty_j8', ex: 'Always ___ in yourself even when tests get hard.' },
     { w: 'forget', zh: '忘記', pos: 'v.', ipa: '/fɚˈɡet/', grade: 'jh', book: 'ty_j8', ex: 'Reviewing on schedule helps you never ___ words.' },
 
-    // ===== 桃園國中 9 年級（國三 5–6 冊會考精熟字 20）=====
+    // ===== 桃園市各國中 9 年級（國三 5–6 冊會考精熟字 20）=====
     { w: 'stranger', zh: '陌生人', pos: 'n.', ipa: '/ˈstreɪn.dʒɚ/', grade: 'jh', book: 'ty_j9', ex: 'Never share your home address with an online ___.' },
     { w: 'teenager', zh: '青少年', pos: 'n.', ipa: '/ˈtiːnˌeɪ.dʒɚ/', grade: 'jh', book: 'ty_j9', ex: 'Every ___ benefits from balancing study and rest.' },
     { w: 'influence', zh: '影響；影響力', pos: 'n.', ipa: '/ˈɪn.flu.əns/', grade: 'jh', book: 'ty_j9', ex: 'Good habits have a positive ___ on your future.' },
@@ -395,7 +395,7 @@
     { w: 'strategy', zh: '策略', pos: 'n.', ipa: '/ˈstræt̬.ə.dʒi/', grade: 'jh', book: 'hess_j56', ex: 'Skip dup.' },
     { w: 'transform', zh: '轉變', pos: 'v.', ipa: '/trænsˈfɔːrm/', grade: 'jh', book: 'hess_j56', ex: 'Skip dup.' },
 
-    // ===== 桃園高中 1 年級（高一 Book 1–2 三民／龍騰／翰林核心字 20）=====
+    // ===== 桃園市各高中 1 年級（高一 Book 1–2 三民／龍騰／翰林核心字 20）=====
     { w: 'adolescent', zh: '青少年；青春期的', pos: 'n.', ipa: '/ˌæd.əˈles.ənt/', grade: 'hs', book: 'ty_h1', ex: 'Every ___ goes through exciting stages of self-discovery.' },
     { w: 'affection', zh: '關愛；深厚感情', pos: 'n.', ipa: '/əˈfek.ʃən/', grade: 'hs', book: 'ty_h1', ex: 'The old dog showed warm ___ toward the children.' },
     { w: 'appreciate', zh: '欣賞；感激', pos: 'v.', ipa: '/əˈpriː.ʃi.eɪt/', grade: 'hs', book: 'ty_h1', ex: 'We truly ___ our teachers\' guidance before exams.' },
@@ -417,7 +417,7 @@
     { w: 'overcome', zh: '克服；戰勝', pos: 'v.', ipa: '/ˌoʊ.vɚˈkʌm/', grade: 'hs', book: 'ty_h1', ex: 'Practice helped him ___ his fear of public speaking.' },
     { w: 'reputation', zh: '名聲；聲譽', pos: 'n.', ipa: '/ˌrep.jəˈteɪ.ʃən/', grade: 'hs', book: 'ty_h1', ex: 'The bakery earned a great ___ for fresh bread.' },
 
-    // ===== 桃園高中 2 年級（高二 Book 3–4 三民／龍騰／翰林核心字 20）=====
+    // ===== 桃園市各高中 2 年級（高二 Book 3–4 三民／龍騰／翰林核心字 20）=====
     { w: 'accountability', zh: '責任歸屬；問責制', pos: 'n.', ipa: '/əˌkaʊn.t̬əˈbɪl.ə.t̬i/', grade: 'hs', book: 'ty_h2', ex: 'Good leadership requires honesty and clear ___.' },
     { w: 'alternative', zh: '替代方案；另類的', pos: 'n.', ipa: '/ɔːlˈtɝː.nə.t̬ɪv/', grade: 'hs', book: 'ty_h2', ex: 'Paper straws offer a greener ___ to plastic.' },
     { w: 'bias', zh: '偏見；偏差', pos: 'n.', ipa: '/ˈbaɪ.əs/', grade: 'hs', book: 'ty_h2', ex: 'Fact-checkers aim to report news without ___.' },
@@ -439,7 +439,7 @@
     { w: 'stigma', zh: '污名；刻板標籤', pos: 'n.', ipa: '/ˈstɪɡ.mə/', grade: 'hs', book: 'ty_h2', ex: 'Kind conversation reduces the ___ around seeking help.' },
     { w: 'surveillance', zh: '監控；監視', pos: 'n.', ipa: '/sɚˈveɪ.ləns/', grade: 'hs', book: 'ty_h2', ex: 'Citizens debate the balance between safety and ___.' },
 
-    // ===== 桃園高中 3 年級（高三 Book 5–6 學測／分科衝刺核心字 20）=====
+    // ===== 桃園市各高中 3 年級（高三 Book 5–6 學測／分科衝刺核心字 20）=====
     { w: 'alleviate', zh: '緩解；減輕', pos: 'v.', ipa: '/əˈliː.vi.eɪt/', grade: 'hs', book: 'ty_h3', ex: 'Looking at distant greenery helps ___ eye fatigue.' },
     { w: 'benevolent', zh: '仁慈的；善意的', pos: 'adj.', ipa: '/bəˈnev.ə.lənt/', grade: 'hs', book: 'ty_h3', ex: 'The ___ donor funded scholarships for rural youth.' },
     { w: 'catalyst', zh: '催化劑；促成因素', pos: 'n.', ipa: '/ˈkæt̬.əl.ɪst/', grade: 'hs', book: 'ty_h3', ex: 'Curious questions serve as a ___ for deeper learning.' },
