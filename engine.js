@@ -810,12 +810,16 @@
       this.config = Object.assign({}, this.config, opts || {});
       if (this.idleRafId) cancelAnimationFrame(this.idleRafId);
 
+      const isEndless = this.config.mode === 'endless';
       this.player = { x: 0, y: 1.85, z: -11, vy: 0, yaw: 0, pitch: -0.02, grounded: true, aiming: false, adsFactor: 0, walkCycle: 0, invulnTimer: 0 };
       this.state = {
         stageNumber: this.config.stageNumber || 1,
-        wordIndex: 0, wordsPerStage: this.config.wordsPerStage || 10, stageWords: [],
+        wordIndex: 0,
+        wordsPerStage: isEndless ? 9999 : (this.config.wordsPerStage || 10),
+        isEndless,
+        stageWords: [],
         score: 0, pointsEarned: 0, hp: 6, maxHp: 6, combo: 0, maxCombo: 0,
-        correctCount: 0, shotCount: 0, targetWord: null, isBossWave: false,
+        correctCount: 0, shotCount: 0, targetWord: null, isBossWave: false, isMiniBossWave: false,
         hintRevealed: false, waveTimer: 0
       };
 
@@ -826,6 +830,8 @@
       this.shells = [];
       this.particles = [];
       this.floatTexts = [];
+      this.pickups = [];
+      this.buffs = { doublePts: 0, turbo: 0 };
       this.paused = false;
       this.running = true;
       this.countdownActive = true;
@@ -913,16 +919,28 @@
 
     spawnWave() {
       const pool = this.getCandidatePool();
-      const used = new Set(this.state.stageWords.map((w) => w.w));
+      const recentSlice = this.state.stageWords.slice(-Math.min(pool.length - 1, 20));
+      const used = new Set(recentSlice.map((w) => w.w));
       let fresh = pool.filter((i) => !used.has(i.w));
       if (!fresh.length) fresh = pool;
       const target = fresh[Math.floor(Math.random() * fresh.length)];
-      const isBoss = this.state.wordIndex === this.state.wordsPerStage - 1;
-      const distractorCount = isBoss ? 2 : this.state.stageNumber <= 1 ? 2 : 3;
+
+      const waveNum = this.state.wordIndex + 1;
+      const isBoss = this.state.isEndless
+        ? (waveNum % 10 === 0)
+        : (this.state.wordIndex === this.state.wordsPerStage - 1);
+      const isMiniBoss = !isBoss && (
+        this.state.isEndless
+          ? (waveNum % 5 === 0)
+          : (this.state.wordsPerStage >= 8 && waveNum === 5)
+      );
+      const tier = this.state.isEndless ? (1 + Math.floor((waveNum - 1) / 5)) : this.state.stageNumber;
+      const distractorCount = isBoss ? 2 : (tier <= 1 && waveNum <= 3) ? 2 : 3;
       const words = [target, ...this.pickDistractors(target, distractorCount)].sort(() => Math.random() - 0.5);
 
       this.state.targetWord = target;
       this.state.isBossWave = isBoss;
+      this.state.isMiniBossWave = isMiniBoss;
       this.state.hintRevealed = false;
       this.state.waveTimer = 0;
       this.enemyBolts = [];
@@ -931,31 +949,45 @@
       const fwdZ = Math.cos(this.player.yaw);
       const rightX = Math.cos(this.player.yaw);
       const rightZ = -Math.sin(this.player.yaw);
-      const laneSpacing = words.length === 3 ? 5.6 : 4.8;
+      const laneSpacing = words.length === 3 ? 6.8 : 5.4;
+      const initialRusher = Math.floor(Math.random() * words.length);
+      this.activeRusherIdx = initialRusher;
+      this.rusherRotateTimer = 3.8;
 
       this.bots = words.map((wObj, idx) => {
         const isCorrect = wObj.w === target.w;
-        const lateral = (idx - (words.length - 1) * 0.5) * laneSpacing;
-        const dist = 12.6 + (idx % 2) * 2.0;
+        const flankIndex = idx - (words.length - 1) * 0.5;
+        const lateral = flankIndex * laneSpacing;
+        const dist = 13.4 + (idx % 2) * 2.2;
         const bx = Math.max(-15, Math.min(15, this.player.x + fwdX * dist + rightX * lateral));
-        const bz = Math.max(-15, Math.min(15, this.player.z + fwdZ * dist + rightZ * lateral));
+        const bz = Math.max(-13, Math.min(15.5, this.player.z + fwdZ * dist + rightZ * lateral));
         const scale = 1.05;
-        // High-HP disguised Boss on final wave (7 HP on Stage 1, scaling up to 12 HP on higher stages)
-        const maxHp = isBoss && isCorrect ? (7 + Math.min(5, (this.state.stageNumber - 1) * 2)) : 1;
-        // Boss blends in with normal Roblox avatars (never obviously golden or oversized!)
-        const avatar = ROBLOX_AVATARS[(idx + this.state.wordIndex * 2 + this.state.stageNumber) % ROBLOX_AVATARS.length];
-        const speedBase = Math.min(1.45, 0.85 + this.state.stageNumber * 0.1);
+        // High-HP disguised Boss (Wave 10 / every 10th) & Mini-Boss (Wave 5 / every 5th) + Stage 2+ armored targets!
+        let maxHp = 1;
+        if (isCorrect) {
+          if (isBoss) maxHp = 8 + Math.min(12, (tier - 1) * 3);
+          else if (isMiniBoss) maxHp = 4 + Math.min(6, (tier - 1) * 2);
+          else if (tier >= 2 && waveNum % 2 === 1) maxHp = 2 + (tier >= 4 ? 1 : 0);
+        }
+        // Boss & Mini-Boss blend in with normal Roblox avatars (never obviously golden or oversized!)
+        const avatar = ROBLOX_AVATARS[(idx + this.state.wordIndex * 2 + tier) % ROBLOX_AVATARS.length];
+        const speedBase = Math.min(1.55, 0.85 + tier * 0.11);
 
         return {
           id: `${this.state.stageNumber}-${this.state.wordIndex}-${idx}`,
-          word: wObj, isCorrect, isBoss: isBoss && isCorrect, bossRevealed: false, dimmed: false,
+          word: wObj, isCorrect,
+          isBoss: (isBoss || isMiniBoss) && isCorrect,
+          isMiniBoss: isMiniBoss && isCorrect,
+          bossRevealed: false, dimmed: false,
           x: bx, y: 0, z: bz, homeX: bx,
+          flankIndex,
+          flankAngle: flankIndex * (words.length === 3 ? 0.58 : 0.44),
+          laneSlot: idx,
           vx: (idx % 2 === 0 ? 1 : -1) * speedBase,
           vz: (Math.random() - 0.5) * 0.35,
           scale, hp: maxHp, maxHp, avatar,
           walkPhase: Math.random() * Math.PI * 2,
           hitFlash: 0, hopOffset: 0, screenBox: null,
-          // Aggressive enemy combat state (staggered so kids can read the word first, then dodge!)
           fireCooldown: 2.2 + idx * 1.15 + Math.random() * 0.65,
           attackCharge: 0,
           meleeCooldown: 1.4
@@ -971,6 +1003,28 @@
       this.emitHud();
     }
 
+    spawnPickup(x, z, forceType = null) {
+      if (!this.pickups) this.pickups = [];
+      if (this.pickups.length >= 2) this.pickups.shift();
+      const kinds = ['double', 'turbo', 'heal'];
+      let kind = forceType;
+      if (!kind) {
+        if (this.state.hp <= 3 && Math.random() < 0.55) kind = 'heal';
+        else kind = kinds[Math.floor(Math.random() * kinds.length)];
+      }
+      const meta = kind === 'heal'
+        ? { color: '#ef4444', icon: '❤️ 醫療包' }
+        : kind === 'double'
+          ? { color: '#facc15', icon: '⚡ 2x積分' }
+          : { color: '#38bdf8', icon: '🔥 狂暴加速' };
+      this.pickups.push({
+        kind, color: meta.color, icon: meta.icon,
+        x: Math.max(-13, Math.min(13, x)),
+        z: Math.max(-10, Math.min(13, z)),
+        life: 16
+      });
+    }
+
     emitHud() {
       if (this.cb.onHudUpdate) {
         this.cb.onHudUpdate({
@@ -978,6 +1032,7 @@
           mode: this.config.mode,
           aiming: this.player.aiming,
           weapon: this.weapon,
+          buffs: this.buffs || { doublePts: 0, turbo: 0 },
           accuracy: this.state.shotCount > 0 ? Math.round((this.state.correctCount / this.state.shotCount) * 100) : 100
         });
       }
@@ -1030,7 +1085,8 @@
 
       if (this.triggerHeld) this.fireCenter();
 
-      const speed = (this.player.aiming ? 4.6 : 7.6) * (this.weapon.moveBoost || 1.0);
+      const turboMove = (this.buffs && this.buffs.turbo > 0) ? 1.2 : 1.0;
+      const speed = (this.player.aiming ? 4.6 : 7.6) * (this.weapon.moveBoost || 1.0) * turboMove;
       if (moveFwd !== 0 || moveRight !== 0) {
         const len = Math.hypot(moveFwd, moveRight);
         const mag = Math.min(1, len);
@@ -1040,6 +1096,39 @@
         this.player.x = Math.max(-bound, Math.min(bound, this.player.x + (Math.sin(this.player.yaw) * moveFwd + Math.cos(this.player.yaw) * moveRight) * speed * dt));
         this.player.z = Math.max(-bound, Math.min(bound, this.player.z + (Math.cos(this.player.yaw) * moveFwd - Math.sin(this.player.yaw) * moveRight) * speed * dt));
         this.player.walkCycle += dt * 10.5 * mag * (this.weapon.moveBoost || 1.0);
+      }
+
+      if (this.buffs) {
+        const hadBuff = this.buffs.doublePts > 0 || this.buffs.turbo > 0;
+        this.buffs.doublePts = Math.max(0, this.buffs.doublePts - dt);
+        this.buffs.turbo = Math.max(0, this.buffs.turbo - dt);
+        if (hadBuff && this.buffs.doublePts === 0 && this.buffs.turbo === 0) this.emitHud();
+      }
+      if (this.pickups && this.pickups.length) {
+        for (let i = this.pickups.length - 1; i >= 0; i--) {
+          const pk = this.pickups[i];
+          pk.life -= dt;
+          if (pk.life <= 0) { this.pickups.splice(i, 1); continue; }
+          if (Math.hypot(pk.x - this.player.x, pk.z - this.player.z) < 2.35) {
+            this.pickups.splice(i, 1);
+            this.sfx.playVictory();
+            if (pk.kind === 'heal') {
+              this.state.hp = Math.min(this.state.maxHp, this.state.hp + 1);
+            } else if (pk.kind === 'double') {
+              this.buffs.doublePts = 10;
+            } else if (pk.kind === 'turbo') {
+              this.buffs.turbo = 8;
+            }
+            this.floatTexts.push({
+              x: this.width * 0.5,
+              y: this.height * 0.35,
+              text: `🎁 撿到補給：${pk.icon}！`,
+              color: '#4ade80',
+              life: 1.35
+            });
+            this.emitHud();
+          }
+        }
       }
 
       this.player.vy -= 19.5 * dt;
@@ -1070,39 +1159,111 @@
       const cosY = Math.cos(this.player.yaw), sinY = Math.sin(this.player.yaw);
       const stageAggro = Math.min(0.65, (this.state.stageNumber - 1) * 0.12);
 
-      for (const bot of this.bots) {
+      // Rotate which active melee bot leads the close-range rush so enemies flank instead of piling up
+      const activeIndices = [];
+      let sumDx = 0, sumDz = 0;
+      for (let i = 0; i < this.bots.length; i++) {
+        if (!this.bots[i].dimmed) {
+          activeIndices.push(i);
+          sumDx += this.bots[i].x - this.player.x;
+          sumDz += this.bots[i].z - this.player.z;
+        }
+      }
+      if (activeIndices.length > 0) {
+        this.rusherRotateTimer = (this.rusherRotateTimer || 0) - dt;
+        if (!activeIndices.includes(this.activeRusherIdx) || this.rusherRotateTimer <= 0) {
+          const curPos = activeIndices.indexOf(this.activeRusherIdx);
+          this.activeRusherIdx = activeIndices[(curPos + 1) % activeIndices.length];
+          this.rusherRotateTimer = 3.8;
+        }
+      }
+      const squadAngle = (Math.hypot(sumDx, sumDz) > 0.5)
+        ? Math.atan2(sumDx, sumDz)
+        : this.player.yaw;
+
+      for (let idx = 0; idx < this.bots.length; idx++) {
+        const bot = this.bots[idx];
         const enragedBoss = bot.isBoss && bot.bossRevealed;
-        bot.walkPhase += dt * (enragedBoss ? 8.6 : 7.0);
+        const isRusher = idx === this.activeRusherIdx || enragedBoss;
+        bot.walkPhase += dt * (enragedBoss ? 8.6 : isRusher ? 7.4 : 6.2);
         bot.hitFlash = Math.max(0, bot.hitFlash - dt * 5);
         bot.meleeSwing = Math.max(0, (bot.meleeSwing || 0) - dt * 4.5);
-        bot.x += bot.vx * dt;
-        bot.z += bot.vz * dt;
-        if (Math.abs(bot.x - bot.homeX) > 2.4 || bot.x < -15 || bot.x > 15) {
-          bot.vx *= -1;
-          bot.x = Math.max(-15, Math.min(15, bot.x));
-        }
-        if (bot.z < -13 || bot.z > 15.5) {
-          bot.vz *= -1;
-          bot.z = Math.max(-13, Math.min(15.5, bot.z));
-        }
 
+        const dx0 = bot.x - this.player.x, dz0 = bot.z - this.player.z;
+        const d0 = Math.hypot(dx0, dz0);
+
+        if (!bot.dimmed && d0 > 0.01) {
+          // Tactical flank slot around the squad approach vector so bots stay spread left-to-right
+          const laneAngle = squadAngle + (bot.flankAngle || 0) + Math.sin(this.state.waveTimer * 1.15 + (bot.laneSlot || 0) * 2.1) * 0.1;
+          const desiredDist = isRusher
+            ? (enragedBoss ? 2.25 : 2.45)
+            : (5.2 + ((bot.laneSlot || 0) % 2) * 1.1);
+          const targetX = Math.max(-14.8, Math.min(14.8, this.player.x + Math.sin(laneAngle) * desiredDist));
+          const targetZ = Math.max(-12.8, Math.min(15.0, this.player.z + Math.cos(laneAngle) * desiredDist));
+
+          const toTx = targetX - bot.x;
+          const toTz = targetZ - bot.z;
+          const toTDist = Math.hypot(toTx, toTz);
+          const moveSpeed = enragedBoss
+            ? 3.1
+            : isRusher
+              ? (1.85 + stageAggro * 0.95)
+              : (1.55 + stageAggro * 0.65);
+          if (toTDist > 0.35) {
+            const step = Math.min(toTDist, moveSpeed * dt);
+            bot.x += (toTx / toTDist) * step;
+            bot.z += (toTz / toTDist) * step;
+          }
+          // Gentle personal space away from player body
+          const pdx = bot.x - this.player.x, pdz = bot.z - this.player.z;
+          const pd = Math.hypot(pdx, pdz);
+          if (pd > 0.01 && pd < 2.05) {
+            bot.x += (pdx / pd) * (2.05 - pd);
+            bot.z += (pdz / pd) * (2.05 - pd);
+          }
+        } else {
+          // Dimmed (already-missed) bots gently step aside so they don't block active bots
+          bot.x += bot.vx * 0.35 * dt;
+          bot.z += bot.vz * 0.35 * dt;
+          bot.attackCharge = 0;
+        }
+        bot.x = Math.max(-15.2, Math.min(15.2, bot.x));
+        bot.z = Math.max(-13.2, Math.min(15.5, bot.z));
+      }
+
+      // 2-Pass Pairwise Anti-Crowding Solver: bots NEVER stack or crowd into a single pile!
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 0; i < this.bots.length; i++) {
+          for (let j = i + 1; j < this.bots.length; j++) {
+            const a = this.bots[i], b = this.bots[j];
+            const minSep = (!a.dimmed && !b.dimmed) ? 4.1 : 2.6;
+            let sdx = b.x - a.x;
+            let sdz = b.z - a.z;
+            let sd = Math.hypot(sdx, sdz);
+            if (sd < minSep) {
+              if (sd < 0.05) {
+                sdx = (a.laneSlot < b.laneSlot ? 1 : -1);
+                sdz = 0.25;
+                sd = Math.hypot(sdx, sdz);
+              }
+              const push = (minSep - sd) * 0.52;
+              const nx = sdx / sd, nz = sdz / sd;
+              a.x = Math.max(-15.2, Math.min(15.2, a.x - nx * push));
+              a.z = Math.max(-13.2, Math.min(15.5, a.z - nz * push));
+              b.x = Math.max(-15.2, Math.min(15.2, b.x + nx * push));
+              b.z = Math.max(-13.2, Math.min(15.5, b.z + nz * push));
+            }
+          }
+        }
+      }
+
+      // Final melee attack & offscreen arrow check using separated positions
+      for (const bot of this.bots) {
+        const enragedBoss = bot.isBoss && bot.bossRevealed;
         const dx = bot.x - this.player.x, dz = bot.z - this.player.z;
         const d = Math.hypot(dx, dz);
 
-        // Melee-only enemies rush directly toward the player! (Zero ranged attacks)
-        if (!bot.dimmed && d > 0.01) {
-          const stopDist = 2.15;
-          if (d > stopDist) {
-            const rushSpeed = enragedBoss ? 3.2 : (1.75 + stageAggro * 0.95);
-            bot.x -= (dx / d) * rushSpeed * dt;
-            bot.z -= (dz / d) * rushSpeed * dt;
-            bot.homeX += (this.player.x - bot.homeX) * 0.16 * dt;
-          } else if (d < 1.85) {
-            bot.x += (dx / d) * 2.5 * dt;
-            bot.z += (dz / d) * 2.5 * dt;
-          }
-
-          // Telegraphed close-range melee blade attack (after 1.6s wave grace period)
+        if (!bot.dimmed) {
           bot.meleeCooldown = Math.max(0, (bot.meleeCooldown || 0) - dt);
           if (this.state.waveTimer > 1.6 && d <= 3.2 && bot.meleeCooldown <= 0) {
             const windupDur = enragedBoss ? 0.42 : 0.56;
@@ -1120,12 +1281,7 @@
           } else {
             bot.attackCharge = Math.max(0, (bot.attackCharge || 0) - dt * 2.5);
           }
-        } else {
-          bot.attackCharge = 0;
-        }
 
-        bot.hopOffset = Math.abs(Math.sin(bot.walkPhase)) * 0.14;
-        if (!bot.dimmed) {
           const rx = dx * cosY - dz * sinY;
           const rz = dx * sinY + dz * cosY;
           if (rz <= 0.5 || Math.abs(rx) > rz * 0.82) {
@@ -1133,6 +1289,7 @@
             else this.offscreenRight = true;
           }
         }
+        bot.hopOffset = Math.abs(Math.sin(bot.walkPhase)) * 0.14;
       }
 
       if (prevL !== this.offscreenLeft || prevR !== this.offscreenRight) {
@@ -1217,8 +1374,11 @@
 
     getMeleeRange() {
       if (!this.weapon || !this.weapon.isMelee) return Infinity;
+      if (this.weapon.type === 'lightsaber') return 6.8;
       if (this.weapon.type === 'katana') return 6.4;
+      if (this.weapon.type === 'tomahawk') return 5.6;
       if (this.weapon.type === 'karambit') return 5.2;
+      if (this.weapon.type === 'butterfly') return 5.1;
       if (this.weapon.type === 'knife') return 4.8;
       return 4.4;
     }
@@ -1226,7 +1386,8 @@
     fire(aimX, aimY, generous = false) {
       if (this.countdownActive) return;
       const now = performance.now();
-      if (now - this.lastFireAt < this.weapon.fireRate) return;
+      const effFireRate = this.weapon.fireRate * ((this.buffs && this.buffs.turbo > 0) ? 0.72 : 1.0);
+      if (now - this.lastFireAt < effFireRate) return;
       this.lastFireAt = now;
 
       this.sfx.playWeapon(this.weapon.soundProfile || 'pistol');
@@ -1288,14 +1449,14 @@
       } else {
         this.recoil = 1.0;
         this.muzzleFlash = 1.0;
-        if (this.weapon.type === 'sniper' || this.weapon.type === 'shotgun' || this.weapon.type === 'deagle') {
-          this.screenShake = Math.max(this.screenShake, 3.2);
+        if (['sniper', 'barrett', 'shotgun', 'autoshotgun', 'deagle', 'revolver', 'plasma_cannon'].includes(this.weapon.type)) {
+          this.screenShake = Math.max(this.screenShake, this.weapon.damage >= 4 ? 4.8 : 3.2);
         }
         const muzzleX = this.player.adsFactor > 0.5 ? this.width * 0.5 : this.width * 0.69;
         const muzzleY = this.player.adsFactor > 0.5 ? this.height * 0.58 : this.height * 0.76;
 
-        // Brass shell casing ejection (for firearms except railgun)
-        if (this.weapon.type !== 'railgun') {
+        // Brass shell casing ejection (for firearms except energy rail/plasma)
+        if (this.weapon.type !== 'railgun' && this.weapon.type !== 'plasma_cannon') {
           this.shells.push({
             x: muzzleX + 34,
             y: muzzleY + 18,
@@ -1303,11 +1464,12 @@
             vy: -190 - Math.random() * 90,
             rot: Math.random() * 6,
             vrot: 14 + Math.random() * 10,
-            color: this.weapon.type === 'shotgun' ? '#dc2626' : '#facc15',
+            color: (this.weapon.type === 'shotgun' || this.weapon.type === 'autoshotgun') ? '#dc2626' : '#facc15',
             life: 0.55
           });
         }
 
+        const isEnergy = this.weapon.type === 'railgun' || this.weapon.type === 'plasma_cannon';
         const pellets = this.weapon.pellets || 1;
         for (let i = 0; i < pellets; i++) {
           const spreadX = pellets > 1 ? (Math.random() - 0.5) * 44 : 0;
@@ -1316,9 +1478,9 @@
             x1: muzzleX, y1: muzzleY,
             x2: endX + spreadX, y2: endY + spreadY,
             color: this.weapon.beamColor,
-            isRail: this.weapon.type === 'railgun',
-            life: this.weapon.type === 'railgun' ? 0.22 : 0.12,
-            maxLife: this.weapon.type === 'railgun' ? 0.22 : 0.12
+            isRail: isEnergy,
+            life: isEnergy ? 0.22 : 0.12,
+            maxLife: isEnergy ? 0.22 : 0.12
           });
         }
       }
@@ -1344,10 +1506,11 @@
           hit.z = Math.max(-13, Math.min(15.5, hit.z + (kdz / kd) * 0.85));
           this.sfx.playCorrect(this.state.combo + 1);
           this.spawnShatter(hit.x, 1.8 * hit.scale, hit.z, '#ef4444', 12);
+          const label = hit.isMiniBoss ? '菁英小魔王' : hit.isBoss ? '隱藏魔王' : '裝甲目標';
           this.floatTexts.push({
             x: endX,
             y: endY - 26,
-            text: firstReveal ? `💥 找到隱藏魔王！血量 ${hit.hp}/${hit.maxHp}` : `💥 魔王血量 ${hit.hp}/${hit.maxHp}`,
+            text: firstReveal ? `💥 找到${label}！血量 ${hit.hp}/${hit.maxHp}` : `💥 ${label}血量 ${hit.hp}/${hit.maxHp}`,
             color: '#facc15',
             life: 0.95
           });
@@ -1358,35 +1521,48 @@
         this.state.combo += 1;
         this.state.maxCombo = Math.max(this.state.maxCombo, this.state.combo);
 
-        // Generous 🏆 Points (積分) earned directly for Weapon Armory redemption!
-        const comboBonus = Math.min(60, (this.state.combo - 1) * 15);
-        const pts = (hit.isBoss ? 260 : 80) + comboBonus;
+        const comboBonus = Math.min(80, (this.state.combo - 1) * 15);
+        const feverMult = this.state.combo >= 5 ? 1.5 : 1.0;
+        const doubleMult = (this.buffs && this.buffs.doublePts > 0) ? 2.0 : 1.0;
+        const basePts = hit.isBoss ? (hit.isMiniBoss ? 180 : 280) : 85;
+        const pts = Math.round((basePts + comboBonus) * feverMult * doubleMult);
         this.state.score += pts;
         this.state.pointsEarned += pts;
         this.state.stageWords.push(hit.word);
+
+        // Drop a glowing 3D supply crate on Arena floor when beating Elite/Boss or hitting combo streaks!
+        if (hit.isBoss || (this.state.combo >= 3 && this.state.combo % 3 === 0)) {
+          this.spawnPickup(hit.x, hit.z);
+        }
 
         this.sfx.playCorrect(this.state.combo);
         this.sfx.playShatter();
         this.spawnShatter(hit.x, 1.6 * hit.scale, hit.z, hit.avatar.torso, hit.isBoss ? 28 : 16);
         this.spawnShatter(hit.x, 2.4 * hit.scale, hit.z, hit.avatar.head, 10);
+        const tag = doubleMult > 1 ? '⚡2x ' : feverMult > 1 ? '🔥FEVER ' : '';
         this.floatTexts.push({
           x: endX,
           y: endY - 22,
-          text: hit.isBoss ? `🏆 擊敗魔王！+${pts} 積分` : `答對啦！+${pts} 積分 🏆`,
+          text: hit.isBoss
+            ? `🏆 擊敗${hit.isMiniBoss ? '菁英' : '魔王'}！+${pts} 積分`
+            : `${tag}答對啦！+${pts} 積分 🏆`,
           color: '#4ade80',
-          life: 1.1
+          life: 1.15
         });
 
         const matchedWord = hit.word;
         if (this.cb.onWordResult) {
           this.cb.onWordResult({
             correct: true, target: matchedWord, shot: matchedWord,
-            points: pts, combo: this.state.combo, isBoss: hit.isBoss
+            points: pts, combo: this.state.combo, isBoss: hit.isBoss,
+            isMeleeKill: !!this.weapon.isMelee,
+            waveNum: this.state.wordIndex + 1,
+            isEndless: !!this.state.isEndless
           });
         }
 
         this.state.wordIndex += 1;
-        if (this.state.wordIndex >= this.state.wordsPerStage) {
+        if (!this.state.isEndless && this.state.wordIndex >= this.state.wordsPerStage) {
           if (this.config.autoSpeak) window.speakEnglishWord(matchedWord.w, 0.92);
           this.bots = [];
           this.enemyBolts = [];
@@ -1403,6 +1579,7 @@
             if (this.cb.onStageComplete) {
               this.cb.onStageComplete({
                 victory: true, stars, stageNumber: this.state.stageNumber,
+                wavesCleared: this.state.wordIndex, isEndless: false,
                 score: this.state.score, pointsEarned: this.state.pointsEarned,
                 stageBonusPts, xpEarned: 60 + stars * 25, accuracy: acc,
                 maxCombo: this.state.maxCombo, stageWords: this.state.stageWords.slice(),
@@ -1437,9 +1614,10 @@
           if (this.cb.onStageComplete) {
             this.cb.onStageComplete({
               victory: false, stars: 0, stageNumber: this.state.stageNumber,
+              wavesCleared: this.state.wordIndex, isEndless: !!this.state.isEndless,
               score: this.state.score, pointsEarned: this.state.pointsEarned,
-              stageBonusPts: 0, xpEarned: 25, accuracy: acc,
-              maxCombo: this.state.maxCombo, stageWords: this.state.stageWords.slice(),
+              stageBonusPts: 0, xpEarned: 25 + this.state.wordIndex * 4, accuracy: acc,
+              maxCombo: this.state.maxCombo, stageWords: this.state.stageWords.slice(-20),
               grade: this.config.grade, mode: this.config.mode
             });
           }
@@ -1831,6 +2009,13 @@
       for (const c of this.clouds) this.pushBox(queue, c.x, c.y, c.z, c.w, c.h, c.d, '#ffffff', cam, fov, { noStroke: true });
       for (const ob of this.obstacles) this.pushBox(queue, ob.x, ob.y, ob.z, ob.w, ob.h, ob.d, ob.color, cam, fov);
       for (const pt of this.particles) this.pushBox(queue, pt.x, pt.y, pt.z, pt.size, pt.size, pt.size, pt.color, cam, fov);
+      if (this.pickups && this.pickups.length) {
+        const bobT = performance.now() * 0.005;
+        for (const pk of this.pickups) {
+          const py = 0.65 + Math.sin(bobT + pk.x) * 0.22;
+          this.pushBox(queue, pk.x, py, pk.z, 0.95, 0.95, 0.95, pk.color, cam, fov);
+        }
+      }
 
       const renderBots = idleMode ? [
         { x: -4.2, z: 4.5, scale: 1.08, hopOffset: Math.abs(Math.sin(tNow * 4)) * 0.24, walkPhase: tNow * 5, avatar: ROBLOX_AVATARS[0], isBoss: false, dimmed: false, hitFlash: 0, word: { w: '' } },
@@ -2270,6 +2455,68 @@
           ctx.quadraticCurveTo(4, -122, 31, -36);
           ctx.closePath();
           ctx.fill(); ctx.stroke();
+        } else if (wp.type === 'lightsaber') {
+          // Dragon Plasma Greatsword with Blazing Core
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(10, -24, 26, 52); ctx.strokeRect(10, -24, 26, 52);
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(-8, -36, 62, 12); ctx.strokeRect(-8, -36, 62, 12);
+          ctx.save();
+          ctx.shadowColor = '#f97316';
+          ctx.shadowBlur = 18;
+          const grad = ctx.createLinearGradient(0, -36, -50, -225);
+          grad.addColorStop(0, '#fef08a');
+          grad.addColorStop(0.5, '#f97316');
+          grad.addColorStop(1, '#ef4444');
+          ctx.fillStyle = grad;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(10, -36);
+          ctx.lineTo(-42, -218);
+          ctx.lineTo(-18, -226);
+          ctx.lineTo(34, -36);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+        } else if (wp.type === 'tomahawk') {
+          // Tactical Military Tomahawk Axe
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(14, -145, 18, 175); ctx.strokeRect(14, -145, 18, 175);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(15, -18, 16, 36);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(14, -145);
+          ctx.quadraticCurveTo(-56, -158, -68, -96);
+          ctx.quadraticCurveTo(-36, -88, 14, -104);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#475569';
+          ctx.beginPath();
+          ctx.moveTo(32, -140); ctx.lineTo(64, -124); ctx.lineTo(32, -110); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        } else if (wp.type === 'butterfly') {
+          // Sleek Dual-Handle Cyan Butterfly Knife
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(8, -22, 12, 50); ctx.strokeRect(8, -22, 12, 50);
+          ctx.fillRect(24, -22, 12, 50); ctx.strokeRect(24, -22, 12, 50);
+          const grad = ctx.createLinearGradient(0, -22, -20, -140);
+          grad.addColorStop(0, '#06b6d4');
+          grad.addColorStop(0.55, '#e0f2fe');
+          grad.addColorStop(1, '#38bdf8');
+          ctx.fillStyle = grad;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(12, -22);
+          ctx.lineTo(-14, -126);
+          ctx.quadraticCurveTo(-4, -142, 14, -146);
+          ctx.lineTo(32, -22);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
         } else if (wp.type === 'pocket_knife') {
           // Compact Classic Folding Pocket Knife
           ctx.fillStyle = '#334155';
@@ -2327,12 +2574,12 @@
 
       // Realistic Starburst Muzzle Flash
       if (this.muzzleFlash > 0.12) {
-        const mfX = wp.type === 'sniper' || wp.type === 'minigun' || wp.type === 'railgun' ? -145 : -108;
+        const mfX = ['sniper', 'barrett', 'minigun', 'railgun', 'plasma_cannon'].includes(wp.type) ? -148 : -108;
         const mfY = -56;
         ctx.save();
         ctx.translate(mfX, mfY);
         ctx.globalAlpha = this.muzzleFlash;
-        const mColor = wp.type === 'railgun' ? '#38bdf8' : '#fb923c';
+        const mColor = wp.type === 'railgun' ? '#38bdf8' : wp.type === 'plasma_cannon' ? '#e879f9' : '#fb923c';
         ctx.fillStyle = mColor;
         ctx.beginPath();
         for (let i = 0; i < 8; i++) {
@@ -2352,7 +2599,7 @@
       ctx.lineWidth = 3;
 
       // Left Roblox R6 Blocky Supporting Hand + Blue Sleeve (for 2-handed rifles/shotguns/smgs)
-      if (wp.type !== 'pistol' && wp.type !== 'deagle') {
+      if (wp.type !== 'pistol' && wp.type !== 'deagle' && wp.type !== 'revolver') {
         ctx.fillStyle = '#2563eb';
         ctx.fillRect(-72, 16, 36, 48); ctx.strokeRect(-72, 16, 36, 48);
         ctx.fillStyle = '#fde047';
@@ -2366,103 +2613,109 @@
       ctx.fillRect(10, 44, 38, 56); ctx.strokeRect(10, 44, 38, 56);
 
       // Weapon-Specific Realistic 3D-Shaded Receiver, Barrel, Optics & Magazines
-      if (wp.type === 'pistol' || wp.type === 'deagle') {
-        const slideKick = this.recoil * 16;
-        const isDeagle = wp.type === 'deagle';
-        // Lower Frame & Grip
+      if (wp.type === 'pistol' || wp.type === 'deagle' || wp.type === 'revolver') {
+        const slideKick = wp.type === 'revolver' ? 0 : this.recoil * 16;
+        const isDeagle = wp.type === 'deagle' || wp.type === 'revolver';
         ctx.fillStyle = wp.secondaryColor;
         ctx.fillRect(-76, -34, 118, 22); ctx.strokeRect(-76, -34, 118, 22);
         ctx.fillRect(12, -14, 28, 38); ctx.strokeRect(12, -14, 28, 38);
-        // Metal Slide (kicks backward on recoil!)
         const grad = ctx.createLinearGradient(0, -68, 0, -30);
         grad.addColorStop(0, isDeagle ? '#f8fafc' : '#64748b');
         grad.addColorStop(1, wp.bodyColor);
         ctx.fillStyle = grad;
         ctx.fillRect(-88 + slideKick, -64, 134, 32); ctx.strokeRect(-88 + slideKick, -64, 134, 32);
-        // Top beveled iron sights
+        if (wp.type === 'revolver') {
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillRect(-26, -62, 46, 36); ctx.strokeRect(-26, -62, 46, 36);
+        }
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(-82 + slideKick, -72, 10, 8);
         ctx.fillRect(28 + slideKick, -72, 12, 8);
         ctx.fillStyle = wp.glowColor;
         ctx.fillRect(-80 + slideKick, -70, 5, 4);
       } else if (wp.type === 'minigun') {
-        // Rotating 6-Barrel M134 Minigun Cluster!
         ctx.fillStyle = '#1e293b';
         ctx.fillRect(-36, -68, 102, 66); ctx.strokeRect(-36, -68, 102, 66);
-        // Top carry handle
         ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 7;
         ctx.beginPath(); ctx.moveTo(-20, -68); ctx.lineTo(-8, -94); ctx.lineTo(42, -94); ctx.lineTo(54, -68); ctx.stroke();
         ctx.strokeStyle = 'rgba(15,23,42,0.68)'; ctx.lineWidth = 2.5;
-        // 4 visible spinning barrels with animated vertical offset
         for (let b = 0; b < 4; b++) {
           const offset = Math.sin(this.minigunSpin + b * 1.57) * 14;
           ctx.fillStyle = b % 2 === 0 ? '#94a3b8' : '#475569';
           ctx.fillRect(-144, -44 + offset, 110, 9);
           ctx.strokeRect(-144, -44 + offset, 110, 9);
         }
-        // Golden Barrel Clamps
         ctx.fillStyle = '#f59e0b';
         ctx.fillRect(-124, -64, 14, 52); ctx.strokeRect(-124, -64, 14, 52);
         ctx.fillRect(-74, -64, 14, 52); ctx.strokeRect(-74, -64, 14, 52);
-      } else if (wp.type === 'railgun') {
-        // Twin Electromagnetic Rails + Glowing Plasma Core
-        ctx.fillStyle = '#1e1b4b';
+      } else if (wp.type === 'railgun' || wp.type === 'plasma_cannon') {
+        const isNova = wp.type === 'plasma_cannon';
+        ctx.fillStyle = isNova ? '#3b0764' : '#1e1b4b';
         ctx.fillRect(-38, -66, 108, 56); ctx.strokeRect(-38, -66, 108, 56);
-        ctx.fillStyle = '#312e81';
-        ctx.fillRect(-142, -68, 108, 18); ctx.strokeRect(-142, -68, 108, 18);
-        ctx.fillRect(-142, -32, 108, 18); ctx.strokeRect(-142, -32, 108, 18);
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(-136, -48, 128, 14);
+        ctx.fillStyle = isNova ? '#581c87' : '#312e81';
+        ctx.fillRect(-144, -68, 110, 18); ctx.strokeRect(-144, -68, 110, 18);
+        ctx.fillRect(-144, -32, 110, 18); ctx.strokeRect(-144, -32, 110, 18);
+        ctx.fillStyle = isNova ? '#e879f9' : '#38bdf8';
+        ctx.fillRect(-138, -48, 130, 14);
         ctx.fillStyle = '#facc15';
         ctx.fillRect(-130, -68, 18, 6); ctx.fillRect(-84, -68, 18, 6);
-        // Holographic Scope
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(-16, -92, 54, 24); ctx.strokeRect(-16, -92, 54, 24);
-        ctx.fillStyle = '#38bdf8';
+        ctx.fillStyle = isNova ? '#f472b6' : '#38bdf8';
         ctx.fillRect(-6, -86, 34, 12);
-      } else if (wp.type === 'shotgun') {
-        // M870 Pump-Action Shotgun with Wood Forend Slide!
-        const pumpSlide = this.recoil * 22;
-        ctx.fillStyle = '#334155';
+      } else if (wp.type === 'shotgun' || wp.type === 'autoshotgun') {
+        const isAuto = wp.type === 'autoshotgun';
+        const pumpSlide = isAuto ? 0 : this.recoil * 22;
+        ctx.fillStyle = isAuto ? '#1e293b' : '#334155';
         ctx.fillRect(-30, -56, 98, 42); ctx.strokeRect(-30, -56, 98, 42);
-        // Twin steel barrel & tube
         ctx.fillStyle = '#475569';
         ctx.fillRect(-136, -56, 110, 14); ctx.strokeRect(-136, -56, 110, 14);
         ctx.fillStyle = '#1e293b';
         ctx.fillRect(-124, -40, 98, 12); ctx.strokeRect(-124, -40, 98, 12);
-        // Wood Pump Forend
-        ctx.fillStyle = '#b45309';
-        ctx.fillRect(-98 + pumpSlide, -42, 54, 22); ctx.strokeRect(-98 + pumpSlide, -42, 54, 22);
-        // Wood Stock
-        ctx.fillStyle = '#92400e';
+        if (isAuto) {
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath(); ctx.arc(-20, 6, 26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath(); ctx.arc(-20, 6, 10, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.fillStyle = '#b45309';
+          ctx.fillRect(-98 + pumpSlide, -42, 54, 22); ctx.strokeRect(-98 + pumpSlide, -42, 54, 22);
+        }
+        ctx.fillStyle = isAuto ? '#334155' : '#92400e';
         ctx.fillRect(64, -48, 36, 36); ctx.strokeRect(64, -48, 36, 36);
       } else {
-        // Realistic Tactical Rifle / AK-47 / SMG / AWP Sniper
-        const isSniper = wp.type === 'sniper';
+        // Realistic Tactical Rifle / AK-47 / SCAR-H / P90 / SMG / AWP & Barrett .50 Sniper
+        const isSniper = wp.type === 'sniper' || wp.type === 'barrett';
         const isAk = wp.type === 'ak';
-        const barrelLen = isSniper ? 148 : wp.type === 'smg' ? 96 : 124;
+        const isP90 = wp.type === 'p90';
+        const barrelLen = wp.type === 'barrett' ? 162 : isSniper ? 148 : (wp.type === 'smg' || isP90) ? 98 : 124;
 
-        // Upper/Lower Receiver
         ctx.fillStyle = wp.bodyColor;
         ctx.fillRect(-46, -60, 114, 48); ctx.strokeRect(-46, -60, 114, 48);
 
-        // Handguard & Barrel
         ctx.fillStyle = isAk ? '#9a3412' : wp.secondaryColor;
         ctx.fillRect(-barrelLen + 26, -56, barrelLen - 70, 32); ctx.strokeRect(-barrelLen + 26, -56, barrelLen - 70, 32);
         ctx.fillStyle = '#1e293b';
         ctx.fillRect(-barrelLen, -50, 32, 14); ctx.strokeRect(-barrelLen, -50, 32, 14);
+        if (wp.type === 'barrett') {
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(-barrelLen - 10, -56, 16, 26); ctx.strokeRect(-barrelLen - 10, -56, 16, 26);
+        }
 
-        // Magazine below receiver
-        ctx.fillStyle = isAk ? '#eab308' : '#0f172a';
-        ctx.beginPath();
-        ctx.moveTo(-36, -12); ctx.lineTo(-14, -12); ctx.lineTo(-22, 30); ctx.lineTo(-44, 28); ctx.closePath();
-        ctx.fill(); ctx.stroke();
+        if (isP90) {
+          ctx.fillStyle = 'rgba(56,189,248,0.55)';
+          ctx.fillRect(-66, -72, 108, 12); ctx.strokeRect(-66, -72, 108, 12);
+        } else {
+          ctx.fillStyle = isAk ? '#eab308' : '#0f172a';
+          ctx.beginPath();
+          ctx.moveTo(-36, -12); ctx.lineTo(-14, -12); ctx.lineTo(-22, 30); ctx.lineTo(-44, 28); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        }
 
-        // Top Optics (Red Dot / Holo / Sniper Scope)
         if (isSniper) {
           ctx.fillStyle = '#0f172a';
           ctx.fillRect(-44, -92, 86, 22); ctx.strokeRect(-44, -92, 86, 22);
-          ctx.fillStyle = '#34d399';
+          ctx.fillStyle = wp.glowColor;
           ctx.fillRect(-46, -90, 8, 18);
           ctx.fillStyle = '#475569';
           ctx.fillRect(-26, -70, 10, 10); ctx.fillRect(16, -70, 10, 10);
@@ -2472,7 +2725,6 @@
           ctx.fillStyle = wp.glowColor;
           ctx.beginPath(); ctx.arc(-2, -72, 4, 0, Math.PI * 2); ctx.fill();
         } else {
-          // AK Front & Rear Iron Sights
           ctx.fillStyle = wp.accentColor;
           ctx.fillRect(-barrelLen + 8, -64, 8, 14);
         }

@@ -335,8 +335,236 @@
       statSpeed: 74,
       statMobility: 78,
       desc: '終極滿分神武！雙軌電磁光束＋三倍重砲傷害，高血量魔王剋星！'
+    },
+    {
+      id: 'butterfly_knife',
+      name: '蝴蝶甩刀',
+      enName: 'Butterfly Knife',
+      category: 'melee',
+      slot: 'knife',
+      type: 'butterfly',
+      isMelee: true,
+      cost: 2800,
+      damage: 1,
+      fireRate: 185,
+      moveBoost: 1.27,
+      pellets: 1,
+      scopeStyle: 'none',
+      soundProfile: 'karambit',
+      bodyColor: '#06b6d4',
+      secondaryColor: '#0f172a',
+      accentColor: '#38bdf8',
+      glowColor: '#22d3ee',
+      beamColor: '#67e8f9',
+      statPower: 66,
+      statSpeed: 94,
+      statMobility: 99,
+      desc: '經典雙柄鏤空金屬蝴蝶刀！超高攻速與帥氣切刀手感，近戰連斬超俐落。'
+    },
+    {
+      id: 'revolver_magnum',
+      name: '左輪麥格農 .357',
+      enName: 'Magnum .357',
+      category: 'sidearm',
+      slot: 'gun',
+      type: 'revolver',
+      isMelee: false,
+      cost: 3000,
+      damage: 2,
+      fireRate: 295,
+      moveBoost: 1.05,
+      pellets: 1,
+      scopeStyle: 'iron',
+      soundProfile: 'deagle',
+      bodyColor: '#e2e8f0',
+      secondaryColor: '#78350f',
+      accentColor: '#94a3b8',
+      glowColor: '#f59e0b',
+      beamColor: '#fef08a',
+      statPower: 85,
+      statSpeed: 58,
+      statMobility: 88,
+      desc: '經典六發轉輪鍍鉻左輪與實木握把，每發皆為雙倍破甲重擊！'
+    },
+    {
+      id: 'p90_pdw',
+      name: 'P90 未來衝鋒槍',
+      enName: 'P90 Tactical PDW',
+      category: 'sidearm',
+      slot: 'gun',
+      type: 'p90',
+      isMelee: false,
+      cost: 4800,
+      damage: 1,
+      fireRate: 105,
+      moveBoost: 1.08,
+      pellets: 1,
+      scopeStyle: 'reddot',
+      soundProfile: 'smg',
+      bodyColor: '#334155',
+      secondaryColor: '#0f172a',
+      accentColor: '#38bdf8',
+      glowColor: '#38bdf8',
+      beamColor: '#bae6fd',
+      statPower: 58,
+      statSpeed: 97,
+      statMobility: 90,
+      desc: '頂置透明彈匣無托衝鋒槍，極高射速＋高移速邊跑邊掃射！'
+    },
+    {
+      id: 'scar_heavy',
+      name: 'SCAR-H 沙漠步槍',
+      enName: 'SCAR-H Heavy',
+      category: 'rifle',
+      slot: 'gun',
+      type: 'scar',
+      isMelee: false,
+      cost: 7200,
+      damage: 2,
+      fireRate: 162,
+      moveBoost: 0.99,
+      pellets: 1,
+      scopeStyle: 'holo',
+      soundProfile: 'rifle',
+      bodyColor: '#d97706',
+      secondaryColor: '#92400e',
+      accentColor: '#fef3c7',
+      glowColor: '#fbbf24',
+      beamColor: '#fde047',
+      statPower: 82,
+      statSpeed: 82,
+      statMobility: 78,
+      desc: '沙漠塗裝重型特戰步槍搭配全息鏡，雙倍傷害連發穩如泰山！'
+    },
+    {
+      id: 'tactical_tomahawk',
+      name: '特戰戰斧',
+      enName: 'Tactical Tomahawk',
+      category: 'melee',
+      slot: 'knife',
+      type: 'tomahawk',
+      isMelee: true,
+      cost: 7500,
+      damage: 2,
+      fireRate: 250,
+      moveBoost: 1.26,
+      pellets: 1,
+      scopeStyle: 'none',
+      soundProfile: 'knife',
+      bodyColor: '#475569',
+      secondaryColor: '#1e293b',
+      accentColor: '#ef4444',
+      glowColor: '#f87171',
+      beamColor: '#fca5a5',
+      statPower: 86,
+      statSpeed: 74,
+      statMobility: 96,
+      desc: '重型軍用戰術手斧！厚實雙倍破盾重劈，近戰專砍菁英與魔王！'
+    },
+    {
+      id: 'aa12_autoshotgun',
+      name: 'AA-12 連發戰術散彈',
+      enName: 'AA-12 Auto Shotgun',
+      category: 'heavy',
+      slot: 'gun',
+      type: 'autoshotgun',
+      isMelee: false,
+      cost: 12500,
+      damage: 2,
+      fireRate: 205,
+      moveBoost: 0.96,
+      pellets: 6,
+      scopeStyle: 'reddot',
+      soundProfile: 'shotgun',
+      bodyColor: '#1e293b',
+      secondaryColor: '#475569',
+      accentColor: '#f97316',
+      glowColor: '#fb923c',
+      beamColor: '#fdba74',
+      statPower: 92,
+      statSpeed: 74,
+      statMobility: 70,
+      desc: '大型圓形彈鼓全自動連發散彈槍！一次噴出 6 發散彈＋雙倍破盾！'
+    },
+    {
+      id: 'barrett_50',
+      name: '巴雷特 .50 反器材狙擊',
+      enName: 'Barrett M82 .50',
+      category: 'rifle',
+      slot: 'gun',
+      type: 'barrett',
+      isMelee: false,
+      cost: 16500,
+      damage: 4,
+      fireRate: 430,
+      moveBoost: 0.91,
+      pellets: 1,
+      scopeStyle: 'sniper',
+      soundProfile: 'sniper',
+      bodyColor: '#334155',
+      secondaryColor: '#0f172a',
+      accentColor: '#facc15',
+      glowColor: '#ef4444',
+      beamColor: '#fef08a',
+      statPower: 100,
+      statSpeed: 38,
+      statMobility: 62,
+      desc: '超長槍口制退器反器材重狙！單發 4 倍毀滅傷害，三槍轟翻大魔王！'
+    },
+    {
+      id: 'plasma_greatsword',
+      name: '龍炎光劍',
+      enName: 'Dragon Plasma Blade',
+      category: 'melee',
+      slot: 'knife',
+      type: 'lightsaber',
+      isMelee: true,
+      cost: 21000,
+      damage: 3,
+      fireRate: 210,
+      moveBoost: 1.35,
+      pellets: 1,
+      scopeStyle: 'none',
+      soundProfile: 'katana',
+      bodyColor: '#ef4444',
+      secondaryColor: '#0f172a',
+      accentColor: '#facc15',
+      glowColor: '#f97316',
+      beamColor: '#fb923c',
+      statPower: 98,
+      statSpeed: 90,
+      statMobility: 100,
+      desc: '終極近戰神武！熾熱紅金雙刃光劍，全場最快跑速＋貼身 3 倍烈焰重斬！'
+    },
+    {
+      id: 'plasma_launcher',
+      name: '星際電漿連發砲',
+      enName: 'Nova Plasma Cannon',
+      category: 'heavy',
+      slot: 'gun',
+      type: 'plasma_cannon',
+      isMelee: false,
+      cost: 30000,
+      damage: 4,
+      fireRate: 235,
+      moveBoost: 1.02,
+      pellets: 1,
+      scopeStyle: 'sniper',
+      soundProfile: 'railgun',
+      bodyColor: '#581c87',
+      secondaryColor: '#1e1b4b',
+      accentColor: '#f472b6',
+      glowColor: '#e879f9',
+      beamColor: '#f0abfc',
+      statPower: 100,
+      statSpeed: 80,
+      statMobility: 82,
+      desc: '壓軸傳說終極神砲！紫金星際電漿雙核，4 倍毀滅傷害＋高速連射！'
     }
   ];
+
+  // Keep Armory sorted by cost ascending (free starter gun & knife always first!)
+  window.BLOX_WEAPONS.sort((a, b) => a.cost - b.cost);
 
   // High-detail realistic SVG illustrations for the Shop Armory cards
   window.renderWeaponSVG = function (wp) {
@@ -563,6 +791,126 @@
             <rect x="198" y="32" width="10" height="33" rx="2" fill="#f59e0b" stroke="#fef08a"/>
             <rect x="64" y="66" width="44" height="24" rx="4" fill="#334155" stroke="#f59e0b" stroke-width="1.5"/>
             <line x1="72" y1="74" x2="100" y2="74" stroke="#facc15" stroke-width="4" stroke-dasharray="4 3"/>
+          </svg>`;
+
+      case 'butterfly':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_12px_rgba(34,211,238,0.45)]">
+            <defs>
+              <linearGradient id="${id}" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#06b6d4"/>
+                <stop offset="50%" stop-color="#e0f2fe"/>
+                <stop offset="100%" stop-color="#38bdf8"/>
+              </linearGradient>
+            </defs>
+            <rect x="24" y="34" width="76" height="12" rx="5" transform="rotate(-12 62 40)" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+            <rect x="24" y="54" width="76" height="12" rx="5" transform="rotate(12 62 60)" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+            <circle cx="42" cy="40" r="2.5" fill="#22d3ee"/><circle cx="60" cy="37" r="2.5" fill="#22d3ee"/>
+            <circle cx="42" cy="60" r="2.5" fill="#22d3ee"/><circle cx="60" cy="63" r="2.5" fill="#22d3ee"/>
+            <path d="M98 44 L196 40 C212 41 218 46 220 50 C206 58 186 58 98 56 Z" fill="url(#${id})" stroke="#ffffff" stroke-width="1.4"/>
+            <circle cx="96" cy="44" r="4" fill="#94a3b8"/><circle cx="96" cy="56" r="4" fill="#94a3b8"/>
+          </svg>`;
+
+      case 'tomahawk':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_10px_rgba(239,68,68,0.35)]">
+            <rect x="22" y="45" width="156" height="14" rx="5" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+            <rect x="30" y="47" width="46" height="10" rx="3" fill="#ef4444" opacity="0.85"/>
+            <path d="M158 44 L182 14 C202 24 214 38 214 54 C202 58 186 56 172 52 Z" fill="#cbd5e1" stroke="#f8fafc" stroke-width="1.6"/>
+            <path d="M168 58 L194 84 L174 72 L156 58 Z" fill="#475569" stroke="#94a3b8" stroke-width="1.3"/>
+            <circle cx="176" cy="46" r="5" fill="#0f172a" stroke="#ef4444" stroke-width="1.5"/>
+          </svg>`;
+
+      case 'lightsaber':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_0_16px_rgba(249,115,22,0.8)]">
+            <defs>
+              <linearGradient id="${id}" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#fef08a"/>
+                <stop offset="40%" stop-color="#f97316"/>
+                <stop offset="100%" stop-color="#ef4444"/>
+              </linearGradient>
+            </defs>
+            <rect x="18" y="42" width="54" height="16" rx="4" fill="#0f172a" stroke="#facc15" stroke-width="1.6"/>
+            <rect x="68" y="34" width="12" height="32" rx="3" fill="#b91c1c" stroke="#facc15" stroke-width="1.5"/>
+            <rect x="80" y="43" width="144" height="14" rx="7" fill="url(#${id})" stroke="#ffffff" stroke-width="1.5"/>
+            <rect x="82" y="47" width="136" height="6" rx="3" fill="#fef9c3"/>
+          </svg>`;
+
+      case 'revolver':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_10px_rgba(250,204,21,0.3)]">
+            <rect x="116" y="26" width="84" height="16" rx="2" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+            <rect x="122" y="42" width="66" height="6" fill="#94a3b8"/>
+            <rect x="78" y="28" width="40" height="28" rx="6" fill="#cbd5e1" stroke="#64748b" stroke-width="1.5"/>
+            <line x1="84" y1="36" x2="112" y2="36" stroke="#475569" stroke-width="3"/>
+            <line x1="84" y1="46" x2="112" y2="46" stroke="#475569" stroke-width="3"/>
+            <path d="M52 84 L68 48 L88 52 L74 86 Z" fill="#92400e" stroke="#f59e0b" stroke-width="1.4"/>
+            <circle cx="98" cy="64" r="9" fill="none" stroke="#94a3b8" stroke-width="2.5"/>
+          </svg>`;
+
+      case 'p90':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_10px_rgba(56,189,248,0.35)]">
+            <path d="M22 38 H186 L196 50 L182 68 H144 L132 58 H88 L74 72 H26 Z" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+            <rect x="52" y="26" width="112" height="11" rx="3" fill="#38bdf8" fill-opacity="0.45" stroke="#38bdf8" stroke-width="1.4"/>
+            <rect x="188" y="42" width="26" height="10" rx="2" fill="#0f172a" stroke="#94a3b8"/>
+            <rect x="118" y="14" width="30" height="12" rx="2" fill="#0f172a" stroke="#38bdf8"/>
+            <rect x="44" y="48" width="26" height="14" rx="5" fill="#0b1120" stroke="#475569"/>
+            <rect x="92" y="46" width="24" height="12" rx="5" fill="#0b1120" stroke="#475569"/>
+          </svg>`;
+
+      case 'scar':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_10px_rgba(251,191,36,0.35)]">
+            <path d="M14 34 H58 V56 H24 L14 68 Z" fill="#b45309" stroke="#fde68a" stroke-width="1.3"/>
+            <rect x="58" y="30" width="104" height="24" rx="3" fill="#d97706" stroke="#fef3c7" stroke-width="1.5"/>
+            <rect x="162" y="37" width="52" height="8" fill="#1e293b" stroke="#94a3b8"/>
+            <rect x="210" y="34" width="12" height="14" rx="2" fill="#0f172a"/>
+            <rect x="94" y="15" width="36" height="15" rx="3" fill="#0f172a" stroke="#fbbf24" stroke-width="1.3"/>
+            <rect x="108" y="54" width="20" height="30" rx="2" fill="#92400e" stroke="#fde68a"/>
+            <path d="M74 54 L88 54 L80 80 L66 78 Z" fill="#1e293b" stroke="#64748b"/>
+          </svg>`;
+
+      case 'autoshotgun':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_10px_rgba(251,146,60,0.4)]">
+            <rect x="18" y="32" width="144" height="28" rx="4" fill="#1e293b" stroke="#fb923c" stroke-width="1.6"/>
+            <rect x="162" y="36" width="56" height="12" rx="2" fill="#334155" stroke="#94a3b8"/>
+            <circle cx="114" cy="70" r="21" fill="#0f172a" stroke="#f97316" stroke-width="2.5"/>
+            <circle cx="114" cy="70" r="9" fill="#334155" stroke="#fb923c"/>
+            <path d="M62 60 L78 60 L70 84 L56 82 Z" fill="#0f172a" stroke="#64748b"/>
+            <rect x="86" y="18" width="32" height="14" rx="2" fill="#0f172a" stroke="#fb923c"/>
+          </svg>`;
+
+      case 'barrett':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_12px_rgba(239,68,68,0.45)]">
+            <rect x="10" y="36" width="128" height="22" rx="3" fill="#334155" stroke="#94a3b8" stroke-width="1.5"/>
+            <rect x="138" y="39" width="76" height="10" fill="#1e293b" stroke="#64748b"/>
+            <polygon points="212,33 232,33 226,55 212,55" fill="#0f172a" stroke="#facc15" stroke-width="1.5"/>
+            <rect x="64" y="14" width="68" height="14" rx="3" fill="#0f172a" stroke="#ef4444" stroke-width="1.5"/>
+            <rect x="92" y="58" width="26" height="22" rx="2" fill="#0f172a" stroke="#facc15" stroke-width="1.3"/>
+            <line x1="146" y1="54" x2="162" y2="82" stroke="#94a3b8" stroke-width="3.5" stroke-linecap="round"/>
+            <line x1="146" y1="54" x2="134" y2="82" stroke="#64748b" stroke-width="3.5" stroke-linecap="round"/>
+          </svg>`;
+
+      case 'plasma_cannon':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_0_16px_rgba(232,121,249,0.75)]">
+            <defs>
+              <linearGradient id="${id}" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#c084fc"/>
+                <stop offset="50%" stop-color="#f472b6"/>
+                <stop offset="100%" stop-color="#fef08a"/>
+              </linearGradient>
+            </defs>
+            <path d="M16 32 H126 L136 62 H64 L48 76 H24 Z" fill="#3b0764" stroke="#e879f9" stroke-width="1.6"/>
+            <rect x="122" y="26" width="98" height="14" rx="4" fill="#581c87" stroke="#facc15" stroke-width="1.4"/>
+            <rect x="122" y="50" width="98" height="14" rx="4" fill="#581c87" stroke="#facc15" stroke-width="1.4"/>
+            <rect x="86" y="40" width="136" height="10" rx="5" fill="url(#${id})"/>
+            <circle cx="76" cy="45" r="10" fill="#f0abfc" stroke="#ffffff" stroke-width="2"/>
+            <rect x="74" y="12" width="44" height="14" rx="3" fill="#0f172a" stroke="#e879f9"/>
           </svg>`;
 
       case 'railgun':

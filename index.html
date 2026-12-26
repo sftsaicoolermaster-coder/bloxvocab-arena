@@ -160,11 +160,12 @@
             </button>
           </div>
 
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 mb-3.5">
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2 mb-3.5">
             <button data-mode="arena" data-selected="true" class="mode-pill rbx-3d rounded-xl bg-slate-800/90 border-2 border-slate-600 px-2 py-1.5 text-xs font-black text-white cursor-pointer">🎯 看中文射英文</button>
             <button data-mode="listen" data-selected="false" class="mode-pill rbx-3d rounded-xl bg-slate-800/90 border-2 border-slate-600 px-2 py-1.5 text-xs font-black text-white cursor-pointer">🎧 聽發音射英文</button>
             <button data-mode="cloze" data-selected="false" class="mode-pill rbx-3d rounded-xl bg-slate-800/90 border-2 border-slate-600 px-2 py-1.5 text-xs font-black text-white cursor-pointer">📝 句子填空</button>
-            <button data-mode="mistakes" data-selected="false" class="mode-pill rbx-3d rounded-xl bg-slate-800/90 border-2 border-slate-600 px-2 py-1.5 text-xs font-black text-white cursor-pointer">🧠 艾賓浩斯錯題</button>
+            <button data-mode="endless" data-selected="false" class="mode-pill rbx-3d rounded-xl bg-slate-800/90 border-2 border-rose-500/80 px-2 py-1.5 text-xs font-black text-rose-200 cursor-pointer">🔥 無盡生存</button>
+            <button data-mode="mistakes" data-selected="false" class="mode-pill rbx-3d col-span-2 sm:col-span-1 rounded-xl bg-slate-800/90 border-2 border-slate-600 px-2 py-1.5 text-xs font-black text-white cursor-pointer">🧠 艾賓浩斯錯題</button>
           </div>
 
           <button id="startGameBtn" class="rbx-3d w-full py-3 sm:py-3.5 rounded-2xl bg-gradient-to-b from-lime-400 to-emerald-500 hover:from-lime-300 hover:to-emerald-400 border-b-[6px] border-emerald-700 text-slate-950 font-black text-lg sm:text-2xl tracking-wider shadow-xl cursor-pointer">
@@ -172,11 +173,15 @@
           </button>
 
           <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 font-bold">
-            <span class="truncate">
-              🔫 槍欄：<strong id="lobbyGunLabel" class="text-amber-300">M9 戰術手槍</strong>
-              <span class="mx-1 text-slate-500">|</span>
-              🔪 刀欄：<strong id="lobbyKnifeLabel" class="text-pink-300">經典折疊小刀</strong>
-            </span>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button id="lobbyGunBtn" class="rbx-3d px-2.5 py-1 rounded-xl bg-slate-800/90 border-2 border-amber-400 text-xs font-black text-white cursor-pointer">
+                🔫 槍：<strong id="lobbyGunLabel" class="text-amber-300">M9 戰術手槍</strong>
+              </button>
+              <button id="lobbyKnifeBtn" class="rbx-3d px-2.5 py-1 rounded-xl bg-slate-800/90 border-2 border-slate-600 text-xs font-black text-white cursor-pointer">
+                🔪 刀：<strong id="lobbyKnifeLabel" class="text-pink-300">經典折疊小刀</strong>
+              </button>
+              <span id="endlessBestBadge" class="hidden px-2 py-0.5 rounded-lg bg-rose-500/20 border border-rose-400/50 text-rose-200 text-[11px] font-black">🔥 無盡紀錄 0 波</span>
+            </div>
             <label class="inline-flex items-center gap-1.5 text-sky-300 cursor-pointer shrink-0">
               <input id="dualHandPrefToggle" type="checkbox" class="accent-amber-400 w-4 h-4" />
               顯示雙手搖桿鍵
@@ -191,7 +196,7 @@
     <div id="countdownOverlay" class="hidden pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/35">
       <div id="countdownNumber" class="text-7xl sm:text-9xl font-black text-amber-300 drop-shadow-[0_6px_0_rgba(15,23,42,0.9)]">3</div>
       <div class="mt-2 px-4 py-1.5 rounded-2xl bg-slate-950/85 border-2 border-white/30 text-xs sm:text-sm font-black text-white">
-        ⚠️ 敵人拿近戰刀衝過來了！邊走位邊射擊，或切 [2] 🔪 小刀對決！
+        ⚠️ 敵人分線拿近戰刀夾擊了！點下方 [1] 🔫 / [2] 🔪 隨時秒切武器！
       </div>
     </div>
 
@@ -204,6 +209,7 @@
       </div>
 
       <div class="flex items-center gap-1.5 pointer-events-auto">
+        <div id="hudBuffBadge" class="hidden px-2 py-1 rounded-xl bg-sky-500 text-slate-950 text-xs font-black shadow animate-pulse">⚡ 2x</div>
         <div id="hudCombo" class="hidden px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 text-xs font-black shadow">🔥 x2</div>
         <div class="px-2.5 py-1 rounded-xl bg-slate-950/80 border-2 border-emerald-400/65 text-xs font-black text-emerald-300">🏆 <span id="hudPoints">0</span></div>
         <button id="touchToggleBtn" class="rbx-3d px-2 py-1 rounded-xl bg-slate-950/80 border-2 border-sky-400/60 text-xs font-black text-sky-200 cursor-pointer" title="開關雙手觸控鍵">🕹️</button>
@@ -227,14 +233,14 @@
 
     <!-- ROBLOX 2-SLOT BOTTOM-CENTER WEAPON HOTBAR: [1] Gun Slot + [2] Knife Slot -->
     <div id="weaponHotbar" class="hidden absolute bottom-2.5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 pointer-events-auto" style="bottom: max(0.55rem, env(safe-area-inset-bottom));">
-      <button id="slotGunBtn" class="rbx-3d slot-active relative min-w-[116px] sm:min-w-[138px] rounded-2xl bg-slate-950/75 border-2 border-white/40 px-2.5 py-1.5 text-left backdrop-blur-sm shadow-xl cursor-pointer flex items-center gap-2">
+      <button id="slotGunBtn" type="button" class="touch-pad rbx-3d slot-active relative min-w-[104px] sm:min-w-[138px] rounded-2xl bg-slate-950/80 border-2 border-white/40 px-2.5 py-1.5 text-left backdrop-blur-sm shadow-xl cursor-pointer flex items-center gap-2">
         <span class="w-5 h-5 rounded-md bg-amber-400 text-slate-950 text-[11px] font-black flex items-center justify-center shrink-0">1</span>
         <div class="min-w-0">
           <div class="text-[10px] font-black text-sky-300 leading-none">🔫 槍枝欄</div>
           <div id="slotGunName" class="text-xs font-black text-white truncate mt-0.5">M9 戰術手槍</div>
         </div>
       </button>
-      <button id="slotKnifeBtn" class="rbx-3d relative min-w-[116px] sm:min-w-[138px] rounded-2xl bg-slate-950/75 border-2 border-white/40 px-2.5 py-1.5 text-left backdrop-blur-sm shadow-xl cursor-pointer flex items-center gap-2">
+      <button id="slotKnifeBtn" type="button" class="touch-pad rbx-3d relative min-w-[104px] sm:min-w-[138px] rounded-2xl bg-slate-950/80 border-2 border-white/40 px-2.5 py-1.5 text-left backdrop-blur-sm shadow-xl cursor-pointer flex items-center gap-2">
         <span class="w-5 h-5 rounded-md bg-slate-700 text-white text-[11px] font-black flex items-center justify-center shrink-0">2</span>
         <div class="min-w-0">
           <div class="text-[10px] font-black text-pink-300 leading-none">🔪 小刀欄</div>

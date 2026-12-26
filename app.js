@@ -197,21 +197,30 @@
   });
 
   function syncEquippedSlots() {
-    const gun = getWeaponById(save.equippedGun) || window.BLOX_WEAPONS[0];
-    const knife = getWeaponById(save.equippedKnife) || window.BLOX_WEAPONS[1];
+    const gun = getWeaponById(save.equippedGun) || window.BLOX_WEAPONS.find((w) => w.slot === 'gun') || window.BLOX_WEAPONS[0];
+    const knife = getWeaponById(save.equippedKnife) || window.BLOX_WEAPONS.find((w) => w.slot === 'knife') || window.BLOX_WEAPONS[1];
     const activeWp = save.activeSlot === 'knife' ? knife : gun;
 
     engine.setWeapon(activeWp);
 
-    // Update Lobby dual-slot labels
+    const gunActive = save.activeSlot === 'gun';
+
+    // Update Lobby clickable dual-slot buttons
     $('lobbyGunLabel').textContent = gun.name;
     $('lobbyKnifeLabel').textContent = knife.name;
+    const lobbyGunBtn = $('lobbyGunBtn');
+    const lobbyKnifeBtn = $('lobbyKnifeBtn');
+    if (lobbyGunBtn && lobbyKnifeBtn) {
+      lobbyGunBtn.classList.toggle('border-amber-400', gunActive);
+      lobbyGunBtn.classList.toggle('border-slate-600', !gunActive);
+      lobbyKnifeBtn.classList.toggle('border-amber-400', !gunActive);
+      lobbyKnifeBtn.classList.toggle('border-slate-600', gunActive);
+    }
 
     // Update Bottom-Center Roblox 2-Slot Hotbar
     slotGunName.textContent = gun.name;
     slotKnifeName.textContent = knife.name;
 
-    const gunActive = save.activeSlot === 'gun';
     slotGunBtn.classList.toggle('slot-active', gunActive);
     slotKnifeBtn.classList.toggle('slot-active', !gunActive);
     slotGunBtn.querySelector('span').className =
@@ -235,21 +244,47 @@
     if (engine.running) engine.emitHud();
   }
 
-  function selectWeaponSlot(slot, playSfx = false) {
+  function selectWeaponSlot(slot, playSfx = false, forceNotify = false) {
     if (slot !== 'gun' && slot !== 'knife') return;
-    if (save.activeSlot === slot && playSfx) return;
+    const changed = save.activeSlot !== slot;
     save.activeSlot = slot;
     persistSave();
     syncEquippedSlots();
-    if (playSfx) {
-      const wp = slot === 'knife' ? getWeaponById(save.equippedKnife) : getWeaponById(save.equippedGun);
-      engine.sfx.playWeapon(wp.isMelee ? wp.soundProfile : 'pistol');
-      showFeedback(true, slot === 'knife' ? `🔪 切換小刀欄：${wp.name}` : `🔫 切換槍枝欄：${wp.name}`);
+    if (playSfx && (changed || forceNotify)) {
+      engine.unlockAudio();
+      const wp = slot === 'knife'
+        ? (getWeaponById(save.equippedKnife) || window.BLOX_WEAPONS.find((w) => w.slot === 'knife'))
+        : (getWeaponById(save.equippedGun) || window.BLOX_WEAPONS.find((w) => w.slot === 'gun'));
+      if (wp) {
+        engine.sfx.playWeapon(wp.isMelee ? wp.soundProfile : 'pistol');
+        showFeedback(true, slot === 'knife' ? `🔪 已切換手持小刀：${wp.name}（走近按 ⚔️ 貼身斬擊！）` : `🔫 已切換手持槍枝：${wp.name}`);
+      }
     }
   }
 
-  slotGunBtn.addEventListener('click', (e) => { e.stopPropagation(); selectWeaponSlot('gun', true); });
-  slotKnifeBtn.addEventListener('click', (e) => { e.stopPropagation(); selectWeaponSlot('knife', true); });
+  // Multi-touch safe hotbar binding (works instantly even while holding left joystick!)
+  let lastSlotTouchAt = 0;
+  function bindSlotButton(el, slot) {
+    if (!el) return;
+    el.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      lastSlotTouchAt = performance.now();
+      el.classList.add('pressed');
+      selectWeaponSlot(slot, true);
+    }, { passive: false });
+    el.addEventListener('touchend', () => el.classList.remove('pressed'), { passive: true });
+    el.addEventListener('touchcancel', () => el.classList.remove('pressed'), { passive: true });
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (performance.now() - lastSlotTouchAt < 380) return;
+      selectWeaponSlot(slot, true);
+    });
+  }
+  bindSlotButton(slotGunBtn, 'gun');
+  bindSlotButton(slotKnifeBtn, 'knife');
+  bindSlotButton($('lobbyGunBtn'), 'gun');
+  bindSlotButton($('lobbyKnifeBtn'), 'knife');
   syncEquippedSlots();
 
   function updateLobbyStats() {
@@ -260,7 +295,20 @@
     $('lobbyXpBar').style.width = `${Math.max(10, xpPct)}%`;
     $('pointsDisplay').textContent = save.points.toLocaleString();
     modalPoints.textContent = save.points.toLocaleString();
-    $('lobbyStageNum').textContent = String(save.stageNumber);
+    const startBtn = $('startGameBtn');
+    if (startBtn) {
+      if (selectedMode === 'endless') {
+        startBtn.innerHTML = '🔥 開始無盡生存挑戰！';
+      } else {
+        startBtn.innerHTML = `▶ 開始第 <span id="lobbyStageNum">${save.stageNumber}</span> 關（10 題）！`;
+      }
+    }
+    const bestWave = save.endlessBestWave || 0;
+    const eb = $('endlessBestBadge');
+    if (eb) {
+      eb.textContent = `🔥 無盡紀錄 ${bestWave} 波`;
+      eb.classList.toggle('hidden', bestWave <= 0);
+    }
 
     const customLen = (save.customWords || []).length;
     const customBadge = $('customWorldCount');
@@ -287,33 +335,62 @@
 
   function updateHud(hud) {
     hudHearts.textContent = '❤️'.repeat(Math.max(0, hud.hp)) + '🤍'.repeat(Math.max(0, hud.maxHp - hud.hp));
-    hudStageBadge.textContent = hud.mode === 'mistakes'
-      ? '🧠 艾賓浩斯特訓'
-      : selectedWorld === 'custom'
-        ? '📸 家長習題'
-        : selectedWorld === 'hs'
-          ? `🎓 高中 第 ${hud.stageNumber} 關`
-          : selectedWorld === 'jh'
-            ? `🏙️ 國中 第 ${hud.stageNumber} 關`
-            : `第 ${hud.stageNumber} 關`;
+    hudStageBadge.textContent = hud.mode === 'endless'
+      ? `🔥 無盡 第 ${hud.wordIndex + 1} 波`
+      : hud.mode === 'mistakes'
+        ? '🧠 艾賓浩斯特訓'
+        : selectedWorld === 'custom'
+          ? '📸 家長習題'
+          : selectedWorld === 'hs'
+            ? `🎓 高中 第 ${hud.stageNumber} 關`
+            : selectedWorld === 'jh'
+              ? `🏙️ 國中 第 ${hud.stageNumber} 關`
+              : `第 ${hud.stageNumber} 關`;
     hudPoints.textContent = hud.pointsEarned.toLocaleString();
     hudCombo.classList.toggle('hidden', hud.combo < 2);
-    hudCombo.textContent = `🔥 ${hud.combo} 連擊`;
+    hudCombo.textContent = hud.combo >= 5 ? `🔥 FEVER x${hud.combo}` : `🔥 ${hud.combo} 連擊`;
 
-    // Clean progress bar (dots + final Boss crown + counter)
-    let dotsHtml = '';
-    for (let i = 0; i < hud.wordsPerStage; i++) {
-      const isBossDot = i === hud.wordsPerStage - 1;
-      const done = i < hud.wordIndex;
-      const cur = i === hud.wordIndex;
-      if (isBossDot) {
-        dotsHtml += `<span class="text-xs ${done ? 'opacity-100' : cur ? 'scale-125' : 'opacity-45'}">👑</span>`;
-      } else {
-        dotsHtml += `<span class="w-2 h-2 rounded-full ${done ? 'bg-emerald-500' : cur ? 'bg-amber-400 ring-2 ring-slate-900' : 'bg-slate-300'}"></span>`;
-      }
+    const buffEl = $('hudBuffBadge');
+    if (buffEl && hud.buffs) {
+      const parts = [];
+      if (hud.buffs.doublePts > 0) parts.push(`⚡2x ${Math.ceil(hud.buffs.doublePts)}s`);
+      if (hud.buffs.turbo > 0) parts.push(`🔥狂暴 ${Math.ceil(hud.buffs.turbo)}s`);
+      buffEl.textContent = parts.join(' ');
+      buffEl.classList.toggle('hidden', parts.length === 0);
     }
-    stageDots.innerHTML = dotsHtml;
-    stageProgressText.textContent = `${Math.min(hud.wordIndex + 1, hud.wordsPerStage)}/${hud.wordsPerStage}`;
+
+    if (hud.isEndless) {
+      const cyclePos = hud.wordIndex % 10;
+      let dotsHtml = '';
+      for (let i = 0; i < 10; i++) {
+        const isBossDot = i === 9;
+        const isMiniDot = i === 4;
+        const done = i < cyclePos;
+        const cur = i === cyclePos;
+        if (isBossDot) dotsHtml += `<span class="text-xs ${cur ? 'scale-125' : 'opacity-50'}">👑</span>`;
+        else if (isMiniDot) dotsHtml += `<span class="text-xs ${done ? 'opacity-100' : cur ? 'scale-125' : 'opacity-45'}">⚔️</span>`;
+        else dotsHtml += `<span class="w-2 h-2 rounded-full ${done ? 'bg-rose-500' : cur ? 'bg-amber-400 ring-2 ring-slate-900' : 'bg-slate-300'}"></span>`;
+      }
+      stageDots.innerHTML = dotsHtml;
+      stageProgressText.textContent = `第 ${hud.wordIndex + 1} 波`;
+    } else {
+      let dotsHtml = '';
+      for (let i = 0; i < hud.wordsPerStage; i++) {
+        const isBossDot = i === hud.wordsPerStage - 1;
+        const isMiniDot = hud.wordsPerStage >= 8 && i === 4;
+        const done = i < hud.wordIndex;
+        const cur = i === hud.wordIndex;
+        if (isBossDot) {
+          dotsHtml += `<span class="text-xs ${done ? 'opacity-100' : cur ? 'scale-125' : 'opacity-45'}">👑</span>`;
+        } else if (isMiniDot) {
+          dotsHtml += `<span class="text-xs ${done ? 'opacity-100' : cur ? 'scale-125' : 'opacity-45'}">⚔️</span>`;
+        } else {
+          dotsHtml += `<span class="w-2 h-2 rounded-full ${done ? 'bg-emerald-500' : cur ? 'bg-amber-400 ring-2 ring-slate-900' : 'bg-slate-300'}"></span>`;
+        }
+      }
+      stageDots.innerHTML = dotsHtml;
+      stageProgressText.textContent = `${Math.min(hud.wordIndex + 1, hud.wordsPerStage)}/${hud.wordsPerStage}`;
+    }
 
     const target = hud.targetWord;
     if (!target) return;
@@ -325,12 +402,18 @@
       promptMain.textContent = displayZh;
       promptSub.textContent = hud.hintRevealed ? `${target.ex} · 首字母「${target.w[0].toUpperCase()}」` : target.ex;
     } else {
-      promptMain.textContent = hud.isBossWave ? `👑 隱藏魔王：${displayZh}` : displayZh;
+      promptMain.textContent = hud.isBossWave
+        ? `👑 隱藏魔王：${displayZh}`
+        : hud.isMiniBossWave
+          ? `⚔️ 隱藏菁英：${displayZh}`
+          : displayZh;
       promptSub.textContent = hud.hintRevealed
         ? `提示：${target.w[0].toUpperCase()}${'_'.repeat(Math.max(1, target.w.length - 1))}  ${target.ipa || ''}`
         : hud.isBossWave
-          ? '🕵️ 魔王偽裝在人群裡！找出正確英文連打牠就過關！'
-          : engine.weapon.isMelee ? '走近機器人再按 ⚔️ 貼身揮刀！（遠距離請切 [1] 🔫 槍枝）' : '點機器人或按 🔥 射擊正確英文！';
+          ? '🕵️ 魔王偽裝在人群裡！找出正確英文連打牠！'
+          : hud.isMiniBossWave
+            ? '🕵️ 第 5 波隱藏菁英出沒！擊倒會掉補給箱！'
+            : engine.weapon.isMelee ? '走近機器人再按 ⚔️ 貼身揮刀！（點 [1] 🔫 切回槍枝）' : '點機器人或按 🔥 射擊！點 [2] 🔪 秒切小刀！';
     }
   }
 
@@ -347,17 +430,22 @@
     if (res.stageBonusPts > 0) save.points += res.stageBonusPts;
     save.xp += res.xpEarned;
     if (res.score > save.bestScore) save.bestScore = res.score;
+    if (res.isEndless && (res.wavesCleared || 0) > (save.endlessBestWave || 0)) {
+      save.endlessBestWave = res.wavesCleared || 0;
+    }
     if (res.victory) save.stageNumber = Math.max(save.stageNumber, res.stageNumber + 1);
     persistSave();
     updateLobbyStats();
 
-    $('victoryStars').textContent = res.victory ? '⭐'.repeat(res.stars) + '☆'.repeat(3 - res.stars) : '💪';
-    $('victoryTitle').textContent = res.victory
-      ? (selectedWorld === 'custom' ? '📸 家長習題關過關啦！' : `第 ${res.stageNumber} 關（10 題）過關啦！`)
-      : '差一點點就過關囉！';
+    $('victoryStars').textContent = res.isEndless ? '🔥🏆🔥' : res.victory ? '⭐'.repeat(res.stars) + '☆'.repeat(3 - res.stars) : '💪';
+    $('victoryTitle').textContent = res.isEndless
+      ? `無盡生存共撐過 ${res.wavesCleared || 0} 波！`
+      : res.victory
+        ? (selectedWorld === 'custom' ? '📸 家長習題關過關啦！' : `第 ${res.stageNumber} 關（10 題）過關啦！`)
+        : '差一點點就過關囉！';
     $('victorySubtitle').textContent =
-      `本關獲得 🏆 +${res.pointsEarned.toLocaleString()} 積分（目前共 ${save.points.toLocaleString()} 積分）· 命中率 ${res.accuracy}%`;
-    $('nextStageBtn').textContent = res.victory ? `▶ 挑戰下一關！` : `🔄 再挑戰一次！`;
+      `本局獲得 🏆 +${res.pointsEarned.toLocaleString()} 積分（目前共 ${save.points.toLocaleString()} 積分）· 最高連擊 ${res.maxCombo || 0} · 命中率 ${res.accuracy}%`;
+    $('nextStageBtn').textContent = res.isEndless ? '🔥 再挑戰無盡紀錄！' : res.victory ? `▶ 挑戰下一關！` : `🔄 再挑戰一次！`;
 
     $('victoryWordChips').innerHTML = res.stageWords.length
       ? res.stageWords.map((w) => `
@@ -396,6 +484,7 @@
     btn.addEventListener('click', () => {
       selectedMode = btn.getAttribute('data-mode');
       document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('data-selected', b === btn ? 'true' : 'false'));
+      updateLobbyStats();
     });
   });
 
@@ -637,32 +726,33 @@
   }
   $('closeModalBtn').addEventListener('click', () => modalOverlay.classList.add('hidden'));
 
-  // Tactical Armory Shop Modal (Independent Gun Slot + Knife Slot + High-Value 🏆 Points Redemption!)
+  // Tactical Armory Shop Modal (22 Weapons · Independent Gun Slot + Knife Slot + Instant Hand-Switch!)
   function renderShopModal(cat = activeShopCategory) {
     activeShopCategory = cat;
     modalPoints.textContent = save.points.toLocaleString();
-    const eqGun = getWeaponById(save.equippedGun) || window.BLOX_WEAPONS[0];
-    const eqKnife = getWeaponById(save.equippedKnife) || window.BLOX_WEAPONS[1];
+    const eqGun = getWeaponById(save.equippedGun) || window.BLOX_WEAPONS.find((w) => w.slot === 'gun') || window.BLOX_WEAPONS[0];
+    const eqKnife = getWeaponById(save.equippedKnife) || window.BLOX_WEAPONS.find((w) => w.slot === 'knife') || window.BLOX_WEAPONS[1];
     const list = cat === 'all'
       ? window.BLOX_WEAPONS
       : window.BLOX_WEAPONS.filter((w) => w.category === cat);
 
+    const gunActive = save.activeSlot === 'gun';
     const loadoutBarHtml = `
       <div class="grid grid-cols-2 gap-2 mb-3">
-        <div class="rounded-2xl bg-slate-950/90 border-2 border-sky-400/60 px-3 py-2 flex items-center justify-between gap-2">
+        <button data-shop-slot="gun" class="rbx-3d text-left rounded-2xl bg-slate-950/90 border-2 ${gunActive ? 'border-amber-400 shadow-[0_0_16px_rgba(250,204,21,0.3)]' : 'border-sky-400/50'} px-3 py-2 flex items-center justify-between gap-2 cursor-pointer">
           <div>
             <div class="text-[11px] font-black text-sky-300">[1] 🔫 槍枝欄位</div>
             <div class="text-xs sm:text-sm font-black text-white">${eqGun.name}</div>
           </div>
-          <span class="px-2 py-0.5 rounded-lg bg-sky-500/20 text-sky-300 text-[11px] font-black">主武器</span>
-        </div>
-        <div class="rounded-2xl bg-slate-950/90 border-2 border-pink-400/60 px-3 py-2 flex items-center justify-between gap-2">
+          <span class="px-2 py-0.5 rounded-lg ${gunActive ? 'bg-amber-400 text-slate-950' : 'bg-sky-500/20 text-sky-300'} text-[11px] font-black">${gunActive ? '⭐ 手持中' : '點此手持'}</span>
+        </button>
+        <button data-shop-slot="knife" class="rbx-3d text-left rounded-2xl bg-slate-950/90 border-2 ${!gunActive ? 'border-amber-400 shadow-[0_0_16px_rgba(250,204,21,0.3)]' : 'border-pink-400/50'} px-3 py-2 flex items-center justify-between gap-2 cursor-pointer">
           <div>
             <div class="text-[11px] font-black text-pink-300">[2] 🔪 小刀欄位</div>
             <div class="text-xs sm:text-sm font-black text-white">${eqKnife.name}</div>
           </div>
-          <span class="px-2 py-0.5 rounded-lg bg-pink-500/20 text-pink-300 text-[11px] font-black">近戰刀</span>
-        </div>
+          <span class="px-2 py-0.5 rounded-lg ${!gunActive ? 'bg-amber-400 text-slate-950' : 'bg-pink-500/20 text-pink-300'} text-[11px] font-black">${!gunActive ? '⭐ 手持中' : '點此手持'}</span>
+        </button>
       </div>`;
 
     const tabsHtml = `
@@ -676,13 +766,14 @@
             }">${c.label} (${count})</button>`;
           }).join('')}
         </div>
-        <span class="text-xs font-bold text-amber-300">🏆 每關 10 題答對約可賺 1,000+ 積分！</span>
+        <span class="text-xs font-bold text-amber-300">🏆 共有 ${window.BLOX_WEAPONS.length} 把武器！無盡模式與連擊可快速賺積分！</span>
       </div>`;
 
     const cardsHtml = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${list.map((wp) => {
       const unlocked = save.unlockedWeapons.includes(wp.id);
       const isKnife = wp.slot === 'knife';
       const equipped = isKnife ? save.equippedKnife === wp.id : save.equippedGun === wp.id;
+      const inHand = equipped && (isKnife ? save.activeSlot === 'knife' : save.activeSlot === 'gun');
       const canRedeem = save.points >= wp.cost;
       const disabled = !unlocked && !canRedeem;
 
@@ -691,13 +782,14 @@
           ? '<span class="px-1.5 py-0.5 rounded bg-pink-500/25 text-pink-300 text-[11px] font-black">🔪 裝進小刀欄</span>'
           : '<span class="px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-300 text-[11px] font-black">🔫 裝進槍枝欄</span>'
       ];
-      if (wp.damage >= 3) badges.push('<span class="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 text-[11px] font-black">💥 x3 秒殺Boss</span>');
+      if (wp.damage >= 4) badges.push('<span class="px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 text-[11px] font-black">🔥 x4 毀滅重砲</span>');
+      else if (wp.damage >= 3) badges.push('<span class="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 text-[11px] font-black">💥 x3 秒殺Boss</span>');
       else if (wp.damage === 2) badges.push('<span class="px-1.5 py-0.5 rounded bg-orange-500/25 text-orange-300 text-[11px] font-black">⚡ x2 破盾</span>');
-      if (wp.pellets > 1) badges.push('<span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 text-[11px] font-black">5發散彈</span>');
+      if (wp.pellets > 1) badges.push(`<span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 text-[11px] font-black">${wp.pellets}發散彈</span>`);
       if (wp.scopeStyle === 'sniper') badges.push('<span class="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 text-[11px] font-black">🎯 狙擊鏡</span>');
 
       return `
-        <div class="rounded-2xl border-2 ${equipped ? 'border-amber-400 bg-amber-950/20 shadow-[0_0_20px_rgba(250,204,21,0.18)]' : 'border-slate-700 bg-slate-950/80'} p-3.5 flex flex-col justify-between gap-2.5">
+        <div class="rounded-2xl border-2 ${inHand ? 'border-amber-400 bg-amber-950/25 shadow-[0_0_20px_rgba(250,204,21,0.22)]' : equipped ? 'border-sky-400/70 bg-slate-950/90' : 'border-slate-700 bg-slate-950/80'} p-3.5 flex flex-col justify-between gap-2.5">
           <div>
             <div class="flex items-start justify-between gap-2 mb-1.5">
               <div>
@@ -705,8 +797,8 @@
                 <div class="text-[11px] font-bold text-slate-400">${wp.enName}</div>
               </div>
               <span class="shrink-0 text-xs font-black px-2 py-0.5 rounded-full ${
-                equipped ? 'bg-amber-400 text-slate-950' : unlocked ? 'bg-emerald-500/25 text-emerald-300' : 'bg-slate-800 text-amber-300 border border-amber-400/35'
-              }">${equipped ? (isKnife ? '刀欄裝備中' : '槍欄裝備中') : unlocked ? '已擁有' : `🏆 ${wp.cost.toLocaleString()}`}</span>
+                inHand ? 'bg-amber-400 text-slate-950' : equipped ? 'bg-sky-500/30 text-sky-200' : unlocked ? 'bg-emerald-500/25 text-emerald-300' : 'bg-slate-800 text-amber-300 border border-amber-400/35'
+              }">${inHand ? '⭐ 手持中' : equipped ? (isKnife ? '刀欄已裝備' : '槍欄已裝備') : unlocked ? '已擁有' : `🏆 ${wp.cost.toLocaleString()}`}</span>
             </div>
 
             <div class="armory-grid-bg h-24 rounded-xl border border-slate-700/80 px-2 py-1 mb-2 flex items-center justify-center overflow-hidden">
@@ -725,13 +817,14 @@
           </div>
 
           <button data-wp="${wp.id}" ${disabled ? 'disabled' : ''} class="rbx-3d w-full py-2.5 rounded-xl text-xs sm:text-sm font-black ${
-            equipped ? 'bg-slate-700 text-amber-300 cursor-default'
+            inHand ? 'bg-slate-700 text-amber-300 cursor-default'
             : unlocked ? (isKnife ? 'bg-pink-400 border-b-4 border-pink-600 text-slate-950 cursor-pointer' : 'bg-sky-400 border-b-4 border-sky-600 text-slate-950 cursor-pointer')
             : canRedeem ? 'bg-gradient-to-b from-lime-400 to-emerald-500 border-b-4 border-emerald-700 text-slate-950 cursor-pointer'
             : 'bg-slate-800 text-slate-500 cursor-not-allowed'
           }">
-            ${equipped ? (isKnife ? '✅ 小刀欄裝備中' : '✅ 槍枝欄裝備中')
-              : unlocked ? (isKnife ? '🔪 裝備到小刀欄' : '🔫 裝備到槍枝欄')
+            ${inHand ? (isKnife ? '✅ 目前手持這把小刀' : '✅ 目前手持這把槍')
+              : equipped ? (isKnife ? '🔪 切換手持這把小刀' : '🔫 切換手持這把槍')
+              : unlocked ? (isKnife ? '🔪 裝備並手持小刀' : '🔫 裝備並手持槍枝')
               : canRedeem ? `🏆 ${wp.cost.toLocaleString()} 積分兌換`
               : `還差 ${(wp.cost - save.points).toLocaleString()} 積分`}
           </button>
@@ -739,6 +832,13 @@
     }).join('')}</div>`;
 
     modalBody.innerHTML = loadoutBarHtml + tabsHtml + cardsHtml;
+
+    modalBody.querySelectorAll('[data-shop-slot]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectWeaponSlot(btn.getAttribute('data-shop-slot'), true, true);
+        renderShopModal(activeShopCategory);
+      });
+    });
 
     modalBody.querySelectorAll('[data-cat]').forEach((btn) => {
       btn.addEventListener('click', () => renderShopModal(btn.getAttribute('data-cat')));
@@ -754,14 +854,17 @@
         if (save.unlockedWeapons.includes(id)) {
           if (isKnife) save.equippedKnife = id;
           else save.equippedGun = id;
+          save.activeSlot = isKnife ? 'knife' : 'gun';
           engine.sfx.playWeapon(wp.soundProfile);
+          showFeedback(true, isKnife ? `🔪 已切換手持小刀：${wp.name}` : `🔫 已切換手持槍枝：${wp.name}`);
         } else if (save.points >= wp.cost) {
           save.points -= wp.cost;
           save.unlockedWeapons.push(id);
           if (isKnife) save.equippedKnife = id;
           else save.equippedGun = id;
+          save.activeSlot = isKnife ? 'knife' : 'gun';
           engine.sfx.playVictory();
-          showFeedback(true, `🎉 兌換成功！「${wp.name}」已裝進${isKnife ? '🔪 小刀欄' : '🔫 槍枝欄'}！`);
+          showFeedback(true, `🎉 兌換成功！已裝備並手持「${wp.name}」！`);
         } else {
           return;
         }
