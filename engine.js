@@ -988,8 +988,26 @@
           if (matched.length) return matched;
         }
       }
-      if (this.config.grade === 'custom' && custom.length > 0) {
+      if (this.config.grade === 'custom' && custom.length > 0 && (!Array.isArray(this.config.books) || !this.config.books.length)) {
         return custom.slice();
+      }
+      if (Array.isArray(this.config.books) && this.config.books.length > 0) {
+        const bookSet = new Set(this.config.books);
+        const matched = [];
+        const seenW = new Set();
+        if (bookSet.has('custom') && custom.length > 0) {
+          for (const item of custom) {
+            const k = item.w.toLowerCase();
+            if (!seenW.has(k)) { seenW.add(k); matched.push(item); }
+          }
+        }
+        for (const item of bank) {
+          if (bookSet.has(item.book)) {
+            const k = item.w.toLowerCase();
+            if (!seenW.has(k)) { seenW.add(k); matched.push(item); }
+          }
+        }
+        if (matched.length) return matched;
       }
       let pool = bank.slice();
       if (this.config.book && this.config.book !== 'all') {
@@ -1012,6 +1030,15 @@
           if (item.w !== target.w && !chosen.some((c) => c.w === item.w)) chosen.push(item);
         }
       };
+      if (Array.isArray(this.config.books) && this.config.books.length > 0) {
+        const bookSet = new Set(this.config.books);
+        const activePool = [];
+        if (bookSet.has('custom')) activePool.push(...custom);
+        for (const item of bank) {
+          if (bookSet.has(item.book)) activePool.push(item);
+        }
+        if (activePool.length > 1) addUnique(activePool.filter((i) => i.w !== target.w));
+      }
       if (this.config.grade === 'custom' && custom.length > 1) {
         addUnique(custom.filter((i) => i.w !== target.w));
       }

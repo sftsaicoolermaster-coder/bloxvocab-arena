@@ -177,10 +177,15 @@
             </button>
           </div>
 
-          <!-- Compact Taoyuan Grade & HESS Book Selector -->
-          <div id="lobbyBookWrap" class="flex items-center gap-2 mb-2 rounded-xl bg-slate-900/90 border border-sky-400/45 px-2.5 py-1.5">
-            <span class="text-[11px] sm:text-xs font-black text-sky-300 shrink-0">📚 年級／冊別：</span>
-            <select id="lobbyBookSelect" class="flex-1 min-w-0 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-xs font-black text-white cursor-pointer"></select>
+          <!-- Compact Multi-Select Scope Bar (Taoyuan Grades & HESS Reader Volumes) -->
+          <div id="lobbyBookWrap" class="flex items-center justify-between gap-2 mb-2 rounded-xl bg-slate-900/90 border border-sky-400/50 px-2.5 py-1.5">
+            <div class="min-w-0 flex items-center gap-1.5">
+              <span class="text-[11px] sm:text-xs font-black text-sky-300 shrink-0">📚 出題範圍：</span>
+              <span id="lobbyScopeSummary" class="text-[11px] sm:text-xs font-black text-white truncate">國小各校全版本＋何嘉仁國小（272 字）</span>
+            </div>
+            <button id="openBookPickerBtn" type="button" class="rbx-3d shrink-0 px-2.5 py-1 rounded-lg bg-sky-400 border-b-2 border-sky-600 text-slate-950 text-[11px] sm:text-xs font-black cursor-pointer whitespace-nowrap">
+              ☑️ 複選年級／冊別
+            </button>
           </div>
 
           <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 mb-2">

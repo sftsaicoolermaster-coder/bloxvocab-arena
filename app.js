@@ -15,6 +15,7 @@
     equippedKnife: 'starter_knife',
     activeSlot: 'gun', // 'gun' | 'knife'
     customWords: [], // Parent photo-imported worksheet vocabulary
+    selectedBooks: null, // Multi-selected Taoyuan grade & HESS reader IDs
     ebbinghaus: {}, // Ebbinghaus Forgetting Curve spaced repetition records
     mastered: {},
     mistakes: {},
@@ -130,7 +131,6 @@
   const touchAdsBtn = $('touchAdsBtn');
 
   let selectedWorld = 'elem';
-  let selectedBook = 'all';
   let selectedMode = 'arena';
   let activeShopCategory = 'all';
   let drillIncludeScheduled = false;
@@ -324,6 +324,7 @@
     $('mistakeBadge').textContent = String(badgeCount);
     $('mistakeBadge').classList.toggle('hidden', badgeCount === 0);
     $('mistakeBadge').classList.toggle('animate-pulse', ebbSum.due.length > 0);
+    if (typeof updateScopeSummary === 'function') updateScopeSummary();
   }
 
   function showFeedback(isGood, msg) {
@@ -338,17 +339,20 @@
 
   function updateHud(hud) {
     hudHearts.textContent = '❤️'.repeat(Math.max(0, hud.hp)) + '🤍'.repeat(Math.max(0, hud.maxHp - hud.hp));
+    const multiBadge = `📚自選${selectedBooks.length}`;
     hudStageBadge.textContent = hud.mode === 'endless'
-      ? `🔥 無盡 第 ${hud.wordIndex + 1} 波`
+      ? `🔥無盡${hud.wordIndex + 1}`
       : hud.mode === 'mistakes'
-        ? '🧠 艾賓浩斯特訓'
+        ? '🧠錯題特訓'
         : selectedWorld === 'custom'
-          ? '📸 家長習題'
-          : selectedWorld === 'hs'
-            ? `🎓 高中 第 ${hud.stageNumber} 關`
-            : selectedWorld === 'jh'
-              ? `🏙️ 國中 第 ${hud.stageNumber} 關`
-              : `第 ${hud.stageNumber} 關`;
+          ? '📸習題'
+          : selectedWorld === 'custom_multi'
+            ? multiBadge
+            : selectedWorld === 'hs'
+              ? `🎓第${hud.stageNumber}關`
+              : selectedWorld === 'jh'
+                ? `🏙️第${hud.stageNumber}關`
+                : `第 ${hud.stageNumber} 關`;
     hudPoints.textContent = hud.pointsEarned.toLocaleString();
     hudCombo.classList.toggle('hidden', hud.combo < 2);
     hudCombo.textContent = hud.combo >= 5 ? `🔥 FEVER x${hud.combo}` : `🔥 ${hud.combo} 連擊`;
@@ -465,62 +469,266 @@
     victoryOverlay.classList.remove('hidden');
   }
 
-  const lobbyBookWrap = $('lobbyBookWrap');
-  const lobbyBookSelect = $('lobbyBookSelect');
+  const lobbyScopeSummary = $('lobbyScopeSummary');
+  const openBookPickerBtn = $('openBookPickerBtn');
 
-  function populateLobbyBookSelect() {
-    if (!lobbyBookWrap || !lobbyBookSelect) return;
-    if (selectedWorld === 'custom') {
-      lobbyBookWrap.classList.add('hidden');
-      selectedBook = 'all';
-      return;
+  const BOOK_GROUPS = [
+    {
+      id: 'ty_elem',
+      title: '🌳 桃園市各國小（1–6 年級全版本）',
+      subtitle: '涵蓋康軒・翰林・何嘉仁校內課文核心字',
+      accent: 'emerald',
+      ids: ['ty_e12', 'ty_e3', 'ty_e4', 'ty_e5', 'ty_e6']
+    },
+    {
+      id: 'hess_elem',
+      title: '📗 何嘉仁國小讀本（1–8 冊）',
+      subtitle: 'Tree House / Wow Story / Super Fun / Language Arts',
+      accent: 'teal',
+      ids: ['hess_e12', 'hess_e34', 'hess_e56', 'hess_e78']
+    },
+    {
+      id: 'ty_jh',
+      title: '🏙️ 桃園市各國中（7–9 年級全版本）',
+      subtitle: '108 課綱康軒・翰林・南一會考核心字',
+      accent: 'violet',
+      ids: ['ty_j7', 'ty_j8', 'ty_j9']
+    },
+    {
+      id: 'hess_jh',
+      title: '📘 何嘉仁國中讀本（1–6 冊）',
+      subtitle: 'HESS Junior High / Elite Readers J1–J6',
+      accent: 'indigo',
+      ids: ['hess_j12', 'hess_j34', 'hess_j56']
+    },
+    {
+      id: 'ty_hs',
+      title: '🎓 桃園市各高中（高一～高三全版本）',
+      subtitle: '108 課綱三民・龍騰・翰林 ＆ 學測核心字',
+      accent: 'rose',
+      ids: ['ty_h1', 'ty_h2', 'ty_h3']
     }
-    lobbyBookWrap.classList.remove('hidden');
-    const bank = window.BLOX_VOCAB_BANK || [];
+  ];
+
+  const BOOK_SHORT_NAMES = {
+    ty_e12: '國小1–2年級', ty_e3: '國小3年級', ty_e4: '國小4年級', ty_e5: '國小5年級', ty_e6: '國小6年級',
+    hess_e12: '何嘉仁國小1–2冊', hess_e34: '何嘉仁國小3–4冊', hess_e56: '何嘉仁國小5–6冊', hess_e78: '何嘉仁國小7–8冊',
+    ty_j7: '國中7年級', ty_j8: '國中8年級', ty_j9: '國中9年級',
+    hess_j12: '何嘉仁國中1–2冊', hess_j34: '何嘉仁國中3–4冊', hess_j56: '何嘉仁國中5–6冊',
+    ty_h1: '高中1年級', ty_h2: '高中2年級', ty_h3: '高中3年級',
+    custom: '📸家長習題'
+  };
+
+  function getWorldPresetBooks(worldId) {
     const books = window.BLOX_VOCAB_BOOKS || {};
-    const entries = Object.entries(books).filter(([, meta]) =>
-      selectedWorld === 'all' ? true : meta.grade === selectedWorld
-    );
-    const allCount = selectedWorld === 'all'
-      ? bank.length
-      : bank.filter((w) => w.grade === selectedWorld).length;
-    const allLabel = selectedWorld === 'elem'
-      ? `桃園市各國小全版本＋何嘉仁國小 (${allCount} 字)`
-      : selectedWorld === 'jh'
-        ? `桃園市各國中全版本＋何嘉仁國中 (${allCount} 字)`
-        : selectedWorld === 'hs'
-          ? `桃園市各高中全版本 高一～高三 (${allCount} 字)`
-          : `全市各校國小～高中＋何嘉仁各冊 (${allCount} 字)`;
+    if (worldId === 'custom') return ['custom'];
+    if (worldId === 'all') return Object.keys(books);
+    return Object.entries(books).filter(([, m]) => m.grade === worldId).map(([id]) => id);
+  }
 
-    let opts = `<option value="all">${allLabel}</option>`;
-    for (const [bookId, meta] of entries) {
-      const cnt = bank.filter((w) => w.book === bookId).length;
-      if (cnt > 0) opts += `<option value="${bookId}">${meta.label} (${cnt} 字)</option>`;
+  function countWordsForBooks(bookIds) {
+    const bank = window.BLOX_VOCAB_BANK || [];
+    const custom = save.customWords || [];
+    const set = new Set(bookIds || []);
+    const seen = new Set();
+    if (set.has('custom')) {
+      for (const c of custom) seen.add(c.w.toLowerCase());
     }
-    lobbyBookSelect.innerHTML = opts;
-    if (selectedBook !== 'all' && entries.some(([id]) => id === selectedBook)) {
-      lobbyBookSelect.value = selectedBook;
+    for (const item of bank) {
+      if (set.has(item.book)) seen.add(item.w.toLowerCase());
+    }
+    return seen.size;
+  }
+
+  function sameBookSet(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    const s = new Set(b);
+    return a.every((x) => s.has(x));
+  }
+
+  let selectedBooks = (Array.isArray(save.selectedBooks) && save.selectedBooks.length)
+    ? save.selectedBooks.slice()
+    : getWorldPresetBooks('elem');
+
+  function detectMatchingWorld(bookIds) {
+    for (const wid of ['elem', 'jh', 'hs', 'all', 'custom']) {
+      if (sameBookSet(bookIds, getWorldPresetBooks(wid))) return wid;
+    }
+    return 'custom_multi';
+  }
+
+  function syncWorldCardHighlights() {
+    selectedWorld = detectMatchingWorld(selectedBooks);
+    document.querySelectorAll('[data-world]').forEach((b) => {
+      b.setAttribute('data-selected', b.getAttribute('data-world') === selectedWorld ? 'true' : 'false');
+    });
+  }
+
+  function updateScopeSummary() {
+    syncWorldCardHighlights();
+    if (!lobbyScopeSummary) return;
+    const total = countWordsForBooks(selectedBooks);
+    if (selectedWorld === 'elem') {
+      lobbyScopeSummary.textContent = `國小各校全版本＋何嘉仁國小（${total} 字）`;
+    } else if (selectedWorld === 'jh') {
+      lobbyScopeSummary.textContent = `國中各校全版本＋何嘉仁國中（${total} 字）`;
+    } else if (selectedWorld === 'hs') {
+      lobbyScopeSummary.textContent = `高中各校全版本 高一～高三（${total} 字）`;
+    } else if (selectedWorld === 'all') {
+      lobbyScopeSummary.textContent = `全市各校國小～高中＋何嘉仁各冊（${total} 字）`;
+    } else if (selectedWorld === 'custom') {
+      lobbyScopeSummary.textContent = `📸 家長拍照匯入習題（${total} 字）`;
     } else {
-      selectedBook = 'all';
-      lobbyBookSelect.value = 'all';
+      const names = selectedBooks.map((id) => BOOK_SHORT_NAMES[id] || id);
+      const preview = names.length <= 2 ? names.join(' ＋ ') : `${names.slice(0, 2).join('、')} 等 ${names.length} 範圍`;
+      lobbyScopeSummary.textContent = `${preview}（共 ${total} 字）`;
     }
   }
 
-  if (lobbyBookSelect) {
-    lobbyBookSelect.addEventListener('change', () => {
-      selectedBook = lobbyBookSelect.value || 'all';
-    });
+  function applySelectedBooks(newBooks) {
+    selectedBooks = Array.from(new Set(newBooks));
+    save.selectedBooks = selectedBooks.slice();
+    persistSave();
+    updateScopeSummary();
   }
 
   function selectWorldCard(worldId) {
-    selectedWorld = worldId;
-    selectedBook = 'all';
-    document.querySelectorAll('[data-world]').forEach((b) => {
-      b.setAttribute('data-selected', b.getAttribute('data-world') === worldId ? 'true' : 'false');
-    });
-    populateLobbyBookSelect();
+    applySelectedBooks(getWorldPresetBooks(worldId));
   }
-  populateLobbyBookSelect();
+
+  function renderBookPickerModal() {
+    const bank = window.BLOX_VOCAB_BANK || [];
+    const books = window.BLOX_VOCAB_BOOKS || {};
+    const customLen = (save.customWords || []).length;
+    const draft = new Set(selectedBooks);
+
+    const drawPicker = () => {
+      const draftArr = Array.from(draft);
+      const totalWords = countWordsForBooks(draftArr);
+
+      const topBar = `
+        <div class="sticky top-0 z-10 -mx-1 px-1 pb-3 mb-3 bg-slate-900/95 border-b border-slate-700 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-sm sm:text-base font-black text-white">
+              已複選 <span class="text-amber-300">${draft.size}</span> 個範圍 · 共 <span class="text-emerald-300">${totalWords}</span> 個單字
+            </div>
+            <div class="text-[11px] text-slate-400 font-bold">可跨年級自由混搭（例如：國小 4 年級 ＋ 何嘉仁國小讀本 3–4 冊）</div>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="pickerClearBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-300 text-xs font-black cursor-pointer">清空</button>
+            <button id="pickerSelectAllBtn" class="px-2.5 py-1.5 rounded-xl bg-sky-500/25 border border-sky-400/60 text-sky-200 text-xs font-black cursor-pointer">全選全部</button>
+            <button id="pickerApplyBtn" class="rbx-3d px-4 py-1.5 rounded-xl bg-gradient-to-b from-lime-400 to-emerald-500 border-b-4 border-emerald-700 text-slate-950 text-xs sm:text-sm font-black cursor-pointer shadow-lg">✅ 套用此出題範圍</button>
+          </div>
+        </div>`;
+
+      const groupsHtml = BOOK_GROUPS.map((grp) => {
+        const allInGroup = grp.ids.every((id) => draft.has(id));
+        const chips = grp.ids.map((bid) => {
+          const meta = books[bid];
+          if (!meta) return '';
+          const cnt = bank.filter((w) => w.book === bid).length;
+          const checked = draft.has(bid);
+          return `
+            <label data-book-chip="${bid}" class="flex items-center gap-2 rounded-xl border-2 px-3 py-2 cursor-pointer transition-all ${
+              checked
+                ? 'border-amber-400 bg-amber-500/15 text-white shadow-[0_0_12px_rgba(250,204,21,0.2)]'
+                : 'border-slate-700 bg-slate-950/75 text-slate-300 hover:border-slate-500'
+            }">
+              <input type="checkbox" data-book-cb="${bid}" ${checked ? 'checked' : ''} class="accent-amber-400 w-4 h-4 shrink-0 cursor-pointer" />
+              <div class="min-w-0 flex-1">
+                <div class="text-xs sm:text-sm font-black leading-tight truncate">${BOOK_SHORT_NAMES[bid] || meta.label}</div>
+                <div class="text-[10px] text-slate-400 font-bold truncate">${cnt} 個單字</div>
+              </div>
+            </label>`;
+        }).join('');
+
+        return `
+          <div class="rounded-2xl border border-slate-700 bg-slate-950/60 p-3 mb-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div>
+                <div class="text-xs sm:text-sm font-black text-white">${grp.title}</div>
+                <div class="text-[11px] text-slate-400 font-bold">${grp.subtitle}</div>
+              </div>
+              <button data-group-toggle="${grp.id}" class="px-2.5 py-1 rounded-lg ${
+                allInGroup ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-sky-300 border border-slate-600'
+              } text-[11px] font-black cursor-pointer">${allInGroup ? '✓ 已全選本區' : '全選本區'}</button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">${chips}</div>
+          </div>`;
+      }).join('');
+
+      const customHtml = customLen > 0
+        ? `
+          <div class="rounded-2xl border border-amber-500/50 bg-amber-950/15 p-3">
+            <label class="flex items-center justify-between gap-2 cursor-pointer">
+              <div class="flex items-center gap-2">
+                <input type="checkbox" data-book-cb="custom" ${draft.has('custom') ? 'checked' : ''} class="accent-amber-400 w-4 h-4 cursor-pointer" />
+                <div>
+                  <div class="text-xs sm:text-sm font-black text-amber-300">📸 加入「家長拍照匯入習題」一起出題</div>
+                  <div class="text-[11px] text-slate-300 font-bold">目前習題庫共有 ${customLen} 個單字，可與校內年級或何嘉仁讀本混合練習！</div>
+                </div>
+              </div>
+            </label>
+          </div>`
+        : '';
+
+      modalBody.innerHTML = topBar + groupsHtml + customHtml;
+
+      modalBody.querySelectorAll('[data-book-cb]').forEach((cb) => {
+        cb.addEventListener('change', () => {
+          const bid = cb.getAttribute('data-book-cb');
+          if (cb.checked) draft.add(bid);
+          else draft.delete(bid);
+          drawPicker();
+        });
+      });
+
+      modalBody.querySelectorAll('[data-group-toggle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const gid = btn.getAttribute('data-group-toggle');
+          const grp = BOOK_GROUPS.find((g) => g.id === gid);
+          if (!grp) return;
+          const allSelected = grp.ids.every((id) => draft.has(id));
+          for (const id of grp.ids) {
+            if (allSelected) draft.delete(id);
+            else draft.add(id);
+          }
+          drawPicker();
+        });
+      });
+
+      $('pickerClearBtn').addEventListener('click', () => {
+        draft.clear();
+        drawPicker();
+      });
+
+      $('pickerSelectAllBtn').addEventListener('click', () => {
+        for (const id of Object.keys(books)) draft.add(id);
+        if (customLen > 0) draft.add('custom');
+        drawPicker();
+      });
+
+      $('pickerApplyBtn').addEventListener('click', () => {
+        if (draft.size === 0) {
+          showFeedback(false, '請至少勾選 1 個年級或何嘉仁冊別喔！');
+          return;
+        }
+        applySelectedBooks(Array.from(draft));
+        modalOverlay.classList.add('hidden');
+        showFeedback(true, `✅ 已套用出題範圍：共 ${countWordsForBooks(selectedBooks)} 個單字！`);
+      });
+    };
+
+    drawPicker();
+  }
+
+  if (openBookPickerBtn) {
+    openBookPickerBtn.addEventListener('click', () => {
+      openModal('☑️ 複選單字範圍（桃園各校年級 ＋ 何嘉仁各冊）', renderBookPickerModal);
+    });
+  }
+
+  updateScopeSummary();
 
   document.querySelectorAll('[data-world]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -706,9 +914,15 @@
       }
     }
     const mode = overrideMode || selectedMode;
-    if (mode !== 'mistakes' && selectedWorld === 'custom' && !(save.customWords && save.customWords.length)) {
-      openModal('👨‍👩‍👧 家長專區：拍照匯入習題出題', renderParentModal);
-      showFeedback(false, '📸 請先拍照或匯入習題單字再開始挑戰喔！');
+    const poolCount = countWordsForBooks(selectedBooks);
+    if (mode !== 'mistakes' && poolCount === 0) {
+      if (selectedBooks.length === 1 && selectedBooks[0] === 'custom') {
+        openModal('👨‍👩‍👧 家長專區：拍照匯入習題出題', renderParentModal);
+        showFeedback(false, '📸 請先拍照或匯入習題單字再開始挑戰喔！');
+      } else {
+        openModal('☑️ 複選單字範圍（桃園各校年級 ＋ 何嘉仁各冊）', renderBookPickerModal);
+        showFeedback(false, '請至少勾選 1 個年級或何嘉仁冊別喔！');
+      }
       return;
     }
     let drillWords = [];
@@ -735,15 +949,14 @@
 
     engine.unlockAudio();
     engine.resize();
-    const customLen = (save.customWords || []).length;
     const wordsPerStage = (mode === 'mistakes' && drillWords.length)
       ? Math.min(10, Math.max(drillWords.length, 3))
-      : selectedWorld === 'custom'
-        ? Math.min(10, Math.max(customLen, 3))
+      : poolCount < 10
+        ? Math.max(poolCount, 3)
         : 10;
     engine.startStage({
       grade: selectedWorld,
-      book: selectedBook,
+      books: selectedBooks.slice(),
       topic: 'all',
       mode: selectedMode,
       autoSpeak: true,
