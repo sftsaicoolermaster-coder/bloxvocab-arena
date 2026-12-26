@@ -1,111 +1,115 @@
 (function () {
   'use strict';
 
-  // ---------- Single-Speaker Standard American English Voice Engine ----------
-  let sharedVoiceAudio = null;
+  // ---------- Single-Speaker Device-Native Standard American English Voice Engine ----------
+  // 100% compliant & TANet / school Wi-Fi friendly (zero external pronunciation servers)
   let cachedVoices = [];
   let lockedAmericanVoice = null;
+  let activeUtterance = null;
+  let speechUnlocked = false;
   let speakSeq = 0;
+
+  const EXCLUDED_VOICE_RE = /zh|chinese|mandarin|cantonese|taiwan|espeak|zarvox|bells|boing|bubbles|cellos|good news|bad news|trinoids|whisper|wobble|albert|bahh|jester|organ|superstar|flo|grandma|grandpa|eddy|reed|rocko|sandy|shelley/i;
 
   function refreshSpeechVoices() {
     if (typeof window.speechSynthesis === 'undefined') return;
     try {
       const list = window.speechSynthesis.getVoices();
-      if (list && list.length) cachedVoices = list;
+      if (list && list.length) {
+        cachedVoices = list;
+        if (!lockedAmericanVoice) pickSingleAmericanVoice();
+      }
     } catch {}
   }
   refreshSpeechVoices();
-  if (typeof window.speechSynthesis !== 'undefined' && window.speechSynthesis.addEventListener) {
-    window.speechSynthesis.addEventListener('voiceschanged', refreshSpeechVoices);
+  if (typeof window.speechSynthesis !== 'undefined') {
+    if (window.speechSynthesis.addEventListener) {
+      window.speechSynthesis.addEventListener('voiceschanged', refreshSpeechVoices);
+    } else if ('onvoiceschanged' in window.speechSynthesis) {
+      window.speechSynthesis.onvoiceschanged = refreshSpeechVoices;
+    }
   }
 
   function pickSingleAmericanVoice() {
     if (lockedAmericanVoice) return lockedAmericanVoice;
-    refreshSpeechVoices();
-    const enOnly = cachedVoices.filter((v) => /^en[-_]/i.test(v.lang) && !/zh|chinese|mandarin|cantonese|taiwan|espeak/i.test(v.name + ' ' + v.lang));
+    if (!cachedVoices.length && typeof window.speechSynthesis !== 'undefined') {
+      try {
+        const list = window.speechSynthesis.getVoices();
+        if (list && list.length) cachedVoices = list;
+      } catch {}
+    }
+    if (!cachedVoices.length) return null;
+
+    const enOnly = cachedVoices.filter(
+      (v) => /^en[-_]/i.test(v.lang) && !EXCLUDED_VOICE_RE.test(v.name + ' ' + v.lang)
+    );
     const usOnly = enOnly.filter((v) => /^en[-_]US/i.test(v.lang));
     const premiumPatterns = [
       /Google US English/i,
       /Microsoft (Aria|Jenny|Guy|Ana).*Natural/i,
-      /Samantha/i,
-      /Ava/i,
-      /Alex/i
+      /(Samantha|Ava|Nicky|Allison|Alex).*(Enhanced|Premium)/i,
+      /^Samantha\b/i,
+      /^Ava\b/i,
+      /^Alex\b/i,
+      /^Nicky\b/i,
+      /Microsoft (Zira|David)/i,
+      /English.*United States/i
     ];
     for (const pat of premiumPatterns) {
       const hit = usOnly.find((v) => pat.test(v.name));
       if (hit) { lockedAmericanVoice = hit; return hit; }
     }
-    lockedAmericanVoice = usOnly[0] || enOnly[0] || null;
+    const localUs = usOnly.find((v) => v.localService);
+    lockedAmericanVoice = localUs || usOnly[0] || enOnly[0] || null;
     return lockedAmericanVoice;
-  }
-
-  function speakViaSpeechSynthesis(text, rate = 0.92) {
-    if (!text || typeof window.speechSynthesis === 'undefined') return;
-    try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = 'en-US';
-      utter.rate = rate;
-      utter.pitch = 1.0;
-      const voice = pickSingleAmericanVoice();
-      if (voice) utter.voice = voice;
-      window.speechSynthesis.speak(utter);
-    } catch {}
-  }
-
-  function ensureVoiceAudio() {
-    if (!sharedVoiceAudio) {
-      sharedVoiceAudio = new Audio();
-      sharedVoiceAudio.preload = 'auto';
-    }
-    return sharedVoiceAudio;
   }
 
   window.unlockVoiceAudio = function () {
     refreshSpeechVoices();
+    if (speechUnlocked || typeof window.speechSynthesis === 'undefined') return;
     try {
-      const audio = ensureVoiceAudio();
-      if (!audio.dataset.unlocked) {
-        audio.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
-        audio.play().then(() => { audio.pause(); audio.dataset.unlocked = '1'; }).catch(() => {});
-      }
+      const prime = new SpeechSynthesisUtterance(' ');
+      prime.lang = 'en-US';
+      prime.volume = 0;
+      prime.rate = 2;
+      const v = pickSingleAmericanVoice();
+      if (v) prime.voice = v;
+      window.speechSynthesis.speak(prime);
+      speechUnlocked = true;
     } catch {}
   };
 
-  // Uses ONE single consistent American English studio voice for all 180 words (never mixes speakers!)
+  // Uses ONE locked device-native American English voice across all words (never mixes speakers!)
   window.speakEnglishWord = function (text, rate = 0.92) {
-    if (!text) return;
-    const clean = String(text).trim().toLowerCase();
+    if (!text || typeof window.speechSynthesis === 'undefined') return;
+    const clean = String(text).trim();
     if (!clean) return;
 
     const mySeq = ++speakSeq;
-    if (typeof window.speechSynthesis !== 'undefined') {
-      try { window.speechSynthesis.cancel(); } catch {}
-    }
-
-    const audio = ensureVoiceAudio();
-    const url = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&type=2`;
+    const doSpeak = () => {
+      if (mySeq !== speakSeq) return;
+      try {
+        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+        const utter = new SpeechSynthesisUtterance(clean);
+        utter.lang = 'en-US';
+        utter.rate = Math.max(0.75, Math.min(1.05, rate));
+        utter.pitch = 1.0;
+        utter.volume = 1.0;
+        const voice = pickSingleAmericanVoice();
+        if (voice) utter.voice = voice;
+        activeUtterance = utter;
+        utter.onend = () => { if (activeUtterance === utter) activeUtterance = null; };
+        utter.onerror = () => { if (activeUtterance === utter) activeUtterance = null; };
+        window.speechSynthesis.speak(utter);
+      } catch {}
+    };
 
     try {
-      audio.pause();
-      audio.onended = null;
-      audio.onerror = () => {
-        if (mySeq !== speakSeq) return;
-        speakViaSpeechSynthesis(clean, rate);
-      };
-      audio.src = url;
-      audio.currentTime = 0;
-      audio.playbackRate = Math.max(0.85, Math.min(1.04, rate + 0.04));
-      const p = audio.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {
-          if (mySeq !== speakSeq) return;
-          speakViaSpeechSynthesis(clean, rate);
-        });
-      }
-    } catch {
-      if (mySeq === speakSeq) speakViaSpeechSynthesis(clean, rate);
-    }
+      const wasBusy = window.speechSynthesis.speaking || window.speechSynthesis.pending;
+      window.speechSynthesis.cancel();
+      if (wasBusy) setTimeout(doSpeak, 25);
+      else doSpeak();
+    } catch {}
   };
 
   // ---------- Realistic Weapon & Roblox Acoustic Synthesizer ----------
