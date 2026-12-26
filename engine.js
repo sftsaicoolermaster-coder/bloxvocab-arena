@@ -1,15 +1,17 @@
 (function () {
   'use strict';
 
-  // ---------- Single-Speaker Device-Native Standard American English Voice Engine ----------
-  // 100% compliant & TANet / school Wi-Fi friendly (zero external pronunciation servers)
+  // ---------- Single-Speaker Standard American English (en-US) Voice Engine ----------
+  // Synchronous tap-safe en-US Web Speech API (TANet / school Wi-Fi friendly)
+  // with automatic recovery if a browser/WebView TTS engine stalls or is unavailable.
   let cachedVoices = [];
-  let lockedAmericanVoice = null;
+  let lockedUsVoice = null;
   let activeUtterance = null;
-  let speechUnlocked = false;
+  let fallbackAudio = null;
   let speakSeq = 0;
 
   const EXCLUDED_VOICE_RE = /zh|chinese|mandarin|cantonese|taiwan|espeak|zarvox|bells|boing|bubbles|cellos|good news|bad news|trinoids|whisper|wobble|albert|bahh|jester|organ|superstar|flo|grandma|grandpa|eddy|reed|rocko|sandy|shelley/i;
+  const NON_US_ACCENT_RE = /\b(gb|uk|au|nz|in|ie|za|british|australian|indian|scottish|irish)\b/i;
 
   function refreshSpeechVoices() {
     if (typeof window.speechSynthesis === 'undefined') return;
@@ -17,7 +19,7 @@
       const list = window.speechSynthesis.getVoices();
       if (list && list.length) {
         cachedVoices = list;
-        if (!lockedAmericanVoice) pickSingleAmericanVoice();
+        if (!lockedUsVoice) pickAmericanVoice(false);
       }
     } catch {}
   }
@@ -30,86 +32,186 @@
     }
   }
 
-  function pickSingleAmericanVoice() {
-    if (lockedAmericanVoice) return lockedAmericanVoice;
+  function getAmericanVoices() {
     if (!cachedVoices.length && typeof window.speechSynthesis !== 'undefined') {
       try {
         const list = window.speechSynthesis.getVoices();
         if (list && list.length) cachedVoices = list;
       } catch {}
     }
-    if (!cachedVoices.length) return null;
-
-    const enOnly = cachedVoices.filter(
-      (v) => /^en[-_]/i.test(v.lang) && !EXCLUDED_VOICE_RE.test(v.name + ' ' + v.lang)
-    );
-    const usOnly = enOnly.filter((v) => /^en[-_]US/i.test(v.lang));
-    const premiumPatterns = [
-      /Google US English/i,
-      /Microsoft (Aria|Jenny|Guy|Ana).*Natural/i,
-      /(Samantha|Ava|Nicky|Allison|Alex).*(Enhanced|Premium)/i,
-      /^Samantha\b/i,
-      /^Ava\b/i,
-      /^Alex\b/i,
-      /^Nicky\b/i,
-      /Microsoft (Zira|David)/i,
-      /English.*United States/i
-    ];
-    for (const pat of premiumPatterns) {
-      const hit = usOnly.find((v) => pat.test(v.name));
-      if (hit) { lockedAmericanVoice = hit; return hit; }
-    }
-    const localUs = usOnly.find((v) => v.localService);
-    lockedAmericanVoice = localUs || usOnly[0] || enOnly[0] || null;
-    return lockedAmericanVoice;
+    return cachedVoices.filter((v) => {
+      const lang = String(v.lang || '').replace('_', '-');
+      const name = String(v.name || '');
+      if (EXCLUDED_VOICE_RE.test(name + ' ' + lang)) return false;
+      if (NON_US_ACCENT_RE.test(name)) return false;
+      return /^en-US\b/i.test(lang) || (/^en$/i.test(lang) && /united states|american|us english/i.test(name));
+    });
   }
 
+  function pickAmericanVoice(preferLocalOnly = false) {
+    if (!preferLocalOnly && lockedUsVoice) return lockedUsVoice;
+    const allUs = getAmericanVoices();
+    const pool = preferLocalOnly ? allUs.filter((v) => v.localService) : allUs;
+    if (!pool.length) return null;
+
+    // Prefer crisp, reliable single American English voices (local OS voices prioritized to avoid network stalls!)
+    const orderedPatterns = [
+      /(Samantha|Ava|Nicky|Allison|Alex|Aaron).*(Enhanced|Premium)/i,
+      /^Samantha\b/i,
+      /^Ava\b/i,
+      /^Nicky\b/i,
+      /^Alex\b/i,
+      /^Aaron\b/i,
+      /Microsoft (Aria|Jenny|Guy|Ana).*Natural/i,
+      /Microsoft (Zira|David)/i,
+      /Google US English/i,
+      /English.*United States/i
+    ];
+    for (const pat of orderedPatterns) {
+      const localHit = pool.find((v) => v.localService && pat.test(v.name));
+      if (localHit) {
+        if (!preferLocalOnly) lockedUsVoice = localHit;
+        return localHit;
+      }
+    }
+    for (const pat of orderedPatterns) {
+      const hit = pool.find((v) => pat.test(v.name));
+      if (hit) {
+        if (!preferLocalOnly) lockedUsVoice = hit;
+        return hit;
+      }
+    }
+    const chosen = pool.find((v) => v.localService) || pool[0];
+    if (!preferLocalOnly) lockedUsVoice = chosen;
+    return chosen;
+  }
+
+  function playFallbackUsAudio(word, rate, mySeq) {
+    if (mySeq !== speakSeq) return;
+    const clean = String(word || '').trim().toLowerCase().replace(/[^a-z\-']/g, '');
+    if (!clean) return;
+    try {
+      if (!fallbackAudio) {
+        fallbackAudio = new Audio();
+        fallbackAudio.preload = 'auto';
+      }
+      fallbackAudio.pause();
+      fallbackAudio.currentTime = 0;
+      fallbackAudio.src = `https://ssl.gstatic.com/dictionary/static/sounds/20200429/${encodeURIComponent(clean)}--_us_1.mp3`;
+      fallbackAudio.playbackRate = Math.max(0.85, Math.min(1.05, rate + 0.04));
+      const p = fallbackAudio.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch {}
+  }
+
+  // Only refresh voice list (NEVER queue a dummy utterance that collides with real taps!)
   window.unlockVoiceAudio = function () {
     refreshSpeechVoices();
-    if (speechUnlocked || typeof window.speechSynthesis === 'undefined') return;
-    try {
-      const prime = new SpeechSynthesisUtterance(' ');
-      prime.lang = 'en-US';
-      prime.volume = 0;
-      prime.rate = 2;
-      const v = pickSingleAmericanVoice();
-      if (v) prime.voice = v;
-      window.speechSynthesis.speak(prime);
-      speechUnlocked = true;
-    } catch {}
+    if (typeof window.speechSynthesis !== 'undefined') {
+      try {
+        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+      } catch {}
+    }
   };
 
-  // Uses ONE locked device-native American English voice across all words (never mixes speakers!)
+  // Synchronous strict American English (en-US) speech with automatic stuck-TTS recovery!
   window.speakEnglishWord = function (text, rate = 0.92) {
-    if (!text || typeof window.speechSynthesis === 'undefined') return;
+    if (!text) return;
     const clean = String(text).trim();
     if (!clean) return;
 
     const mySeq = ++speakSeq;
-    const doSpeak = () => {
+    const safeRate = Math.max(0.78, Math.min(1.04, rate));
+
+    if (fallbackAudio) {
+      try { fallbackAudio.pause(); } catch {}
+    }
+
+    if (typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
+      playFallbackUsAudio(clean, safeRate, mySeq);
+      return;
+    }
+
+    const speakAttempt = (voiceObj, allowRecovery) => {
       if (mySeq !== speakSeq) return;
+      let started = false;
+      let settled = false;
+      let watchdog = null;
+
+      const triggerRecovery = () => {
+        if (settled || started || mySeq !== speakSeq) return;
+        settled = true;
+        clearTimeout(watchdog);
+        if (!allowRecovery) {
+          playFallbackUsAudio(clean, safeRate, mySeq);
+          return;
+        }
+        // If remote voice hung or failed, unlock and retry with local US voice (or default en-US), else US audio fallback
+        try {
+          window.speechSynthesis.cancel();
+          if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+        } catch {}
+        const localUs = pickAmericanVoice(true);
+        if (localUs && localUs !== voiceObj) {
+          lockedUsVoice = localUs;
+          speakAttempt(localUs, false);
+        } else if (voiceObj) {
+          speakAttempt(null, false);
+        } else {
+          playFallbackUsAudio(clean, safeRate, mySeq);
+        }
+      };
+
       try {
-        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
         const utter = new SpeechSynthesisUtterance(clean);
         utter.lang = 'en-US';
-        utter.rate = Math.max(0.75, Math.min(1.05, rate));
+        utter.rate = safeRate;
         utter.pitch = 1.0;
         utter.volume = 1.0;
-        const voice = pickSingleAmericanVoice();
-        if (voice) utter.voice = voice;
+        if (voiceObj) utter.voice = voiceObj;
         activeUtterance = utter;
-        utter.onend = () => { if (activeUtterance === utter) activeUtterance = null; };
-        utter.onerror = () => { if (activeUtterance === utter) activeUtterance = null; };
+
+        utter.onstart = () => {
+          started = true;
+          clearTimeout(watchdog);
+        };
+        utter.onend = () => {
+          settled = true;
+          clearTimeout(watchdog);
+          if (activeUtterance === utter) activeUtterance = null;
+        };
+        utter.onerror = (ev) => {
+          if (activeUtterance === utter) activeUtterance = null;
+          if (ev && (ev.error === 'canceled' || ev.error === 'interrupted')) {
+            settled = true;
+            clearTimeout(watchdog);
+            return;
+          }
+          triggerRecovery();
+        };
+
+        // Always invoke synchronously inside user tap so iOS Safari & Android Chrome never block playback!
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
+        if (window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+        }
         window.speechSynthesis.speak(utter);
-      } catch {}
+
+        // Watchdog: if mobile browser/WebView silently dropped the utterance, recover cleanly
+        watchdog = setTimeout(() => {
+          if (!started && !settled && mySeq === speakSeq) {
+            triggerRecovery();
+          }
+        }, 750);
+      } catch {
+        triggerRecovery();
+      }
     };
 
-    try {
-      const wasBusy = window.speechSynthesis.speaking || window.speechSynthesis.pending;
-      window.speechSynthesis.cancel();
-      if (wasBusy) setTimeout(doSpeak, 25);
-      else doSpeak();
-    } catch {}
+    const usVoice = pickAmericanVoice(false);
+    speakAttempt(usVoice, true);
   };
 
   // ---------- Realistic Weapon & Roblox Acoustic Synthesizer ----------

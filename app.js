@@ -769,8 +769,40 @@
   $('quitMatchBtn').addEventListener('click', returnToLobby);
   $('victoryLobbyBtn').addEventListener('click', returnToLobby);
   $('pauseBtn').addEventListener('click', () => engine.togglePause());
-  $('speakBtn').addEventListener('click', () => engine.replayTargetAudio());
-  $('hintBtn').addEventListener('click', () => engine.revealHint());
+
+  let lastSpeakTouchAt = 0;
+  function triggerReplaySpeak() {
+    const btn = $('speakBtn');
+    if (btn) {
+      btn.classList.add('scale-110', 'ring-2', 'ring-amber-300');
+      setTimeout(() => btn.classList.remove('scale-110', 'ring-2', 'ring-amber-300'), 320);
+    }
+    engine.replayTargetAudio();
+  }
+  $('speakBtn').addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    lastSpeakTouchAt = performance.now();
+    triggerReplaySpeak();
+  }, { passive: false });
+  $('speakBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (performance.now() - lastSpeakTouchAt < 380) return;
+    triggerReplaySpeak();
+  });
+
+  let lastHintTouchAt = 0;
+  $('hintBtn').addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    lastHintTouchAt = performance.now();
+    engine.revealHint();
+  }, { passive: false });
+  $('hintBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (performance.now() - lastHintTouchAt < 380) return;
+    engine.revealHint();
+  });
 
   let muted = false;
   $('muteBtn').addEventListener('click', () => {
