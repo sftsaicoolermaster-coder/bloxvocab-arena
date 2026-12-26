@@ -69,7 +69,7 @@
       slot: 'knife',
       type: 'knife',
       isMelee: true,
-      cost: 1500,
+      cost: 2500,
       damage: 1,
       fireRate: 235,
       moveBoost: 1.24,
@@ -94,7 +94,7 @@
       slot: 'gun',
       type: 'smg',
       isMelee: false,
-      cost: 2200,
+      cost: 4200,
       damage: 1,
       fireRate: 130,
       moveBoost: 1.06,
@@ -119,7 +119,7 @@
       slot: 'gun',
       type: 'shotgun',
       isMelee: false,
-      cost: 3500,
+      cost: 8500,
       damage: 2,
       fireRate: 350,
       moveBoost: 0.98,
@@ -144,7 +144,7 @@
       slot: 'knife',
       type: 'karambit',
       isMelee: true,
-      cost: 4500,
+      cost: 11000,
       damage: 2,
       fireRate: 215,
       moveBoost: 1.28,
@@ -169,7 +169,7 @@
       slot: 'gun',
       type: 'rifle',
       isMelee: false,
-      cost: 5500,
+      cost: 12500,
       damage: 1,
       fireRate: 138,
       moveBoost: 1.0,
@@ -194,7 +194,7 @@
       slot: 'gun',
       type: 'deagle',
       isMelee: false,
-      cost: 6800,
+      cost: 15000,
       damage: 2,
       fireRate: 265,
       moveBoost: 1.05,
@@ -219,7 +219,7 @@
       slot: 'gun',
       type: 'ak',
       isMelee: false,
-      cost: 8500,
+      cost: 23000,
       damage: 2,
       fireRate: 180,
       moveBoost: 0.99,
@@ -244,7 +244,7 @@
       slot: 'gun',
       type: 'sniper',
       isMelee: false,
-      cost: 11000,
+      cost: 26500,
       damage: 3,
       fireRate: 400,
       moveBoost: 0.94,
@@ -269,7 +269,7 @@
       slot: 'knife',
       type: 'katana',
       isMelee: true,
-      cost: 14000,
+      cost: 35000,
       damage: 2,
       fireRate: 200,
       moveBoost: 1.32,
@@ -294,7 +294,7 @@
       slot: 'gun',
       type: 'minigun',
       isMelee: false,
-      cost: 18000,
+      cost: 50000,
       damage: 1,
       fireRate: 90,
       moveBoost: 0.92,
@@ -319,7 +319,7 @@
       slot: 'gun',
       type: 'railgun',
       isMelee: false,
-      cost: 25000,
+      cost: 64000,
       damage: 3,
       fireRate: 245,
       moveBoost: 1.0,
@@ -344,7 +344,7 @@
       slot: 'knife',
       type: 'butterfly',
       isMelee: true,
-      cost: 2800,
+      cost: 6500,
       damage: 1,
       fireRate: 185,
       moveBoost: 1.27,
@@ -369,7 +369,7 @@
       slot: 'gun',
       type: 'revolver',
       isMelee: false,
-      cost: 3000,
+      cost: 5500,
       damage: 2,
       fireRate: 295,
       moveBoost: 1.05,
@@ -394,7 +394,7 @@
       slot: 'gun',
       type: 'p90',
       isMelee: false,
-      cost: 4800,
+      cost: 9800,
       damage: 1,
       fireRate: 105,
       moveBoost: 1.08,
@@ -419,7 +419,7 @@
       slot: 'gun',
       type: 'scar',
       isMelee: false,
-      cost: 7200,
+      cost: 17000,
       damage: 2,
       fireRate: 162,
       moveBoost: 0.99,
@@ -444,7 +444,7 @@
       slot: 'knife',
       type: 'tomahawk',
       isMelee: true,
-      cost: 7500,
+      cost: 19500,
       damage: 2,
       fireRate: 250,
       moveBoost: 1.26,
@@ -469,7 +469,7 @@
       slot: 'gun',
       type: 'autoshotgun',
       isMelee: false,
-      cost: 12500,
+      cost: 29000,
       damage: 2,
       fireRate: 205,
       moveBoost: 0.96,
@@ -494,7 +494,7 @@
       slot: 'gun',
       type: 'barrett',
       isMelee: false,
-      cost: 16500,
+      cost: 42000,
       damage: 4,
       fireRate: 430,
       moveBoost: 0.91,
@@ -519,7 +519,7 @@
       slot: 'knife',
       type: 'lightsaber',
       isMelee: true,
-      cost: 21000,
+      cost: 56000,
       damage: 3,
       fireRate: 210,
       moveBoost: 1.35,
@@ -544,7 +544,7 @@
       slot: 'gun',
       type: 'plasma_cannon',
       isMelee: false,
-      cost: 30000,
+      cost: 74000,
       damage: 4,
       fireRate: 235,
       moveBoost: 1.02,
@@ -559,7 +559,257 @@
       statPower: 100,
       statSpeed: 80,
       statMobility: 82,
-      desc: '壓軸傳說終極神砲！紫金星際電漿雙核，4 倍毀滅傷害＋高速連射！'
+      desc: '傳說級星際電漿雙核重砲！4 倍毀滅傷害＋高速連射！'
+    },
+    {
+      id: 'usp_silenced',
+      name: 'USP 消音特工手槍',
+      enName: 'USP-S Stealth',
+      category: 'sidearm',
+      slot: 'gun',
+      type: 'usp',
+      isMelee: false,
+      cost: 3200,
+      damage: 1,
+      fireRate: 190,
+      moveBoost: 1.07,
+      pellets: 1,
+      scopeStyle: 'iron',
+      soundProfile: 'pistol',
+      bodyColor: '#1e293b',
+      secondaryColor: '#0f172a',
+      accentColor: '#38bdf8',
+      glowColor: '#38bdf8',
+      beamColor: '#bae6fd',
+      statPower: 54,
+      statSpeed: 78,
+      statMobility: 92,
+      desc: '加長戰術滅音管特工配槍，射擊穩定無後座力、高移速超俐落！'
+    },
+    {
+      id: 'kunai_shadow',
+      name: '暗影忍者苦無',
+      enName: 'Shadow Kunai',
+      category: 'melee',
+      slot: 'knife',
+      type: 'kunai',
+      isMelee: true,
+      cost: 4800,
+      damage: 1,
+      fireRate: 165,
+      moveBoost: 1.29,
+      pellets: 1,
+      scopeStyle: 'none',
+      soundProfile: 'karambit',
+      bodyColor: '#312e81',
+      secondaryColor: '#0f172a',
+      accentColor: '#a855f7',
+      glowColor: '#c084fc',
+      beamColor: '#d8b4fe',
+      statPower: 64,
+      statSpeed: 98,
+      statMobility: 100,
+      desc: '忍者暗殺專用環柄苦無！全近戰最快揮刀攻速＋疾風移速！'
+    },
+    {
+      id: 'uzi_micro',
+      name: 'Micro UZI 烏茲微衝',
+      enName: 'Micro UZI',
+      category: 'sidearm',
+      slot: 'gun',
+      type: 'uzi',
+      isMelee: false,
+      cost: 7200,
+      damage: 1,
+      fireRate: 96,
+      moveBoost: 1.09,
+      pellets: 1,
+      scopeStyle: 'iron',
+      soundProfile: 'smg',
+      bodyColor: '#334155',
+      secondaryColor: '#1e293b',
+      accentColor: '#f59e0b',
+      glowColor: '#fbbf24',
+      beamColor: '#fde047',
+      statPower: 52,
+      statSpeed: 99,
+      statMobility: 94,
+      desc: '超緊湊單手極速微衝，接近機槍般的瘋狂射速與頂級機動性！'
+    },
+    {
+      id: 'machete_jungle',
+      name: '叢林開山刀',
+      enName: 'Jungle Machete',
+      category: 'melee',
+      slot: 'knife',
+      type: 'machete',
+      isMelee: true,
+      cost: 13800,
+      damage: 2,
+      fireRate: 235,
+      moveBoost: 1.26,
+      pellets: 1,
+      scopeStyle: 'none',
+      soundProfile: 'knife',
+      bodyColor: '#64748b',
+      secondaryColor: '#14532d',
+      accentColor: '#4ade80',
+      glowColor: '#22c55e',
+      beamColor: '#86efac',
+      statPower: 84,
+      statSpeed: 76,
+      statMobility: 96,
+      desc: '加寬叢林厚重開山長刀！刀距寬廣、貼身雙倍重劈輕鬆破盾！'
+    },
+    {
+      id: 'vector_kriss',
+      name: 'Vector 維克托極速衝鋒',
+      enName: 'Kriss Vector',
+      category: 'sidearm',
+      slot: 'gun',
+      type: 'vector',
+      isMelee: false,
+      cost: 18500,
+      damage: 2,
+      fireRate: 112,
+      moveBoost: 1.06,
+      pellets: 1,
+      scopeStyle: 'reddot',
+      soundProfile: 'smg',
+      bodyColor: '#f8fafc',
+      secondaryColor: '#1e293b',
+      accentColor: '#06b6d4',
+      glowColor: '#22d3ee',
+      beamColor: '#67e8f9',
+      statPower: 78,
+      statSpeed: 96,
+      statMobility: 88,
+      desc: '雪白未來感垂直減震衝鋒槍！極速連發兼具雙倍破甲火力！'
+    },
+    {
+      id: 'aug_bullpup',
+      name: 'AUG 奧地利無托步槍',
+      enName: 'Steyr AUG A3',
+      category: 'rifle',
+      slot: 'gun',
+      type: 'aug',
+      isMelee: false,
+      cost: 21500,
+      damage: 2,
+      fireRate: 145,
+      moveBoost: 1.01,
+      pellets: 1,
+      scopeStyle: 'holo',
+      soundProfile: 'rifle',
+      bodyColor: '#3f6212',
+      secondaryColor: '#1a2e05',
+      accentColor: '#a3e635',
+      glowColor: '#84cc16',
+      beamColor: '#d9f99d',
+      statPower: 84,
+      statSpeed: 86,
+      statMobility: 82,
+      desc: '軍綠無托式突擊步槍內建光學瞄鏡，精準連射雙倍傷害！'
+    },
+    {
+      id: 'm24_arctic',
+      name: 'M24 極地迷彩狙擊',
+      enName: 'M24 Arctic Camo',
+      category: 'rifle',
+      slot: 'gun',
+      type: 'm24',
+      isMelee: false,
+      cost: 32000,
+      damage: 3,
+      fireRate: 345,
+      moveBoost: 0.96,
+      pellets: 1,
+      scopeStyle: 'sniper',
+      soundProfile: 'sniper',
+      bodyColor: '#e2e8f0',
+      secondaryColor: '#38bdf8',
+      accentColor: '#0284c7',
+      glowColor: '#38bdf8',
+      beamColor: '#e0f2fe',
+      statPower: 96,
+      statSpeed: 54,
+      statMobility: 74,
+      desc: '冰藍極地迷彩輕量栓動狙擊槍，開鏡拉栓更快、三倍精準爆頭！'
+    },
+    {
+      id: 'm249_saw',
+      name: 'M249 班用輕機槍',
+      enName: 'M249 SAW LMG',
+      category: 'heavy',
+      slot: 'gun',
+      type: 'lmg',
+      isMelee: false,
+      cost: 38000,
+      damage: 2,
+      fireRate: 112,
+      moveBoost: 0.92,
+      pellets: 1,
+      scopeStyle: 'reddot',
+      soundProfile: 'minigun',
+      bodyColor: '#334155',
+      secondaryColor: '#1e293b',
+      accentColor: '#22c55e',
+      glowColor: '#4ade80',
+      beamColor: '#fde047',
+      statPower: 88,
+      statSpeed: 94,
+      statMobility: 62,
+      desc: '大型綠色彈鏈盒班用機槍，雙倍傷害高速壓制全場敵人！'
+    },
+    {
+      id: 'frost_scythe',
+      name: '極地寒冰鐮刀',
+      enName: 'Frost Scythe',
+      category: 'melee',
+      slot: 'knife',
+      type: 'scythe',
+      isMelee: true,
+      cost: 46000,
+      damage: 3,
+      fireRate: 225,
+      moveBoost: 1.33,
+      pellets: 1,
+      scopeStyle: 'none',
+      soundProfile: 'katana',
+      bodyColor: '#38bdf8',
+      secondaryColor: '#0f172a',
+      accentColor: '#e0f2fe',
+      glowColor: '#38bdf8',
+      beamColor: '#bae6fd',
+      statPower: 96,
+      statSpeed: 84,
+      statMobility: 100,
+      desc: '傳說寒冰晶體長柄死神鐮刀！超長近戰範圍＋三倍極凍重斬！'
+    },
+    {
+      id: 'hyper_laser',
+      name: '超新星雷射殲滅砲',
+      enName: 'Hyperion Laser Cannon',
+      category: 'heavy',
+      slot: 'gun',
+      type: 'laser_cannon',
+      isMelee: false,
+      cost: 85000,
+      damage: 5,
+      fireRate: 250,
+      moveBoost: 1.03,
+      pellets: 1,
+      scopeStyle: 'sniper',
+      soundProfile: 'railgun',
+      bodyColor: '#0f172a',
+      secondaryColor: '#1e3a8a',
+      accentColor: '#facc15',
+      glowColor: '#fde047',
+      beamColor: '#fde047',
+      statPower: 100,
+      statSpeed: 82,
+      statMobility: 84,
+      desc: '全武器庫最高殿堂神武！金藍軌道光束砲，驚人 5 倍殲滅傷害秒碎大魔王！'
     }
   ];
 
@@ -911,6 +1161,124 @@
             <rect x="86" y="40" width="136" height="10" rx="5" fill="url(#${id})"/>
             <circle cx="76" cy="45" r="10" fill="#f0abfc" stroke="#ffffff" stroke-width="2"/>
             <rect x="74" y="12" width="44" height="14" rx="3" fill="#0f172a" stroke="#e879f9"/>
+          </svg>`;
+
+      case 'usp':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_10px_rgba(56,189,248,0.35)]">
+            <rect x="44" y="26" width="96" height="20" rx="3" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+            <rect x="140" y="30" width="76" height="12" rx="4" fill="#0f172a" stroke="#38bdf8" stroke-width="1.4"/>
+            <rect x="48" y="46" width="84" height="10" rx="2" fill="#0f172a"/>
+            <path d="M52 54 L76 54 L66 86 L42 84 Z" fill="#1e293b" stroke="#64748b" stroke-width="1.4"/>
+            <rect x="128" y="22" width="6" height="4" fill="#38bdf8"/>
+          </svg>`;
+
+      case 'kunai':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_12px_rgba(192,132,252,0.5)]">
+            <circle cx="34" cy="50" r="14" fill="none" stroke="#c084fc" stroke-width="5"/>
+            <rect x="48" y="45" width="52" height="10" rx="3" fill="#1e1b4b" stroke="#a855f7" stroke-width="1.4"/>
+            <line x1="60" y1="45" x2="66" y2="55" stroke="#e9d5ff" stroke-width="2"/>
+            <line x1="76" y1="45" x2="82" y2="55" stroke="#e9d5ff" stroke-width="2"/>
+            <polygon points="100,50 132,28 220,50 132,72" fill="#312e81" stroke="#e9d5ff" stroke-width="1.6"/>
+            <line x1="104" y1="50" x2="212" y2="50" stroke="#c084fc" stroke-width="2"/>
+          </svg>`;
+
+      case 'uzi':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_10px_rgba(251,191,36,0.35)]">
+            <rect x="58" y="26" width="108" height="28" rx="3" fill="#334155" stroke="#94a3b8" stroke-width="1.5"/>
+            <rect x="166" y="34" width="38" height="10" rx="2" fill="#0f172a" stroke="#64748b"/>
+            <rect x="26" y="32" width="32" height="8" rx="2" fill="#1e293b" stroke="#94a3b8"/>
+            <rect x="98" y="54" width="22" height="40" rx="2" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
+            <rect x="92" y="54" width="34" height="14" rx="2" fill="#1e293b"/>
+            <rect x="74" y="20" width="10" height="6" fill="#f59e0b"/>
+          </svg>`;
+
+      case 'machete':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_10px_rgba(34,197,94,0.35)]">
+            <rect x="20" y="46" width="54" height="16" rx="5" fill="#14532d" stroke="#4ade80" stroke-width="1.5"/>
+            <path d="M74 44 L214 30 C222 44 218 62 198 66 L74 62 Z" fill="#94a3b8" stroke="#f8fafc" stroke-width="1.6"/>
+            <path d="M84 56 L196 58" stroke="#4ade80" stroke-width="2.5" stroke-dasharray="10 6"/>
+          </svg>`;
+
+      case 'vector':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_12px_rgba(34,211,238,0.45)]">
+            <path d="M18 34 H58 V50 H24 Z" fill="#1e293b" stroke="#94a3b8"/>
+            <path d="M58 28 H172 L166 56 H128 L112 80 H92 L100 54 H58 Z" fill="#f8fafc" stroke="#06b6d4" stroke-width="1.6"/>
+            <rect x="172" y="36" width="44" height="10" rx="2" fill="#0f172a" stroke="#22d3ee"/>
+            <rect x="128" y="54" width="16" height="36" rx="2" transform="rotate(14 136 70)" fill="#0f172a" stroke="#06b6d4" stroke-width="1.4"/>
+            <rect x="94" y="14" width="32" height="14" rx="2" fill="#0f172a" stroke="#22d3ee"/>
+          </svg>`;
+
+      case 'aug':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_10px_rgba(132,204,22,0.35)]">
+            <path d="M18 36 H162 L152 56 H104 L94 74 H78 L84 56 H42 L26 68 H18 Z" fill="#3f6212" stroke="#a3e635" stroke-width="1.5"/>
+            <rect x="162" y="38" width="56" height="8" fill="#1e293b" stroke="#94a3b8"/>
+            <rect x="86" y="16" width="56" height="12" rx="3" fill="#1a2e05" stroke="#a3e635" stroke-width="1.4"/>
+            <rect x="44" y="56" width="18" height="26" rx="2" fill="#0f172a" stroke="#84cc16"/>
+            <rect x="130" y="56" width="10" height="22" rx="2" fill="#1e293b"/>
+          </svg>`;
+
+      case 'm24':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_12px_rgba(56,189,248,0.45)]">
+            <path d="M12 40 H150 L144 54 H84 L70 68 H14 V54 H42 V48 H12 Z" fill="#e2e8f0" stroke="#38bdf8" stroke-width="1.5"/>
+            <polygon points="34,42 54,42 46,54 28,54" fill="#38bdf8" opacity="0.65"/>
+            <polygon points="88,40 116,40 108,54 82,54" fill="#0284c7" opacity="0.55"/>
+            <rect x="150" y="36" width="76" height="7" fill="#334155" stroke="#bae6fd"/>
+            <rect x="76" y="14" width="66" height="12" rx="3" fill="#0f172a" stroke="#38bdf8" stroke-width="1.4"/>
+            <rect x="138" y="12" width="14" height="16" rx="3" fill="#0284c7"/>
+            <rect x="96" y="26" width="6" height="12" fill="#475569"/>
+            <rect x="122" y="26" width="6" height="12" fill="#475569"/>
+          </svg>`;
+
+      case 'lmg':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_6px_10px_rgba(74,222,128,0.35)]">
+            <rect x="14" y="38" width="44" height="18" rx="3" fill="#1e293b" stroke="#64748b"/>
+            <rect x="56" y="30" width="110" height="26" rx="3" fill="#334155" stroke="#94a3b8" stroke-width="1.5"/>
+            <rect x="166" y="35" width="58" height="10" fill="#1e293b" stroke="#94a3b8"/>
+            <rect x="92" y="56" width="42" height="32" rx="4" fill="#15803d" stroke="#4ade80" stroke-width="1.6"/>
+            <line x1="98" y1="64" x2="128" y2="64" stroke="#facc15" stroke-width="4" stroke-dasharray="4 3"/>
+            <rect x="84" y="16" width="38" height="14" rx="2" fill="#0f172a" stroke="#4ade80"/>
+            <line x1="158" y1="56" x2="174" y2="82" stroke="#64748b" stroke-width="3"/>
+          </svg>`;
+
+      case 'scythe':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_0_14px_rgba(56,189,248,0.7)]">
+            <defs>
+              <linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#e0f2fe"/>
+                <stop offset="50%" stop-color="#38bdf8"/>
+                <stop offset="100%" stop-color="#0284c7"/>
+              </linearGradient>
+            </defs>
+            <rect x="18" y="48" width="154" height="10" rx="4" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+            <path d="M164 46 C182 14 212 12 226 30 C206 32 192 48 186 84 C172 68 164 58 164 46 Z" fill="url(#${id})" stroke="#ffffff" stroke-width="1.6"/>
+            <circle cx="168" cy="52" r="7" fill="#38bdf8" stroke="#ffffff" stroke-width="1.5"/>
+          </svg>`;
+
+      case 'laser_cannon':
+        return `
+          <svg viewBox="0 0 240 100" class="w-full h-full drop-shadow-[0_0_18px_rgba(250,204,21,0.8)]">
+            <defs>
+              <linearGradient id="${id}" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#38bdf8"/>
+                <stop offset="50%" stop-color="#facc15"/>
+                <stop offset="100%" stop-color="#ffffff"/>
+              </linearGradient>
+            </defs>
+            <path d="M12 30 H128 L140 66 H58 L40 80 H18 Z" fill="#0f172a" stroke="#facc15" stroke-width="1.8"/>
+            <rect x="122" y="22" width="104" height="14" rx="4" fill="#1e3a8a" stroke="#facc15" stroke-width="1.5"/>
+            <rect x="122" y="54" width="104" height="14" rx="4" fill="#1e3a8a" stroke="#facc15" stroke-width="1.5"/>
+            <rect x="78" y="39" width="148" height="12" rx="6" fill="url(#${id})"/>
+            <circle cx="72" cy="45" r="12" fill="#facc15" stroke="#ffffff" stroke-width="2"/>
+            <rect x="74" y="10" width="48" height="14" rx="3" fill="#0f172a" stroke="#facc15"/>
           </svg>`;
 
       case 'railgun':

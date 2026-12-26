@@ -6,9 +6,10 @@
   const RANKS = ['新手積木兵', '單字見習生', '積木神射手', '英文突擊隊長', '黃金單字王', '傳說積木大師'];
 
   const defaultSave = () => ({
-    points: 200,
+    points: 0,
     xp: 0,
     stageNumber: 1,
+    eyeCare: true,
     unlockedWeapons: ['glock_tactical', 'starter_knife'],
     equippedGun: 'glock_tactical',
     equippedKnife: 'starter_knife',
@@ -18,6 +19,7 @@
     mastered: {},
     mistakes: {},
     bestScore: 0,
+    endlessBestWave: 0,
     totalCorrect: 0,
     totalShots: 0
   });
@@ -128,6 +130,7 @@
   const touchAdsBtn = $('touchAdsBtn');
 
   let selectedWorld = 'elem';
+  let selectedBook = 'all';
   let selectedMode = 'arena';
   let activeShopCategory = 'all';
   let drillIncludeScheduled = false;
@@ -462,12 +465,62 @@
     victoryOverlay.classList.remove('hidden');
   }
 
+  const lobbyBookWrap = $('lobbyBookWrap');
+  const lobbyBookSelect = $('lobbyBookSelect');
+
+  function populateLobbyBookSelect() {
+    if (!lobbyBookWrap || !lobbyBookSelect) return;
+    if (selectedWorld === 'custom') {
+      lobbyBookWrap.classList.add('hidden');
+      selectedBook = 'all';
+      return;
+    }
+    lobbyBookWrap.classList.remove('hidden');
+    const bank = window.BLOX_VOCAB_BANK || [];
+    const books = window.BLOX_VOCAB_BOOKS || {};
+    const entries = Object.entries(books).filter(([, meta]) =>
+      selectedWorld === 'all' ? true : meta.grade === selectedWorld
+    );
+    const allCount = selectedWorld === 'all'
+      ? bank.length
+      : bank.filter((w) => w.grade === selectedWorld).length;
+    const allLabel = selectedWorld === 'elem'
+      ? `全部桃園國小＋何嘉仁國小 (${allCount} 字)`
+      : selectedWorld === 'jh'
+        ? `全部桃園國中＋何嘉仁國中 (${allCount} 字)`
+        : selectedWorld === 'hs'
+          ? `全部桃園高中 高一～高三 (${allCount} 字)`
+          : `全部年級＋何嘉仁各冊 (${allCount} 字)`;
+
+    let opts = `<option value="all">${allLabel}</option>`;
+    for (const [bookId, meta] of entries) {
+      const cnt = bank.filter((w) => w.book === bookId).length;
+      if (cnt > 0) opts += `<option value="${bookId}">${meta.label} (${cnt} 字)</option>`;
+    }
+    lobbyBookSelect.innerHTML = opts;
+    if (selectedBook !== 'all' && entries.some(([id]) => id === selectedBook)) {
+      lobbyBookSelect.value = selectedBook;
+    } else {
+      selectedBook = 'all';
+      lobbyBookSelect.value = 'all';
+    }
+  }
+
+  if (lobbyBookSelect) {
+    lobbyBookSelect.addEventListener('change', () => {
+      selectedBook = lobbyBookSelect.value || 'all';
+    });
+  }
+
   function selectWorldCard(worldId) {
     selectedWorld = worldId;
+    selectedBook = 'all';
     document.querySelectorAll('[data-world]').forEach((b) => {
       b.setAttribute('data-selected', b.getAttribute('data-world') === worldId ? 'true' : 'false');
     });
+    populateLobbyBookSelect();
   }
+  populateLobbyBookSelect();
 
   document.querySelectorAll('[data-world]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -645,6 +698,13 @@
   turnRightBtn.addEventListener('click', () => engine.nudgeCameraTowardBots(1));
 
   function launchStage(stageNum, overrideMode) {
+    if (window.BloxPlaytimeGuard) {
+      const ptStatus = window.BloxPlaytimeGuard.getStatus();
+      if (ptStatus.blockedReason) {
+        syncPlaytimeUI(ptStatus);
+        return;
+      }
+    }
     const mode = overrideMode || selectedMode;
     if (mode !== 'mistakes' && selectedWorld === 'custom' && !(save.customWords && save.customWords.length)) {
       openModal('👨‍👩‍👧 家長專區：拍照匯入習題出題', renderParentModal);
@@ -683,6 +743,7 @@
         : 10;
     engine.startStage({
       grade: selectedWorld,
+      book: selectedBook,
       topic: 'all',
       mode: selectedMode,
       autoSpeak: true,
@@ -766,7 +827,7 @@
             }">${c.label} (${count})</button>`;
           }).join('')}
         </div>
-        <span class="text-xs font-bold text-amber-300">🏆 共有 ${window.BLOX_WEAPONS.length} 把武器！無盡模式與連擊可快速賺積分！</span>
+        <span class="text-xs font-bold text-amber-300">🏆 共有 ${window.BLOX_WEAPONS.length} 把武器！每關 10 題約賺 350 積分，努力累積解鎖神武！</span>
       </div>`;
 
     const cardsHtml = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${list.map((wp) => {
@@ -782,7 +843,8 @@
           ? '<span class="px-1.5 py-0.5 rounded bg-pink-500/25 text-pink-300 text-[11px] font-black">🔪 裝進小刀欄</span>'
           : '<span class="px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-300 text-[11px] font-black">🔫 裝進槍枝欄</span>'
       ];
-      if (wp.damage >= 4) badges.push('<span class="px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 text-[11px] font-black">🔥 x4 毀滅重砲</span>');
+      if (wp.damage >= 5) badges.push('<span class="px-1.5 py-0.5 rounded bg-yellow-400/30 text-yellow-200 text-[11px] font-black">🌟 x5 殲滅神砲</span>');
+      else if (wp.damage >= 4) badges.push('<span class="px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 text-[11px] font-black">🔥 x4 毀滅重砲</span>');
       else if (wp.damage >= 3) badges.push('<span class="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 text-[11px] font-black">💥 x3 秒殺Boss</span>');
       else if (wp.damage === 2) badges.push('<span class="px-1.5 py-0.5 rounded bg-orange-500/25 text-orange-300 text-[11px] font-black">⚡ x2 破盾</span>');
       if (wp.pellets > 1) badges.push(`<span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 text-[11px] font-black">${wp.pellets}發散彈</span>`);
@@ -876,12 +938,16 @@
     });
   }
 
-  function renderDexModal(filterGrade = 'all', query = '') {
+  function renderDexModal(filterGrade = 'all', query = '', filterBook = 'all') {
     const q = query.trim().toLowerCase();
     const bank = window.BLOX_VOCAB_BANK || [];
-    const topics = window.BLOX_VOCAB_TOPICS || {};
+    const books = window.BLOX_VOCAB_BOOKS || {};
+    const bookEntries = Object.entries(books).filter(([, m]) => filterGrade === 'all' ? true : m.grade === filterGrade);
+    const activeBook = filterBook !== 'all' && bookEntries.some(([id]) => id === filterBook) ? filterBook : 'all';
+
     const list = bank.filter((item) => {
       if (filterGrade !== 'all' && item.grade !== filterGrade) return false;
+      if (activeBook !== 'all' && item.book !== activeBook) return false;
       if (q && !item.w.toLowerCase().includes(q) && !item.zh.includes(q)) return false;
       return true;
     });
@@ -905,19 +971,26 @@
           <span class="px-2.5 py-1 rounded-xl bg-violet-500/20 text-violet-300">🏙️ 國中 ${jhMastered}/${jhTotal}</span>
           <span class="px-2.5 py-1 rounded-xl bg-rose-500/20 text-rose-300">🎓 高中 ${hsMastered}/${hsTotal}</span>
         </div>
-        <div class="flex items-center gap-1.5">
-          <input id="modalDexSearch" type="search" value="${escapeAttr(query)}" placeholder="找單字..." class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white" />
-          <select id="modalDexGrade" class="rounded-xl bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <input id="modalDexSearch" type="search" value="${escapeAttr(query)}" placeholder="找單字..." class="w-32 sm:w-40 rounded-xl bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white" />
+          <select id="modalDexGrade" class="rounded-xl bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs text-white">
             <option value="all" ${filterGrade === 'all' ? 'selected' : ''}>全部(${bank.length})</option>
             <option value="elem" ${filterGrade === 'elem' ? 'selected' : ''}>國小(${elemTotal})</option>
             <option value="jh" ${filterGrade === 'jh' ? 'selected' : ''}>國中(${jhTotal})</option>
             <option value="hs" ${filterGrade === 'hs' ? 'selected' : ''}>高中(${hsTotal})</option>
           </select>
+          <select id="modalDexBook" class="max-w-[200px] rounded-xl bg-slate-950 border border-sky-500/60 px-2 py-1.5 text-xs text-sky-200 font-bold">
+            <option value="all" ${activeBook === 'all' ? 'selected' : ''}>全部年級／何嘉仁各冊</option>
+            ${bookEntries.map(([bid, bmeta]) => {
+              const cnt = bank.filter((w) => w.book === bid).length;
+              return `<option value="${bid}" ${activeBook === bid ? 'selected' : ''}>${bmeta.label} (${cnt})</option>`;
+            }).join('')}
+          </select>
         </div>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
         ${list.map((item) => {
-          const topicLabel = topics[item.topic] ? topics[item.topic].label : '';
+          const bookLabel = books[item.book] ? books[item.book].label : '';
           return `
           <div class="rounded-xl border border-slate-700 bg-slate-950/75 p-3 flex flex-col gap-1.5">
             <div class="flex items-center justify-between gap-2">
@@ -928,14 +1001,15 @@
               </div>
               <button data-speak="${item.w}" class="rbx-3d shrink-0 px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊</button>
             </div>
-            <div class="text-xs text-slate-400">${item.ipa} · ${item.pos}${topicLabel ? ` · ${topicLabel}` : ''} · ${(save.mastered[item.w] || 0) > 0 ? '⭐'.repeat(Math.min(3, save.mastered[item.w])) : '還沒答對過'}</div>
+            <div class="text-[11px] text-slate-400">${item.ipa} · ${item.pos}${bookLabel ? ` · <span class="text-sky-300/90">${bookLabel}</span>` : ''} · ${(save.mastered[item.w] || 0) > 0 ? '⭐'.repeat(Math.min(3, save.mastered[item.w])) : '未答對'}</div>
             <div class="text-xs text-slate-300">${item.ex.replace('___', `<strong class="text-amber-300">${item.w}</strong>`)}</div>
           </div>`;
         }).join('')}
       </div>`;
 
-    $('modalDexSearch').addEventListener('input', (e) => renderDexModal($('modalDexGrade').value, e.target.value));
-    $('modalDexGrade').addEventListener('change', (e) => renderDexModal(e.target.value, $('modalDexSearch').value));
+    $('modalDexSearch').addEventListener('input', (e) => renderDexModal($('modalDexGrade').value, e.target.value, $('modalDexBook').value));
+    $('modalDexGrade').addEventListener('change', (e) => renderDexModal(e.target.value, $('modalDexSearch').value, 'all'));
+    $('modalDexBook').addEventListener('change', (e) => renderDexModal($('modalDexGrade').value, $('modalDexSearch').value, e.target.value));
     modalBody.querySelectorAll('[data-speak]').forEach((btn) => {
       btn.addEventListener('click', () => {
         engine.unlockAudio();
@@ -1420,10 +1494,183 @@
     returnToLobby();
     openModal('🔫 積木武器庫（槍枝欄 ＋ 小刀欄）', () => renderShopModal('all'));
   });
-  $('openDexBtn').addEventListener('click', () => openModal('📖 國小・國中・高中 300 單字圖鑑', () => renderDexModal('all', '')));
+  $('openDexBtn').addEventListener('click', () => openModal('📖 桃園國小～高中 ＆ 何嘉仁讀本 658 單字圖鑑', () => renderDexModal('all', '', 'all')));
   $('openMistakesBtn').addEventListener('click', () => openModal('🧠 艾賓浩斯記憶曲線錯題本', renderMistakesModal));
+
+  // ---------- Eye-Care Soft Light Mode (Default ON) ----------
+  const eyeCareBtn = $('eyeCareBtn');
+  function applyEyeCareMode() {
+    const on = save.eyeCare !== false;
+    document.body.classList.toggle('eye-care', on);
+    if (eyeCareBtn) {
+      eyeCareBtn.textContent = on ? '👁️ 護眼開' : '👁️ 護眼關';
+      eyeCareBtn.className = 'rbx-3d rounded-xl px-2 py-1 text-xs font-black cursor-pointer whitespace-nowrap ' +
+        (on
+          ? 'bg-emerald-500/90 border-b-4 border-emerald-700 text-slate-950'
+          : 'bg-slate-800/90 border-b-4 border-slate-950 text-slate-300');
+    }
+  }
+  if (eyeCareBtn) {
+    eyeCareBtn.addEventListener('click', () => {
+      save.eyeCare = save.eyeCare === false ? true : false;
+      persistSave();
+      applyEyeCareMode();
+      showFeedback(true, save.eyeCare ? '👁️ 已開啟護眼柔光濾藍光模式！' : '已關閉護眼濾鏡（仍保留 15 分鐘強制休息保護）');
+    });
+  }
+  applyEyeCareMode();
+
+  // ---------- 15-Min Play / 5-Min Mandatory Rest / 30-Min Daily Cap Guard ----------
+  const playtimeLockOverlay = $('playtimeLockOverlay');
+  const lobbyPlaytimePill = $('lobbyPlaytimePill');
+  const hudPlaytimePill = $('hudPlaytimePill');
+  const playtimeLockIcon = $('playtimeLockIcon');
+  const playtimeLockTitle = $('playtimeLockTitle');
+  const playtimeLockSubtitle = $('playtimeLockSubtitle');
+  const playtimeLockLabel = $('playtimeLockLabel');
+  const playtimeLockTimer = $('playtimeLockTimer');
+  const playtimeLockBar = $('playtimeLockBar');
+  const playtimeLockMeta = $('playtimeLockMeta');
+  const playtimeParentGate = $('playtimeParentGate');
+  const parentGateQuestion = $('parentGateQuestion');
+  const parentGateInput = $('parentGateInput');
+  const parentGateActions = $('parentGateActions');
+
+  let parentGateAnswer = 56;
+  let postureRemindedSession = false;
+
+  function syncPlaytimeUI(status) {
+    const Guard = window.BloxPlaytimeGuard;
+    if (!Guard) return;
+    const st = status || Guard.getStatus();
+    const dailyMinUsed = Math.floor(st.dailyPlayedSec / 60);
+    const dailyMinMax = Math.round(st.dailyLimitSec / 60);
+
+    if (lobbyPlaytimePill) {
+      if (st.blockedReason === 'daily') {
+        lobbyPlaytimePill.textContent = `🌙 今日滿 ${dailyMinMax} 分`;
+      } else if (st.blockedReason === 'rest') {
+        lobbyPlaytimePill.textContent = `👀 休息 ${Guard.formatMMSS(st.restRemainingSec)}`;
+      } else {
+        lobbyPlaytimePill.textContent = `⏱️ ${Guard.formatMMSS(st.dailyRemainingSec)}｜休 ${Guard.formatMMSS(st.sessionRemainingSec)}`;
+      }
+    }
+
+    if (hudPlaytimePill) {
+      const nextStopSec = Math.min(st.sessionRemainingSec, st.dailyRemainingSec);
+      hudPlaytimePill.textContent = `⏱️ ${Guard.formatMMSS(nextStopSec)}`;
+      const warn = nextStopSec <= 120;
+      hudPlaytimePill.className = 'px-2 py-1 rounded-xl bg-slate-950/80 border-2 text-[11px] font-black ' +
+        (warn ? 'border-amber-400 text-amber-300 animate-pulse' : 'border-emerald-400/60 text-emerald-300');
+    }
+
+    if (!playtimeLockOverlay) return;
+    if (!st.blockedReason) {
+      playtimeLockOverlay.classList.add('hidden');
+      return;
+    }
+
+    // Pause/save any active game gracefully before locking
+    if (engine.running) {
+      returnToLobby();
+    }
+
+    playtimeLockOverlay.classList.remove('hidden');
+    if (st.blockedReason === 'daily') {
+      playtimeLockIcon.textContent = '🌙⭐';
+      playtimeLockTitle.textContent = `今日 ${dailyMinMax} 分鐘學習達成！`;
+      playtimeLockSubtitle.textContent = '今天已經完成 30 分鐘英文特訓，表現超棒！為了保護視力，今天先收工，明天再來挑戰新武器喔！';
+      playtimeLockLabel.textContent = '今日遊玩時間已達上限';
+      playtimeLockTimer.textContent = '明日解鎖';
+      playtimeLockBar.style.width = '100%';
+      playtimeLockMeta.textContent = `今日已學習 ${dailyMinUsed}/${dailyMinMax} 分鐘 · 明日 00:00 自動重置（所有積分與錯題已存檔）`;
+    } else {
+      playtimeLockIcon.textContent = '👀🌿';
+      playtimeLockTitle.textContent = '護眼休息時間到囉！';
+      playtimeLockSubtitle.textContent = '已經連續玩滿 15 分鐘囉！讓眼睛看遠方放鬆 5 分鐘，倒數結束就能繼續闖關！';
+      playtimeLockLabel.textContent = '強制休息 5 分鐘倒數';
+      playtimeLockTimer.textContent = Guard.formatMMSS(st.restRemainingSec);
+      const pct = Math.max(0, Math.min(100, Math.round((st.restRemainingSec / Guard.REST_DURATION_SEC) * 100)));
+      playtimeLockBar.style.width = `${pct}%`;
+      playtimeLockMeta.textContent = `今日累積 ${dailyMinUsed}/${dailyMinMax} 分鐘 · 剩餘可用 ${Guard.formatMMSS(st.dailyRemainingSec)} · 進度已存檔`;
+    }
+  }
+
+  function openParentGate() {
+    const a = 6 + Math.floor(Math.random() * 4);
+    const b = 6 + Math.floor(Math.random() * 4);
+    parentGateAnswer = a * b;
+    parentGateQuestion.textContent = `家長數學驗證：請問 ${a} × ${b} = ?`;
+    parentGateInput.value = '';
+    parentGateActions.classList.add('hidden');
+    playtimeParentGate.classList.remove('hidden');
+  }
+
+  if ($('playtimeParentUnlockBtn')) {
+    $('playtimeParentUnlockBtn').addEventListener('click', openParentGate);
+  }
+  if ($('parentGateCancelBtn')) {
+    $('parentGateCancelBtn').addEventListener('click', () => playtimeParentGate.classList.add('hidden'));
+  }
+  if ($('parentGateVerifyBtn')) {
+    $('parentGateVerifyBtn').addEventListener('click', () => {
+      if (Number(parentGateInput.value) === parentGateAnswer) {
+        parentGateActions.classList.remove('hidden');
+      } else {
+        parentGateInput.value = '';
+        parentGateQuestion.textContent = '答案不對喔～請家長重新輸入乘法答案：' + parentGateQuestion.textContent.split('請問').pop();
+      }
+    });
+  }
+  if ($('parentSkipRestBtn')) {
+    $('parentSkipRestBtn').addEventListener('click', () => {
+      const st = window.BloxPlaytimeGuard.parentSkipRest();
+      playtimeParentGate.classList.add('hidden');
+      postureRemindedSession = false;
+      syncPlaytimeUI(st);
+      showFeedback(true, '👨‍👩‍👧 家長已解除本次休息鎖定');
+    });
+  }
+  if ($('parentAdd15Btn')) {
+    $('parentAdd15Btn').addEventListener('click', () => {
+      const st = window.BloxPlaytimeGuard.parentAddBonusMinutes(15);
+      playtimeParentGate.classList.add('hidden');
+      postureRemindedSession = false;
+      syncPlaytimeUI(st);
+      showFeedback(true, '👨‍👩‍👧 家長已為今日延長 15 分鐘遊玩時間');
+    });
+  }
+  if ($('parentResetTodayBtn')) {
+    $('parentResetTodayBtn').addEventListener('click', () => {
+      const st = window.BloxPlaytimeGuard.parentResetToday();
+      playtimeParentGate.classList.add('hidden');
+      postureRemindedSession = false;
+      syncPlaytimeUI(st);
+      showFeedback(true, '👨‍👩‍👧 已重置今日 30 分鐘護眼計時');
+    });
+  }
+
+  // Expose UI sync hook so automated verification or console checks stay in sync
+  window.syncBloxPlaytimeUI = () => syncPlaytimeUI();
+
+  setInterval(() => {
+    if (!window.BloxPlaytimeGuard) return;
+    let st;
+    if (engine.running && !engine.paused && !engine.countdownActive) {
+      st = window.BloxPlaytimeGuard.tickActivePlay(1);
+      if (!postureRemindedSession && st.sessionPlayedSec >= 600 && st.sessionPlayedSec < 610) {
+        postureRemindedSession = true;
+        showFeedback(true, '👀 護眼小提醒：眼睛離螢幕保持 35 公分以上、多眨眼喔！（再 5 分鐘休息）');
+      }
+      if (st.blockedReason) postureRemindedSession = false;
+    } else {
+      st = window.BloxPlaytimeGuard.getStatus();
+    }
+    syncPlaytimeUI(st);
+  }, 1000);
 
   updateLobbyStats();
   applyDualHandMode();
+  syncPlaytimeUI();
   setInterval(updateLobbyStats, 60000);
 })();

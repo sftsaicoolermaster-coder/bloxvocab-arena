@@ -70,18 +70,31 @@
     @media (max-height: 520px) {
       #promptBanner { top: 0.35rem !important; padding: 0.28rem 0.65rem !important; }
       #promptMain { font-size: 1.08rem !important; }
-      #lobbyCard { padding: 0.6rem 0.85rem !important; }
-      #lobbyCard h1 { font-size: 1.22rem !important; }
-      #lobbyCard .world-card { padding: 0.42rem 0.58rem !important; }
-      #startGameBtn { padding-top: 0.52rem !important; padding-bottom: 0.52rem !important; font-size: 1.12rem !important; }
+      #lobbyOverlay { padding: 0.35rem 0.6rem !important; }
+      #lobbyTopBar { gap: 0.25rem !important; }
+      #lobbyCard { padding: 0.45rem 0.72rem !important; }
+      #lobbyCard h1 { font-size: 1.08rem !important; }
+      #lobbySubtitle { display: none !important; }
+      #lobbyCard .world-card { padding: 0.32rem 0.48rem !important; }
+      #lobbyCard .world-card .text-lg { font-size: 0.95rem !important; line-height: 1 !important; }
+      #startGameBtn { padding-top: 0.42rem !important; padding-bottom: 0.42rem !important; font-size: 1rem !important; }
       #joyBase { width: 6.25rem !important; height: 6.25rem !important; }
     }
+    body.eye-care #arenaCanvas {
+      filter: sepia(15%) saturate(88%) brightness(95%);
+    }
+    #eyeCareTint {
+      display: none;
+      background: radial-gradient(circle at center, rgba(254, 240, 178, 0.05), rgba(251, 191, 36, 0.11));
+    }
+    body.eye-care #eyeCareTint { display: block; }
   </style>
 </head>
-<body class="w-screen h-[100dvh] overflow-hidden select-none">
+<body class="eye-care w-screen h-[100dvh] overflow-hidden select-none">
 
   <div id="arenaStage" class="relative w-full h-full overflow-hidden">
     <canvas id="arenaCanvas"></canvas>
+    <div id="eyeCareTint" class="pointer-events-none absolute inset-0 z-[15]"></div>
 
     <!-- Gentle Portrait Rotation Banner -->
     <div id="rotateTip" class="absolute top-0 left-0 right-0 z-50 items-center justify-between gap-2 px-3 py-2 bg-amber-400 text-slate-950 text-xs font-black shadow-lg">
@@ -93,103 +106,113 @@
     </div>
 
     <!-- 1. ROBLOX LOBBY OVERLAY -->
-    <div id="lobbyOverlay" class="absolute inset-0 z-30 flex flex-col justify-between p-2.5 sm:p-4 bg-slate-950/30">
-      <div class="flex items-center justify-between gap-2" style="padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);">
-        <div class="flex items-center gap-2 flex-wrap">
-          <div class="flex items-center gap-2 rounded-2xl bg-slate-950/85 border-2 border-white/30 px-3 py-1.5 backdrop-blur-sm shadow-lg">
-            <div id="lobbyLevelBadge" class="px-2 py-0.5 rounded-lg bg-amber-400 text-slate-950 text-xs font-black">Lv.1</div>
-            <div>
-              <div id="lobbyRankTitle" class="text-xs font-black text-white leading-tight">新手積木兵</div>
-              <div class="w-20 sm:w-28 h-2 rounded-full bg-slate-700 overflow-hidden mt-0.5">
+    <div id="lobbyOverlay" class="absolute inset-0 z-30 flex flex-col justify-between p-2 sm:p-3.5 bg-slate-950/30">
+      <div id="lobbyTopBar" class="flex items-center justify-between gap-1.5 flex-wrap sm:flex-nowrap" style="padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);">
+        <div class="flex items-center gap-1.5 shrink-0">
+          <div class="flex items-center gap-1.5 rounded-xl bg-slate-950/85 border-2 border-white/30 px-2 py-1 backdrop-blur-sm shadow-lg">
+            <div id="lobbyLevelBadge" class="px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[11px] font-black">Lv.1</div>
+            <div class="hidden md:block">
+              <div id="lobbyRankTitle" class="text-[11px] font-black text-white leading-tight">新手積木兵</div>
+              <div class="w-16 h-1.5 rounded-full bg-slate-700 overflow-hidden mt-0.5">
                 <div id="lobbyXpBar" class="h-full bg-gradient-to-r from-emerald-400 to-sky-400" style="width:15%"></div>
               </div>
             </div>
           </div>
-          <div class="rounded-2xl bg-slate-950/85 border-2 border-amber-400/80 px-3 py-1.5 text-xs sm:text-sm font-black text-amber-300 shadow-lg">
-            🏆 <span id="pointsDisplay">200</span> 積分
+          <div class="rounded-xl bg-slate-950/85 border-2 border-amber-400/80 px-2 py-1 text-xs font-black text-amber-300 shadow-lg whitespace-nowrap">
+            🏆 <span id="pointsDisplay">0</span>
+          </div>
+          <div id="lobbyPlaytimePill" class="rounded-xl bg-slate-950/85 border-2 border-emerald-400/70 px-2 py-1 text-[11px] font-black text-emerald-300 shadow-lg whitespace-nowrap">
+            ⏱️ 30:00｜休 15:00
           </div>
         </div>
 
-        <div class="flex items-center gap-1 sm:gap-2 flex-wrap justify-end">
-          <button id="openParentBtn" class="rbx-3d rounded-xl bg-emerald-400 border-b-4 border-emerald-600 px-2 sm:px-3 py-1.5 text-xs sm:text-sm font-black text-slate-950 shadow-lg cursor-pointer">👨‍👩‍👧 家長專區</button>
-          <button id="openShopBtn" class="rbx-3d rounded-xl bg-amber-400 border-b-4 border-amber-600 px-2 sm:px-3 py-1.5 text-xs sm:text-sm font-black text-slate-950 shadow-lg cursor-pointer">🔫 武器庫</button>
-          <button id="openDexBtn" class="rbx-3d rounded-xl bg-sky-400 border-b-4 border-sky-600 px-2 sm:px-3 py-1.5 text-xs sm:text-sm font-black text-slate-950 shadow-lg cursor-pointer">📖 單字庫</button>
-          <button id="openMistakesBtn" class="rbx-3d relative rounded-xl bg-rose-500 border-b-4 border-rose-700 px-2 sm:px-3 py-1.5 text-xs sm:text-sm font-black text-white shadow-lg cursor-pointer">
-            📕 錯題本
+        <div class="flex items-center gap-1 justify-end shrink-0">
+          <button id="openParentBtn" class="rbx-3d rounded-xl bg-emerald-400 border-b-4 border-emerald-600 px-2 py-1 text-xs font-black text-slate-950 shadow-lg cursor-pointer whitespace-nowrap">👨‍👩‍👧 家長</button>
+          <button id="openShopBtn" class="rbx-3d rounded-xl bg-amber-400 border-b-4 border-amber-600 px-2 py-1 text-xs font-black text-slate-950 shadow-lg cursor-pointer whitespace-nowrap">🔫 武器庫</button>
+          <button id="openDexBtn" class="rbx-3d rounded-xl bg-sky-400 border-b-4 border-sky-600 px-2 py-1 text-xs font-black text-slate-950 shadow-lg cursor-pointer whitespace-nowrap">📖 單字庫</button>
+          <button id="openMistakesBtn" class="rbx-3d relative rounded-xl bg-rose-500 border-b-4 border-rose-700 px-2 py-1 text-xs font-black text-white shadow-lg cursor-pointer whitespace-nowrap">
+            📕 錯題
             <span id="mistakeBadge" class="hidden absolute -top-2 -right-2 min-w-5 h-5 px-1 rounded-full bg-yellow-300 text-slate-950 text-[11px] font-black flex items-center justify-center border-2 border-slate-950">0</span>
           </button>
-          <button id="muteBtn" class="rbx-3d rounded-xl bg-slate-900/85 border-b-4 border-slate-950 px-2 py-1.5 text-xs sm:text-sm font-black text-white cursor-pointer" title="音效開關">🔊</button>
-          <button id="lobbyFullscreenBtn" class="rbx-3d rounded-xl bg-slate-900/85 border-b-4 border-slate-950 px-2 py-1.5 text-xs sm:text-sm font-black text-white cursor-pointer" title="橫向全螢幕">⛶</button>
+          <button id="eyeCareBtn" class="rbx-3d rounded-xl bg-emerald-500/90 border-b-4 border-emerald-700 px-2 py-1 text-xs font-black text-slate-950 cursor-pointer whitespace-nowrap" title="護眼柔光濾藍光模式">👁️ 護眼開</button>
+          <button id="muteBtn" class="rbx-3d rounded-xl bg-slate-900/85 border-b-4 border-slate-950 px-2 py-1 text-xs font-black text-white cursor-pointer" title="音效開關">🔊</button>
+          <button id="lobbyFullscreenBtn" class="rbx-3d rounded-xl bg-slate-900/85 border-b-4 border-slate-950 px-2 py-1 text-xs font-black text-white cursor-pointer" title="橫向全螢幕">⛶</button>
         </div>
       </div>
 
-      <div class="flex-1 flex items-center justify-center overflow-y-auto py-1">
-        <div id="lobbyCard" class="w-full max-w-3xl rounded-3xl bg-slate-950/86 border-4 border-white/25 p-4 sm:p-5 backdrop-blur-md shadow-2xl">
-          <div class="text-center mb-3">
-            <h1 class="text-xl sm:text-3xl font-black tracking-wide text-white drop-shadow">
+      <div class="flex-1 flex items-center justify-center overflow-y-auto py-0.5">
+        <div id="lobbyCard" class="w-full max-w-3xl rounded-3xl bg-slate-950/86 border-4 border-white/25 p-3.5 sm:p-4 backdrop-blur-md shadow-2xl">
+          <div class="text-center mb-2">
+            <h1 class="text-lg sm:text-2xl font-black tracking-wide text-white drop-shadow">
               🧱 積木英文特攻隊 <span class="text-amber-300">BLOXVOCAB</span>
             </h1>
-            <p class="text-xs sm:text-sm text-sky-200 font-bold mt-0.5">國小・國中・高中 300 核心單字！每關 10 題（第 10 題隱藏魔王），支援家長拍習題 📸</p>
+            <p id="lobbySubtitle" class="text-xs text-sky-200 font-bold mt-0.5">桃園國小～高中各年級＋何嘉仁各冊讀本 658 單字！32 把武器・護眼 15 分鐘休息機制 👁️</p>
           </div>
 
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2 mb-3">
-            <button data-world="elem" data-selected="true" class="world-card rbx-3d rounded-2xl bg-gradient-to-b from-emerald-500 to-green-600 border-b-4 border-green-800 p-2 sm:p-2.5 text-left cursor-pointer">
-              <div class="text-lg sm:text-xl">🌳</div>
-              <div class="text-xs sm:text-sm font-black text-white leading-tight mt-0.5">國小基礎島</div>
-              <div class="text-[11px] text-emerald-100 font-bold">90 核心單字</div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 mb-2">
+            <button data-world="elem" data-selected="true" class="world-card rbx-3d rounded-2xl bg-gradient-to-b from-emerald-500 to-green-600 border-b-4 border-green-800 p-2 text-left cursor-pointer">
+              <div class="text-lg">🌳</div>
+              <div class="text-xs sm:text-sm font-black text-white leading-tight mt-0.5">桃園國小島</div>
+              <div class="text-[10px] sm:text-[11px] text-emerald-100 font-bold">272字・含何嘉仁</div>
             </button>
-            <button data-world="jh" data-selected="false" class="world-card rbx-3d rounded-2xl bg-gradient-to-b from-violet-500 to-purple-600 border-b-4 border-purple-800 p-2 sm:p-2.5 text-left cursor-pointer">
-              <div class="text-lg sm:text-xl">🏙️</div>
-              <div class="text-xs sm:text-sm font-black text-white leading-tight mt-0.5">國中會考城</div>
-              <div class="text-[11px] text-violet-100 font-bold">90 會考必考</div>
+            <button data-world="jh" data-selected="false" class="world-card rbx-3d rounded-2xl bg-gradient-to-b from-violet-500 to-purple-600 border-b-4 border-purple-800 p-2 text-left cursor-pointer">
+              <div class="text-lg">🏙️</div>
+              <div class="text-xs sm:text-sm font-black text-white leading-tight mt-0.5">桃園國中城</div>
+              <div class="text-[10px] sm:text-[11px] text-violet-100 font-bold">206字・含何嘉仁</div>
             </button>
-            <button data-world="hs" data-selected="false" class="world-card rbx-3d rounded-2xl bg-gradient-to-b from-rose-500 to-pink-600 border-b-4 border-pink-800 p-2 sm:p-2.5 text-left cursor-pointer">
-              <div class="text-lg sm:text-xl">🎓</div>
-              <div class="text-xs sm:text-sm font-black text-white leading-tight mt-0.5">高中學測塔</div>
-              <div class="text-[11px] text-rose-100 font-bold">120 學測必考</div>
+            <button data-world="hs" data-selected="false" class="world-card rbx-3d rounded-2xl bg-gradient-to-b from-rose-500 to-pink-600 border-b-4 border-pink-800 p-2 text-left cursor-pointer">
+              <div class="text-lg">🎓</div>
+              <div class="text-xs sm:text-sm font-black text-white leading-tight mt-0.5">桃園高中塔</div>
+              <div class="text-[10px] sm:text-[11px] text-rose-100 font-bold">180字・高一～三</div>
             </button>
-            <button data-world="all" data-selected="false" class="world-card rbx-3d rounded-2xl bg-gradient-to-b from-sky-500 to-blue-600 border-b-4 border-blue-800 p-2 sm:p-2.5 text-left cursor-pointer">
-              <div class="text-lg sm:text-xl">⭐</div>
+            <button data-world="all" data-selected="false" class="world-card rbx-3d rounded-2xl bg-gradient-to-b from-sky-500 to-blue-600 border-b-4 border-blue-800 p-2 text-left cursor-pointer">
+              <div class="text-lg">⭐</div>
               <div class="text-xs sm:text-sm font-black text-white leading-tight mt-0.5">全明星混合</div>
-              <div class="text-[11px] text-sky-100 font-bold">300 字全挑戰</div>
+              <div class="text-[10px] sm:text-[11px] text-sky-100 font-bold">658 字全挑戰</div>
             </button>
-            <button data-world="custom" data-selected="false" class="world-card rbx-3d col-span-2 sm:col-span-1 rounded-2xl bg-gradient-to-b from-amber-500 to-orange-600 border-b-4 border-orange-800 p-2 sm:p-2.5 text-left cursor-pointer">
-              <div class="text-lg sm:text-xl">📸</div>
+            <button data-world="custom" data-selected="false" class="world-card rbx-3d col-span-2 sm:col-span-1 rounded-2xl bg-gradient-to-b from-amber-500 to-orange-600 border-b-4 border-orange-800 p-2 text-left cursor-pointer">
+              <div class="text-lg">📸</div>
               <div class="text-xs sm:text-sm font-black text-white leading-tight mt-0.5">家長習題關</div>
-              <div id="customWorldCount" class="text-[11px] text-amber-100 font-bold">拍照匯入出題</div>
+              <div id="customWorldCount" class="text-[10px] sm:text-[11px] text-amber-100 font-bold">拍照匯入出題</div>
             </button>
           </div>
 
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2 mb-3.5">
-            <button data-mode="arena" data-selected="true" class="mode-pill rbx-3d rounded-xl bg-slate-800/90 border-2 border-slate-600 px-2 py-1.5 text-xs font-black text-white cursor-pointer">🎯 看中文射英文</button>
-            <button data-mode="listen" data-selected="false" class="mode-pill rbx-3d rounded-xl bg-slate-800/90 border-2 border-slate-600 px-2 py-1.5 text-xs font-black text-white cursor-pointer">🎧 聽發音射英文</button>
-            <button data-mode="cloze" data-selected="false" class="mode-pill rbx-3d rounded-xl bg-slate-800/90 border-2 border-slate-600 px-2 py-1.5 text-xs font-black text-white cursor-pointer">📝 句子填空</button>
-            <button data-mode="endless" data-selected="false" class="mode-pill rbx-3d rounded-xl bg-slate-800/90 border-2 border-rose-500/80 px-2 py-1.5 text-xs font-black text-rose-200 cursor-pointer">🔥 無盡生存</button>
-            <button data-mode="mistakes" data-selected="false" class="mode-pill rbx-3d col-span-2 sm:col-span-1 rounded-xl bg-slate-800/90 border-2 border-slate-600 px-2 py-1.5 text-xs font-black text-white cursor-pointer">🧠 艾賓浩斯錯題</button>
+          <!-- Compact Taoyuan Grade & HESS Book Selector -->
+          <div id="lobbyBookWrap" class="flex items-center gap-2 mb-2 rounded-xl bg-slate-900/90 border border-sky-400/45 px-2.5 py-1.5">
+            <span class="text-[11px] sm:text-xs font-black text-sky-300 shrink-0">📚 年級／冊別：</span>
+            <select id="lobbyBookSelect" class="flex-1 min-w-0 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-xs font-black text-white cursor-pointer"></select>
           </div>
 
-          <button id="startGameBtn" class="rbx-3d w-full py-3 sm:py-3.5 rounded-2xl bg-gradient-to-b from-lime-400 to-emerald-500 hover:from-lime-300 hover:to-emerald-400 border-b-[6px] border-emerald-700 text-slate-950 font-black text-lg sm:text-2xl tracking-wider shadow-xl cursor-pointer">
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 mb-2">
+            <button data-mode="arena" data-selected="true" class="mode-pill rbx-3d rounded-xl bg-slate-800/90 border-2 border-slate-600 px-2 py-1 text-xs font-black text-white cursor-pointer">🎯 看中文射英文</button>
+            <button data-mode="listen" data-selected="false" class="mode-pill rbx-3d rounded-xl bg-slate-800/90 border-2 border-slate-600 px-2 py-1 text-xs font-black text-white cursor-pointer">🎧 聽發音射英文</button>
+            <button data-mode="cloze" data-selected="false" class="mode-pill rbx-3d rounded-xl bg-slate-800/90 border-2 border-slate-600 px-2 py-1 text-xs font-black text-white cursor-pointer">📝 句子填空</button>
+            <button data-mode="endless" data-selected="false" class="mode-pill rbx-3d rounded-xl bg-slate-800/90 border-2 border-rose-500/80 px-2 py-1 text-xs font-black text-rose-200 cursor-pointer">🔥 無盡生存</button>
+            <button data-mode="mistakes" data-selected="false" class="mode-pill rbx-3d col-span-2 sm:col-span-1 rounded-xl bg-slate-800/90 border-2 border-slate-600 px-2 py-1 text-xs font-black text-white cursor-pointer">🧠 艾賓浩斯錯題</button>
+          </div>
+
+          <button id="startGameBtn" class="rbx-3d w-full py-2.5 sm:py-3 rounded-2xl bg-gradient-to-b from-lime-400 to-emerald-500 hover:from-lime-300 hover:to-emerald-400 border-b-[5px] border-emerald-700 text-slate-950 font-black text-base sm:text-xl tracking-wider shadow-xl cursor-pointer">
             ▶ 開始第 <span id="lobbyStageNum">1</span> 關（10 題）！
           </button>
 
-          <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 font-bold">
+          <div class="mt-2 flex flex-wrap items-center justify-between gap-1.5 text-xs text-slate-300 font-bold">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <button id="lobbyGunBtn" class="rbx-3d px-2.5 py-1 rounded-xl bg-slate-800/90 border-2 border-amber-400 text-xs font-black text-white cursor-pointer">
+              <button id="lobbyGunBtn" class="rbx-3d px-2 py-0.5 rounded-xl bg-slate-800/90 border-2 border-amber-400 text-[11px] sm:text-xs font-black text-white cursor-pointer">
                 🔫 槍：<strong id="lobbyGunLabel" class="text-amber-300">M9 戰術手槍</strong>
               </button>
-              <button id="lobbyKnifeBtn" class="rbx-3d px-2.5 py-1 rounded-xl bg-slate-800/90 border-2 border-slate-600 text-xs font-black text-white cursor-pointer">
+              <button id="lobbyKnifeBtn" class="rbx-3d px-2 py-0.5 rounded-xl bg-slate-800/90 border-2 border-slate-600 text-[11px] sm:text-xs font-black text-white cursor-pointer">
                 🔪 刀：<strong id="lobbyKnifeLabel" class="text-pink-300">經典折疊小刀</strong>
               </button>
               <span id="endlessBestBadge" class="hidden px-2 py-0.5 rounded-lg bg-rose-500/20 border border-rose-400/50 text-rose-200 text-[11px] font-black">🔥 無盡紀錄 0 波</span>
             </div>
-            <label class="inline-flex items-center gap-1.5 text-sky-300 cursor-pointer shrink-0">
+            <label class="inline-flex items-center gap-1.5 text-sky-300 cursor-pointer shrink-0 text-[11px] sm:text-xs">
               <input id="dualHandPrefToggle" type="checkbox" class="accent-amber-400 w-4 h-4" />
               顯示雙手搖桿鍵
             </label>
           </div>
         </div>
       </div>
-      <div class="h-1"></div>
+      <div class="h-0.5"></div>
     </div>
 
     <!-- 2. 3-2-1-GO COUNTDOWN OVERLAY -->
@@ -206,6 +229,7 @@
         <button id="pauseBtn" class="rbx-3d w-9 h-9 rounded-xl bg-slate-950/80 border-2 border-white/35 text-white font-black text-base flex items-center justify-center cursor-pointer" title="暫停">⏸</button>
         <div id="hudHearts" class="px-2.5 py-1 rounded-xl bg-slate-950/80 border-2 border-white/25 text-xs sm:text-sm tracking-wide">❤️❤️❤️❤️❤️❤️</div>
         <div id="hudStageBadge" class="hidden md:inline-flex px-2.5 py-1 rounded-xl bg-blue-600/90 border-2 border-white/35 text-white text-xs font-black">第 1 關</div>
+        <div id="hudPlaytimePill" class="px-2 py-1 rounded-xl bg-slate-950/80 border-2 border-emerald-400/60 text-[11px] font-black text-emerald-300">⏱️ 15:00</div>
       </div>
 
       <div class="flex items-center gap-1.5 pointer-events-auto">
@@ -317,13 +341,73 @@
         <div id="modalBody" class="flex-1 overflow-y-auto p-3 sm:p-4"></div>
       </div>
     </div>
+
+    <!-- 8. MANDATORY EYE-CARE REST (5 MIN) & DAILY CAP (30 MIN) LOCK OVERLAY -->
+    <div id="playtimeLockOverlay" class="hidden absolute inset-0 z-[60] flex items-center justify-center bg-emerald-950/95 backdrop-blur-md p-3 overflow-y-auto">
+      <div class="w-full max-w-lg rounded-3xl bg-slate-900/95 border-4 border-emerald-400/80 p-4 sm:p-6 text-center shadow-2xl my-auto">
+        <div id="playtimeLockIcon" class="text-4xl sm:text-5xl mb-1">👀🌿</div>
+        <h2 id="playtimeLockTitle" class="text-xl sm:text-3xl font-black text-emerald-300">護眼休息時間到囉！</h2>
+        <p id="playtimeLockSubtitle" class="text-xs sm:text-sm text-slate-200 font-bold mt-1 mb-3">
+          連續玩滿 15 分鐘囉！讓眼睛看遠方休息 5 分鐘，等等就能繼續闖關！
+        </p>
+
+        <div class="rounded-2xl bg-slate-950/90 border-2 border-emerald-400/50 py-3 px-4 mb-3">
+          <div id="playtimeLockLabel" class="text-[11px] font-black text-emerald-300 tracking-wider">強制休息倒數計時</div>
+          <div id="playtimeLockTimer" class="text-4xl sm:text-5xl font-black text-amber-300 tracking-widest mt-0.5">05:00</div>
+          <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden mt-2">
+            <div id="playtimeLockBar" class="h-full bg-gradient-to-r from-emerald-400 to-sky-400 transition-all duration-500" style="width: 100%"></div>
+          </div>
+          <div id="playtimeLockMeta" class="text-[11px] text-slate-400 font-bold mt-1.5">今日累積學習 15/30 分鐘 · 所有積分與錯題已自動存檔</div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1.5 mb-3 text-left">
+          <div class="rounded-xl bg-emerald-900/45 border border-emerald-500/40 p-2">
+            <div class="text-base">🌲</div>
+            <div class="text-[11px] font-black text-emerald-200">望遠 6 公尺</div>
+            <div class="text-[10px] text-slate-300">看看窗外遠處放鬆眼肌</div>
+          </div>
+          <div class="rounded-xl bg-sky-900/45 border border-sky-500/40 p-2">
+            <div class="text-base">💧</div>
+            <div class="text-[11px] font-black text-sky-200">喝水＋眨眼</div>
+            <div class="text-[10px] text-slate-300">慢慢眨眼 10 次防乾澀</div>
+          </div>
+          <div class="rounded-xl bg-amber-900/45 border border-amber-500/40 p-2">
+            <div class="text-base">🤸</div>
+            <div class="text-[11px] font-black text-amber-200">起身伸展</div>
+            <div class="text-[10px] text-slate-300">活動肩頸、離螢幕 35cm+</div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-center gap-2">
+          <button id="playtimeParentUnlockBtn" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-300 hover:text-white text-xs font-bold cursor-pointer">
+            👨‍👩‍👧 家長驗證管理
+          </button>
+        </div>
+
+        <div id="playtimeParentGate" class="hidden mt-3 rounded-2xl bg-slate-950 border border-amber-400/60 p-3 text-left">
+          <div id="parentGateQuestion" class="text-xs font-black text-amber-300 mb-2">家長數學驗證：請問 7 × 8 = ?</div>
+          <div class="flex items-center gap-2">
+            <input id="parentGateInput" type="number" inputmode="numeric" placeholder="輸入答案" class="w-28 rounded-xl bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs font-black text-white" />
+            <button id="parentGateVerifyBtn" class="rbx-3d px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-black cursor-pointer">驗證</button>
+            <button id="parentGateCancelBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">取消</button>
+          </div>
+          <div id="parentGateActions" class="hidden mt-2.5 pt-2.5 border-t border-slate-800 flex flex-wrap gap-2">
+            <button id="parentSkipRestBtn" class="rbx-3d px-3 py-1.5 rounded-xl bg-emerald-400 text-slate-950 text-xs font-black cursor-pointer">✅ 提前結束本次休息</button>
+            <button id="parentAdd15Btn" class="rbx-3d px-3 py-1.5 rounded-xl bg-sky-400 text-slate-950 text-xs font-black cursor-pointer">➕ 今日額外延長 15 分鐘</button>
+            <button id="parentResetTodayBtn" class="rbx-3d px-3 py-1.5 rounded-xl bg-rose-500 text-white text-xs font-black cursor-pointer">🔄 重置今日計時</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script src="./vocab.js"></script>
+  <script src="./vocab_curriculum.js"></script>
   <script src="./weapons.js"></script>
   <script src="./engine.js"></script>
   <script src="./parent.js"></script>
   <script src="./ebbinghaus.js"></script>
+  <script src="./playtime.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

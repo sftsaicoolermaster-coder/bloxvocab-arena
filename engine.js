@@ -890,6 +890,10 @@
         return custom.slice();
       }
       let pool = bank.slice();
+      if (this.config.book && this.config.book !== 'all') {
+        const byBook = pool.filter((i) => i.book === this.config.book);
+        if (byBook.length) return byBook;
+      }
       if (this.config.grade === 'elem') pool = pool.filter((i) => i.grade === 'elem');
       else if (this.config.grade === 'jh') pool = pool.filter((i) => i.grade === 'jh');
       else if (this.config.grade === 'hs') pool = pool.filter((i) => i.grade === 'hs');
@@ -908,6 +912,10 @@
       };
       if (this.config.grade === 'custom' && custom.length > 1) {
         addUnique(custom.filter((i) => i.w !== target.w));
+      }
+      if (target.book) {
+        const sameBook = bank.filter((i) => i.w !== target.w && i.book === target.book);
+        if (sameBook.length) addUnique(sameBook);
       }
       const sameGrade = bank.filter((i) => i.w !== target.w && i.grade === target.grade);
       const sameTopic = sameGrade.filter((i) => i.topic === target.topic);
@@ -1115,9 +1123,9 @@
             if (pk.kind === 'heal') {
               this.state.hp = Math.min(this.state.maxHp, this.state.hp + 1);
             } else if (pk.kind === 'double') {
-              this.buffs.doublePts = 10;
+              this.buffs.doublePts = 6;
             } else if (pk.kind === 'turbo') {
-              this.buffs.turbo = 8;
+              this.buffs.turbo = 7;
             }
             this.floatTexts.push({
               x: this.width * 0.5,
@@ -1375,10 +1383,13 @@
     getMeleeRange() {
       if (!this.weapon || !this.weapon.isMelee) return Infinity;
       if (this.weapon.type === 'lightsaber') return 6.8;
+      if (this.weapon.type === 'scythe') return 6.6;
       if (this.weapon.type === 'katana') return 6.4;
+      if (this.weapon.type === 'machete') return 5.8;
       if (this.weapon.type === 'tomahawk') return 5.6;
       if (this.weapon.type === 'karambit') return 5.2;
       if (this.weapon.type === 'butterfly') return 5.1;
+      if (this.weapon.type === 'kunai') return 5.0;
       if (this.weapon.type === 'knife') return 4.8;
       return 4.4;
     }
@@ -1449,14 +1460,15 @@
       } else {
         this.recoil = 1.0;
         this.muzzleFlash = 1.0;
-        if (['sniper', 'barrett', 'shotgun', 'autoshotgun', 'deagle', 'revolver', 'plasma_cannon'].includes(this.weapon.type)) {
+        if (['sniper', 'm24', 'barrett', 'shotgun', 'autoshotgun', 'deagle', 'revolver', 'plasma_cannon', 'laser_cannon'].includes(this.weapon.type)) {
           this.screenShake = Math.max(this.screenShake, this.weapon.damage >= 4 ? 4.8 : 3.2);
         }
         const muzzleX = this.player.adsFactor > 0.5 ? this.width * 0.5 : this.width * 0.69;
         const muzzleY = this.player.adsFactor > 0.5 ? this.height * 0.58 : this.height * 0.76;
 
-        // Brass shell casing ejection (for firearms except energy rail/plasma)
-        if (this.weapon.type !== 'railgun' && this.weapon.type !== 'plasma_cannon') {
+        const isEnergy = ['railgun', 'plasma_cannon', 'laser_cannon'].includes(this.weapon.type);
+        // Brass shell casing ejection (for firearms except energy rail/plasma/laser)
+        if (!isEnergy) {
           this.shells.push({
             x: muzzleX + 34,
             y: muzzleY + 18,
@@ -1469,7 +1481,6 @@
           });
         }
 
-        const isEnergy = this.weapon.type === 'railgun' || this.weapon.type === 'plasma_cannon';
         const pellets = this.weapon.pellets || 1;
         for (let i = 0; i < pellets; i++) {
           const spreadX = pellets > 1 ? (Math.random() - 0.5) * 44 : 0;
@@ -1479,8 +1490,8 @@
             x2: endX + spreadX, y2: endY + spreadY,
             color: this.weapon.beamColor,
             isRail: isEnergy,
-            life: isEnergy ? 0.22 : 0.12,
-            maxLife: isEnergy ? 0.22 : 0.12
+            life: isEnergy ? 0.24 : 0.12,
+            maxLife: isEnergy ? 0.24 : 0.12
           });
         }
       }
@@ -1521,17 +1532,18 @@
         this.state.combo += 1;
         this.state.maxCombo = Math.max(this.state.maxCombo, this.state.combo);
 
-        const comboBonus = Math.min(80, (this.state.combo - 1) * 15);
-        const feverMult = this.state.combo >= 5 ? 1.5 : 1.0;
+        // Balanced rewarding economy: ~300–430 points per 10-question stage so unlocking weapons takes real effort!
+        const comboBonus = Math.min(18, (this.state.combo - 1) * 3);
+        const feverMult = this.state.combo >= 5 ? 1.25 : 1.0;
         const doubleMult = (this.buffs && this.buffs.doublePts > 0) ? 2.0 : 1.0;
-        const basePts = hit.isBoss ? (hit.isMiniBoss ? 180 : 280) : 85;
+        const basePts = hit.isBoss ? (hit.isMiniBoss ? 45 : 80) : 18;
         const pts = Math.round((basePts + comboBonus) * feverMult * doubleMult);
         this.state.score += pts;
         this.state.pointsEarned += pts;
         this.state.stageWords.push(hit.word);
 
-        // Drop a glowing 3D supply crate on Arena floor when beating Elite/Boss or hitting combo streaks!
-        if (hit.isBoss || (this.state.combo >= 3 && this.state.combo % 3 === 0)) {
+        // Drop a glowing 3D supply crate on Arena floor when beating Elite/Boss or hitting 5-combo streaks!
+        if (hit.isBoss || (this.state.combo >= 5 && this.state.combo % 5 === 0)) {
           this.spawnPickup(hit.x, hit.z);
         }
 
@@ -1574,7 +1586,7 @@
             this.player.aiming = false;
             const acc = this.state.shotCount > 0 ? Math.round((this.state.correctCount / this.state.shotCount) * 100) : 100;
             const stars = this.state.hp >= 4 ? 3 : this.state.hp >= 2 ? 2 : 1;
-            const stageBonusPts = 80 + stars * 40;
+            const stageBonusPts = 25 + stars * 15;
             this.state.pointsEarned += stageBonusPts;
             if (this.cb.onStageComplete) {
               this.cb.onStageComplete({
@@ -2517,6 +2529,62 @@
           ctx.lineTo(32, -22);
           ctx.closePath();
           ctx.fill(); ctx.stroke();
+        } else if (wp.type === 'scythe') {
+          // Frost Scythe Long Staff + Curved Glowing Ice Blade
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(14, -185, 16, 215); ctx.strokeRect(14, -185, 16, 215);
+          ctx.save();
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 16;
+          const grad = ctx.createLinearGradient(20, -185, -100, -120);
+          grad.addColorStop(0, '#e0f2fe');
+          grad.addColorStop(0.55, '#38bdf8');
+          grad.addColorStop(1, '#0284c7');
+          ctx.fillStyle = grad;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(22, -185);
+          ctx.quadraticCurveTo(-70, -210, -108, -112);
+          ctx.quadraticCurveTo(-55, -148, 18, -155);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+        } else if (wp.type === 'machete') {
+          // Wide Jungle Machete Heavy Blade
+          ctx.fillStyle = '#14532d';
+          ctx.fillRect(12, -24, 24, 52); ctx.strokeRect(12, -24, 24, 52);
+          const grad = ctx.createLinearGradient(0, -24, -20, -175);
+          grad.addColorStop(0, '#64748b');
+          grad.addColorStop(0.5, '#e2e8f0');
+          grad.addColorStop(1, '#94a3b8');
+          ctx.fillStyle = grad;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(10, -24);
+          ctx.lineTo(-18, -168);
+          ctx.quadraticCurveTo(6, -186, 36, -158);
+          ctx.lineTo(36, -24);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        } else if (wp.type === 'kunai') {
+          // Ninja Shadow Kunai with Purple Ring
+          ctx.strokeStyle = '#c084fc';
+          ctx.lineWidth = 7;
+          ctx.beginPath(); ctx.arc(24, 34, 14, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#1e1b4b';
+          ctx.fillRect(14, -20, 20, 44); ctx.strokeRect(14, -20, 20, 44);
+          ctx.fillStyle = '#312e81';
+          ctx.strokeStyle = '#e9d5ff';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(24, -145);
+          ctx.lineTo(-8, -56);
+          ctx.lineTo(24, -20);
+          ctx.lineTo(54, -56);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
         } else if (wp.type === 'pocket_knife') {
           // Compact Classic Folding Pocket Knife
           ctx.fillStyle = '#334155';
@@ -2574,12 +2642,12 @@
 
       // Realistic Starburst Muzzle Flash
       if (this.muzzleFlash > 0.12) {
-        const mfX = ['sniper', 'barrett', 'minigun', 'railgun', 'plasma_cannon'].includes(wp.type) ? -148 : -108;
+        const mfX = ['sniper', 'm24', 'barrett', 'minigun', 'railgun', 'plasma_cannon', 'laser_cannon', 'usp'].includes(wp.type) ? -152 : -108;
         const mfY = -56;
         ctx.save();
         ctx.translate(mfX, mfY);
         ctx.globalAlpha = this.muzzleFlash;
-        const mColor = wp.type === 'railgun' ? '#38bdf8' : wp.type === 'plasma_cannon' ? '#e879f9' : '#fb923c';
+        const mColor = wp.type === 'railgun' ? '#38bdf8' : wp.type === 'plasma_cannon' ? '#e879f9' : wp.type === 'laser_cannon' ? '#fde047' : '#fb923c';
         ctx.fillStyle = mColor;
         ctx.beginPath();
         for (let i = 0; i < 8; i++) {
@@ -2599,7 +2667,7 @@
       ctx.lineWidth = 3;
 
       // Left Roblox R6 Blocky Supporting Hand + Blue Sleeve (for 2-handed rifles/shotguns/smgs)
-      if (wp.type !== 'pistol' && wp.type !== 'deagle' && wp.type !== 'revolver') {
+      if (!['pistol', 'usp', 'deagle', 'revolver', 'uzi'].includes(wp.type)) {
         ctx.fillStyle = '#2563eb';
         ctx.fillRect(-72, 16, 36, 48); ctx.strokeRect(-72, 16, 36, 48);
         ctx.fillStyle = '#fde047';
@@ -2613,7 +2681,7 @@
       ctx.fillRect(10, 44, 38, 56); ctx.strokeRect(10, 44, 38, 56);
 
       // Weapon-Specific Realistic 3D-Shaded Receiver, Barrel, Optics & Magazines
-      if (wp.type === 'pistol' || wp.type === 'deagle' || wp.type === 'revolver') {
+      if (['pistol', 'usp', 'deagle', 'revolver', 'uzi'].includes(wp.type)) {
         const slideKick = wp.type === 'revolver' ? 0 : this.recoil * 16;
         const isDeagle = wp.type === 'deagle' || wp.type === 'revolver';
         ctx.fillStyle = wp.secondaryColor;
@@ -2624,9 +2692,16 @@
         grad.addColorStop(1, wp.bodyColor);
         ctx.fillStyle = grad;
         ctx.fillRect(-88 + slideKick, -64, 134, 32); ctx.strokeRect(-88 + slideKick, -64, 134, 32);
-        if (wp.type === 'revolver') {
+        if (wp.type === 'usp') {
+          // Extended Tactical Silencer Barrel
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(-152, -58, 68, 18); ctx.strokeRect(-152, -58, 68, 18);
+        } else if (wp.type === 'revolver') {
           ctx.fillStyle = '#cbd5e1';
           ctx.fillRect(-26, -62, 46, 36); ctx.strokeRect(-26, -62, 46, 36);
+        } else if (wp.type === 'uzi') {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(14, 18, 20, 42); ctx.strokeRect(14, 18, 20, 42);
         }
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(-82 + slideKick, -72, 10, 8);
@@ -2648,20 +2723,21 @@
         ctx.fillStyle = '#f59e0b';
         ctx.fillRect(-124, -64, 14, 52); ctx.strokeRect(-124, -64, 14, 52);
         ctx.fillRect(-74, -64, 14, 52); ctx.strokeRect(-74, -64, 14, 52);
-      } else if (wp.type === 'railgun' || wp.type === 'plasma_cannon') {
+      } else if (wp.type === 'railgun' || wp.type === 'plasma_cannon' || wp.type === 'laser_cannon') {
         const isNova = wp.type === 'plasma_cannon';
-        ctx.fillStyle = isNova ? '#3b0764' : '#1e1b4b';
+        const isHyper = wp.type === 'laser_cannon';
+        ctx.fillStyle = isHyper ? '#0f172a' : isNova ? '#3b0764' : '#1e1b4b';
         ctx.fillRect(-38, -66, 108, 56); ctx.strokeRect(-38, -66, 108, 56);
-        ctx.fillStyle = isNova ? '#581c87' : '#312e81';
-        ctx.fillRect(-144, -68, 110, 18); ctx.strokeRect(-144, -68, 110, 18);
-        ctx.fillRect(-144, -32, 110, 18); ctx.strokeRect(-144, -32, 110, 18);
-        ctx.fillStyle = isNova ? '#e879f9' : '#38bdf8';
-        ctx.fillRect(-138, -48, 130, 14);
+        ctx.fillStyle = isHyper ? '#1e3a8a' : isNova ? '#581c87' : '#312e81';
+        ctx.fillRect(-148, -68, 114, 18); ctx.strokeRect(-148, -68, 114, 18);
+        ctx.fillRect(-148, -32, 114, 18); ctx.strokeRect(-148, -32, 114, 18);
+        ctx.fillStyle = isHyper ? '#fde047' : isNova ? '#e879f9' : '#38bdf8';
+        ctx.fillRect(-142, -48, 134, 14);
         ctx.fillStyle = '#facc15';
         ctx.fillRect(-130, -68, 18, 6); ctx.fillRect(-84, -68, 18, 6);
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(-16, -92, 54, 24); ctx.strokeRect(-16, -92, 54, 24);
-        ctx.fillStyle = isNova ? '#f472b6' : '#38bdf8';
+        ctx.fillStyle = isHyper ? '#fde047' : isNova ? '#f472b6' : '#38bdf8';
         ctx.fillRect(-6, -86, 34, 12);
       } else if (wp.type === 'shotgun' || wp.type === 'autoshotgun') {
         const isAuto = wp.type === 'autoshotgun';
@@ -2684,11 +2760,12 @@
         ctx.fillStyle = isAuto ? '#334155' : '#92400e';
         ctx.fillRect(64, -48, 36, 36); ctx.strokeRect(64, -48, 36, 36);
       } else {
-        // Realistic Tactical Rifle / AK-47 / SCAR-H / P90 / SMG / AWP & Barrett .50 Sniper
-        const isSniper = wp.type === 'sniper' || wp.type === 'barrett';
+        // Realistic Tactical Rifle / AK-47 / SCAR-H / AUG / Vector / P90 / SMG / M249 LMG / AWP, M24 & Barrett .50
+        const isSniper = ['sniper', 'm24', 'barrett'].includes(wp.type);
         const isAk = wp.type === 'ak';
         const isP90 = wp.type === 'p90';
-        const barrelLen = wp.type === 'barrett' ? 162 : isSniper ? 148 : (wp.type === 'smg' || isP90) ? 98 : 124;
+        const isLmg = wp.type === 'lmg';
+        const barrelLen = wp.type === 'barrett' ? 162 : isSniper ? 148 : ['smg', 'p90', 'vector'].includes(wp.type) ? 98 : 126;
 
         ctx.fillStyle = wp.bodyColor;
         ctx.fillRect(-46, -60, 114, 48); ctx.strokeRect(-46, -60, 114, 48);
@@ -2705,6 +2782,12 @@
         if (isP90) {
           ctx.fillStyle = 'rgba(56,189,248,0.55)';
           ctx.fillRect(-66, -72, 108, 12); ctx.strokeRect(-66, -72, 108, 12);
+        } else if (isLmg) {
+          // Green M249 Ammo Box
+          ctx.fillStyle = '#15803d';
+          ctx.fillRect(-42, -12, 48, 38); ctx.strokeRect(-42, -12, 48, 38);
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(-34, -4, 32, 8);
         } else {
           ctx.fillStyle = isAk ? '#eab308' : '#0f172a';
           ctx.beginPath();
