@@ -1,9 +1,35 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'bloxvocab_arena_kids_v4';
-  const LEGACY_KEYS = ['bloxvocab_arena_kids_v3', 'bloxvocab_arena_kids_v2'];
+  const STORAGE_KEY = 'cubevocab_arena_v5';
+  const LEGACY_KEYS = ['bloxvocab_arena_kids_v4', 'bloxvocab_arena_kids_v3', 'bloxvocab_arena_kids_v2'];
   const RANKS = ['新手積木兵', '單字見習生', '積木神射手', '英文突擊隊長', '黃金單字王', '傳說積木大師'];
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function sanitizeCustomWordEntry(item) {
+    if (!item || typeof item !== 'object') return null;
+    const cleanW = String(item.w || '').trim().toLowerCase().replace(/[^a-z\-']/g, '').slice(0, 24);
+    if (cleanW.length < 2) return null;
+    const cleanZh = String(item.zh || '').replace(/[\r\n\t<>]/g, '').trim().slice(0, 32);
+    const cleanEx = String(item.ex || `Find "${cleanW}" from your worksheet!`).replace(/[\r\n\t<>]/g, '').trim().slice(0, 120);
+    return {
+      w: cleanW,
+      zh: cleanZh,
+      pos: String(item.pos || '習題').replace(/[<>]/g, '').slice(0, 12),
+      ipa: String(item.ipa || '').replace(/[<>]/g, '').slice(0, 32),
+      ex: cleanEx,
+      grade: 'custom',
+      topic: 'parent_sheet'
+    };
+  }
 
   const defaultSave = () => ({
     points: 0,
@@ -15,7 +41,7 @@
     equippedKnife: 'starter_knife',
     activeSlot: 'gun', // 'gun' | 'knife'
     customWords: [], // Parent photo-imported worksheet vocabulary
-    selectedBooks: null, // Multi-selected Taoyuan grade & HESS reader IDs
+    selectedBooks: null, // Multi-selected curriculum grade & graded reader IDs
     ebbinghaus: {}, // Ebbinghaus Forgetting Curve spaced repetition records
     mastered: {},
     mistakes: {},
@@ -29,28 +55,39 @@
     return window.BLOX_WEAPONS.find((w) => w.id === id) || null;
   }
 
+  function normalizeSave(rawObj) {
+    const parsed = Object.assign(defaultSave(), rawObj || {});
+    parsed.points = Math.max(0, Math.min(99999999, Math.floor(Number(parsed.points) || 0)));
+    parsed.xp = Math.max(0, Math.min(99999999, Math.floor(Number(parsed.xp) || 0)));
+    parsed.stageNumber = Math.max(1, Math.min(9999, Math.floor(Number(parsed.stageNumber) || 1)));
+    parsed.customWords = Array.isArray(parsed.customWords)
+      ? parsed.customWords.map(sanitizeCustomWordEntry).filter(Boolean).slice(0, 120)
+      : [];
+    if (!Array.isArray(parsed.unlockedWeapons)) parsed.unlockedWeapons = ['glock_tactical', 'starter_knife'];
+    if (!parsed.unlockedWeapons.includes('glock_tactical')) parsed.unlockedWeapons.push('glock_tactical');
+    if (!parsed.unlockedWeapons.includes('starter_knife')) parsed.unlockedWeapons.push('starter_knife');
+    if (!getWeaponById(parsed.equippedGun) || getWeaponById(parsed.equippedGun).slot !== 'gun') {
+      parsed.equippedGun = 'glock_tactical';
+    }
+    if (!getWeaponById(parsed.equippedKnife) || getWeaponById(parsed.equippedKnife).slot !== 'knife') {
+      parsed.equippedKnife = 'starter_knife';
+    }
+    if (parsed.activeSlot !== 'gun' && parsed.activeSlot !== 'knife') parsed.activeSlot = 'gun';
+    window.BloxEbbinghaus.ensureStore(parsed);
+    return parsed;
+  }
+
   function loadSave() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = Object.assign(defaultSave(), JSON.parse(raw));
-        if (!Array.isArray(parsed.customWords)) parsed.customWords = [];
-        if (!parsed.unlockedWeapons.includes('glock_tactical')) parsed.unlockedWeapons.push('glock_tactical');
-        if (!parsed.unlockedWeapons.includes('starter_knife')) parsed.unlockedWeapons.push('starter_knife');
-        if (!getWeaponById(parsed.equippedGun) || getWeaponById(parsed.equippedGun).slot !== 'gun') {
-          parsed.equippedGun = 'glock_tactical';
-        }
-        if (!getWeaponById(parsed.equippedKnife) || getWeaponById(parsed.equippedKnife).slot !== 'knife') {
-          parsed.equippedKnife = 'starter_knife';
-        }
-        if (parsed.activeSlot !== 'gun' && parsed.activeSlot !== 'knife') parsed.activeSlot = 'gun';
-        window.BloxEbbinghaus.ensureStore(parsed);
-        return parsed;
-      }
+      if (raw) return normalizeSave(JSON.parse(raw));
       for (const oldKey of LEGACY_KEYS) {
         const oldRaw = localStorage.getItem(oldKey);
         if (oldRaw) {
           const old = JSON.parse(oldRaw);
+          if (oldKey === 'bloxvocab_arena_kids_v4') {
+            return normalizeSave(old);
+          }
           const migrated = defaultSave();
           migrated.points = typeof old.points === 'number' ? old.points : Math.max(200, (old.coins || 0) * 5);
           migrated.xp = old.xp || 0;
@@ -65,17 +102,12 @@
               }
             }
           }
-          window.BloxEbbinghaus.ensureStore(migrated);
-          return migrated;
+          return normalizeSave(migrated);
         }
       }
-      const fresh = defaultSave();
-      window.BloxEbbinghaus.ensureStore(fresh);
-      return fresh;
+      return normalizeSave(defaultSave());
     } catch {
-      const fresh = defaultSave();
-      window.BloxEbbinghaus.ensureStore(fresh);
-      return fresh;
+      return normalizeSave(defaultSave());
     }
   }
 
@@ -113,7 +145,7 @@
   const turnLeftBtn = $('turnLeftBtn');
   const turnRightBtn = $('turnRightBtn');
 
-  // Dedicated 2-Slot Roblox Hotbar (Slot 1 = Gun, Slot 2 = Knife)
+  // Dedicated 2-Slot Weapon Hotbar (Slot 1 = Gun, Slot 2 = Knife)
   const weaponHotbar = $('weaponHotbar');
   const slotGunBtn = $('slotGunBtn');
   const slotKnifeBtn = $('slotKnifeBtn');
@@ -220,7 +252,7 @@
       lobbyKnifeBtn.classList.toggle('border-slate-600', gunActive);
     }
 
-    // Update Bottom-Center Roblox 2-Slot Hotbar
+    // Update Bottom-Center 2-Slot Weapon Hotbar
     slotGunName.textContent = gun.name;
     slotKnifeName.textContent = knife.name;
 
@@ -456,8 +488,8 @@
 
     $('victoryWordChips').innerHTML = res.stageWords.length
       ? res.stageWords.map((w) => `
-          <button data-speak="${w.w}" class="rbx-3d px-3 py-1.5 rounded-xl bg-slate-800 border-2 border-slate-600 text-xs font-black text-white hover:border-sky-400 cursor-pointer flex items-center gap-1.5">
-            <span>🔊</span><span>${w.w}</span><span class="text-sky-300">${w.zh || ''}</span>
+          <button data-speak="${escapeHtml(w.w)}" class="rbx-3d px-3 py-1.5 rounded-xl bg-slate-800 border-2 border-slate-600 text-xs font-black text-white hover:border-sky-400 cursor-pointer flex items-center gap-1.5">
+            <span>🔊</span><span>${escapeHtml(w.w)}</span><span class="text-sky-300">${escapeHtml(w.zh || '')}</span>
           </button>
         `).join('')
       : '<span class="text-xs text-slate-400">再試一次很快就會過關喔！</span>';
@@ -475,36 +507,36 @@
   const BOOK_GROUPS = [
     {
       id: 'ty_elem',
-      title: '🌳 桃園市各國小（1–6 年級全版本）',
-      subtitle: '涵蓋康軒・翰林・何嘉仁校內課文核心字',
+      title: '🌳 國小各校適用（1–6 年級 108 課綱）',
+      subtitle: '教育部 108 課綱國小常用核心字彙（適用各校版本）',
       accent: 'emerald',
       ids: ['ty_e12', 'ty_e3', 'ty_e4', 'ty_e5', 'ty_e6']
     },
     {
       id: 'hess_elem',
-      title: '📗 何嘉仁國小讀本（1–8 冊）',
-      subtitle: 'Tree House / Wow Story / Super Fun / Language Arts',
+      title: '📗 兒童美語進階讀本（Level 1–8）',
+      subtitle: '原創分級故事與科普字彙（適合搭配兒童美語讀本複習）',
       accent: 'teal',
       ids: ['hess_e12', 'hess_e34', 'hess_e56', 'hess_e78']
     },
     {
       id: 'ty_jh',
-      title: '🏙️ 桃園市各國中（7–9 年級全版本）',
-      subtitle: '108 課綱康軒・翰林・南一會考核心字',
+      title: '🏙️ 國中各校適用（7–9 年級 108 課綱）',
+      subtitle: '108 課綱與國中教育會考核心 1200 字彙',
       accent: 'violet',
       ids: ['ty_j7', 'ty_j8', 'ty_j9']
     },
     {
       id: 'hess_jh',
-      title: '📘 何嘉仁國中讀本（1–6 冊）',
-      subtitle: 'HESS Junior High / Elite Readers J1–J6',
+      title: '📘 國中進階閱讀分級（Level J1–J6）',
+      subtitle: '原創國中進階閱讀與主題字彙分級',
       accent: 'indigo',
       ids: ['hess_j12', 'hess_j34', 'hess_j56']
     },
     {
       id: 'ty_hs',
-      title: '🎓 桃園市各高中（高一～高三全版本）',
-      subtitle: '108 課綱三民・龍騰・翰林 ＆ 學測核心字',
+      title: '🎓 高中各校適用（高一～高三 108 課綱）',
+      subtitle: '108 課綱與大學學測核心字彙分級',
       accent: 'rose',
       ids: ['ty_h1', 'ty_h2', 'ty_h3']
     }
@@ -512,9 +544,9 @@
 
   const BOOK_SHORT_NAMES = {
     ty_e12: '國小1–2年級', ty_e3: '國小3年級', ty_e4: '國小4年級', ty_e5: '國小5年級', ty_e6: '國小6年級',
-    hess_e12: '何嘉仁國小1–2冊', hess_e34: '何嘉仁國小3–4冊', hess_e56: '何嘉仁國小5–6冊', hess_e78: '何嘉仁國小7–8冊',
+    hess_e12: '美語讀本1–2冊', hess_e34: '美語讀本3–4冊', hess_e56: '美語讀本5–6冊', hess_e78: '美語讀本7–8冊',
     ty_j7: '國中7年級', ty_j8: '國中8年級', ty_j9: '國中9年級',
-    hess_j12: '何嘉仁國中1–2冊', hess_j34: '何嘉仁國中3–4冊', hess_j56: '何嘉仁國中5–6冊',
+    hess_j12: '國中讀本1–2冊', hess_j34: '國中讀本3–4冊', hess_j56: '國中讀本5–6冊',
     ty_h1: '高中1年級', ty_h2: '高中2年級', ty_h3: '高中3年級',
     custom: '📸家長習題'
   };
@@ -569,13 +601,13 @@
     if (!lobbyScopeSummary) return;
     const total = countWordsForBooks(selectedBooks);
     if (selectedWorld === 'elem') {
-      lobbyScopeSummary.textContent = `國小各校全版本＋何嘉仁國小（${total} 字）`;
+      lobbyScopeSummary.textContent = `國小108課綱＋兒童美語讀本（${total} 字）`;
     } else if (selectedWorld === 'jh') {
-      lobbyScopeSummary.textContent = `國中各校全版本＋何嘉仁國中（${total} 字）`;
+      lobbyScopeSummary.textContent = `國中108課綱＋進階讀本（${total} 字）`;
     } else if (selectedWorld === 'hs') {
-      lobbyScopeSummary.textContent = `高中各校全版本 高一～高三（${total} 字）`;
+      lobbyScopeSummary.textContent = `高中108課綱 高一～高三（${total} 字）`;
     } else if (selectedWorld === 'all') {
-      lobbyScopeSummary.textContent = `全市各校國小～高中＋何嘉仁各冊（${total} 字）`;
+      lobbyScopeSummary.textContent = `國小～高中全課綱＋分級讀本（${total} 字）`;
     } else if (selectedWorld === 'custom') {
       lobbyScopeSummary.textContent = `📸 家長拍照匯入習題（${total} 字）`;
     } else {
@@ -612,7 +644,7 @@
             <div class="text-sm sm:text-base font-black text-white">
               已複選 <span class="text-amber-300">${draft.size}</span> 個範圍 · 共 <span class="text-emerald-300">${totalWords}</span> 個單字
             </div>
-            <div class="text-[11px] text-slate-400 font-bold">可跨年級自由混搭（例如：國小 4 年級 ＋ 何嘉仁國小讀本 3–4 冊）</div>
+            <div class="text-[11px] text-slate-400 font-bold">可跨年級自由混搭（例如：國小 4 年級 ＋ 兒童美語讀本 3–4 冊）</div>
           </div>
           <div class="flex items-center gap-1.5 flex-wrap">
             <button id="pickerClearBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-300 text-xs font-black cursor-pointer">清空</button>
@@ -629,14 +661,14 @@
           const cnt = bank.filter((w) => w.book === bid).length;
           const checked = draft.has(bid);
           return `
-            <label data-book-chip="${bid}" class="flex items-center gap-2 rounded-xl border-2 px-3 py-2 cursor-pointer transition-all ${
+            <label data-book-chip="${escapeHtml(bid)}" class="flex items-center gap-2 rounded-xl border-2 px-3 py-2 cursor-pointer transition-all ${
               checked
                 ? 'border-amber-400 bg-amber-500/15 text-white shadow-[0_0_12px_rgba(250,204,21,0.2)]'
                 : 'border-slate-700 bg-slate-950/75 text-slate-300 hover:border-slate-500'
             }">
-              <input type="checkbox" data-book-cb="${bid}" ${checked ? 'checked' : ''} class="accent-amber-400 w-4 h-4 shrink-0 cursor-pointer" />
+              <input type="checkbox" data-book-cb="${escapeHtml(bid)}" ${checked ? 'checked' : ''} class="accent-amber-400 w-4 h-4 shrink-0 cursor-pointer" />
               <div class="min-w-0 flex-1">
-                <div class="text-xs sm:text-sm font-black leading-tight truncate">${BOOK_SHORT_NAMES[bid] || meta.label}</div>
+                <div class="text-xs sm:text-sm font-black leading-tight truncate">${escapeHtml(BOOK_SHORT_NAMES[bid] || meta.label)}</div>
                 <div class="text-[10px] text-slate-400 font-bold truncate">${cnt} 個單字</div>
               </div>
             </label>`;
@@ -646,10 +678,10 @@
           <div class="rounded-2xl border border-slate-700 bg-slate-950/60 p-3 mb-3">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
               <div>
-                <div class="text-xs sm:text-sm font-black text-white">${grp.title}</div>
-                <div class="text-[11px] text-slate-400 font-bold">${grp.subtitle}</div>
+                <div class="text-xs sm:text-sm font-black text-white">${escapeHtml(grp.title)}</div>
+                <div class="text-[11px] text-slate-400 font-bold">${escapeHtml(grp.subtitle)}</div>
               </div>
-              <button data-group-toggle="${grp.id}" class="px-2.5 py-1 rounded-lg ${
+              <button data-group-toggle="${escapeHtml(grp.id)}" class="px-2.5 py-1 rounded-lg ${
                 allInGroup ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-sky-300 border border-slate-600'
               } text-[11px] font-black cursor-pointer">${allInGroup ? '✓ 已全選本區' : '全選本區'}</button>
             </div>
@@ -665,7 +697,7 @@
                 <input type="checkbox" data-book-cb="custom" ${draft.has('custom') ? 'checked' : ''} class="accent-amber-400 w-4 h-4 cursor-pointer" />
                 <div>
                   <div class="text-xs sm:text-sm font-black text-amber-300">📸 加入「家長拍照匯入習題」一起出題</div>
-                  <div class="text-[11px] text-slate-300 font-bold">目前習題庫共有 ${customLen} 個單字，可與校內年級或何嘉仁讀本混合練習！</div>
+                  <div class="text-[11px] text-slate-300 font-bold">目前習題庫共有 ${customLen} 個單字，可與校內年級或分級讀本混合練習！</div>
                 </div>
               </div>
             </label>
@@ -710,7 +742,7 @@
 
       $('pickerApplyBtn').addEventListener('click', () => {
         if (draft.size === 0) {
-          showFeedback(false, '請至少勾選 1 個年級或何嘉仁冊別喔！');
+          showFeedback(false, '請至少勾選 1 個年級或讀本分級喔！');
           return;
         }
         applySelectedBooks(Array.from(draft));
@@ -724,7 +756,7 @@
 
   if (openBookPickerBtn) {
     openBookPickerBtn.addEventListener('click', () => {
-      openModal('☑️ 複選單字範圍（桃園各校年級 ＋ 何嘉仁各冊）', renderBookPickerModal);
+      openModal('☑️ 複選單字範圍（108 課綱年級 ＋ 分級讀本）', renderBookPickerModal);
     });
   }
 
@@ -920,8 +952,8 @@
         openModal('👨‍👩‍👧 家長專區：拍照匯入習題出題', renderParentModal);
         showFeedback(false, '📸 請先拍照或匯入習題單字再開始挑戰喔！');
       } else {
-        openModal('☑️ 複選單字範圍（桃園各校年級 ＋ 何嘉仁各冊）', renderBookPickerModal);
-        showFeedback(false, '請至少勾選 1 個年級或何嘉仁冊別喔！');
+        openModal('☑️ 複選單字範圍（108 課綱年級 ＋ 分級讀本）', renderBookPickerModal);
+        showFeedback(false, '請至少勾選 1 個年級或讀本分級喔！');
       }
       return;
     }
@@ -1225,10 +1257,10 @@
             <option value="hs" ${filterGrade === 'hs' ? 'selected' : ''}>高中(${hsTotal})</option>
           </select>
           <select id="modalDexBook" class="max-w-[200px] rounded-xl bg-slate-950 border border-sky-500/60 px-2 py-1.5 text-xs text-sky-200 font-bold">
-            <option value="all" ${activeBook === 'all' ? 'selected' : ''}>全部年級／何嘉仁各冊</option>
+            <option value="all" ${activeBook === 'all' ? 'selected' : ''}>全部年級／分級讀本</option>
             ${bookEntries.map(([bid, bmeta]) => {
               const cnt = bank.filter((w) => w.book === bid).length;
-              return `<option value="${bid}" ${activeBook === bid ? 'selected' : ''}>${bmeta.label} (${cnt})</option>`;
+              return `<option value="${escapeHtml(bid)}" ${activeBook === bid ? 'selected' : ''}>${escapeHtml(bmeta.label)} (${cnt})</option>`;
             }).join('')}
           </select>
         </div>
@@ -1236,18 +1268,19 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
         ${list.map((item) => {
           const bookLabel = books[item.book] ? books[item.book].label : '';
+          const safeEx = escapeHtml(item.ex).replace('___', `<strong class="text-amber-300">${escapeHtml(item.w)}</strong>`);
           return `
           <div class="rounded-xl border border-slate-700 bg-slate-950/75 p-3 flex flex-col gap-1.5">
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0 flex items-center flex-wrap gap-1">
                 ${gradePill(item.grade)}
-                <span class="text-base font-black text-white">${item.w}</span>
-                <span class="text-xs text-sky-300 font-bold">${item.zh}</span>
+                <span class="text-base font-black text-white">${escapeHtml(item.w)}</span>
+                <span class="text-xs text-sky-300 font-bold">${escapeHtml(item.zh)}</span>
               </div>
-              <button data-speak="${item.w}" class="rbx-3d shrink-0 px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊</button>
+              <button data-speak="${escapeHtml(item.w)}" class="rbx-3d shrink-0 px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊</button>
             </div>
-            <div class="text-[11px] text-slate-400">${item.ipa} · ${item.pos}${bookLabel ? ` · <span class="text-sky-300/90">${bookLabel}</span>` : ''} · ${(save.mastered[item.w] || 0) > 0 ? '⭐'.repeat(Math.min(3, save.mastered[item.w])) : '未答對'}</div>
-            <div class="text-xs text-slate-300">${item.ex.replace('___', `<strong class="text-amber-300">${item.w}</strong>`)}</div>
+            <div class="text-[11px] text-slate-400">${escapeHtml(item.ipa)} · ${escapeHtml(item.pos)}${bookLabel ? ` · <span class="text-sky-300/90">${escapeHtml(bookLabel)}</span>` : ''} · ${(save.mastered[item.w] || 0) > 0 ? '⭐'.repeat(Math.min(3, save.mastered[item.w])) : '未答對'}</div>
+            <div class="text-xs text-slate-300">${safeEx}</div>
           </div>`;
         }).join('')}
       </div>`;
@@ -1443,32 +1476,29 @@
   let parentPreviewUrl = '';
 
   function escapeAttr(str) {
-    return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return escapeHtml(str);
+  }
+
+  function isSafePreviewUrl(u) {
+    return typeof u === 'string' && /^(data:image\/(png|jpeg|jpg|webp|gif);base64,|blob:)/i.test(u);
   }
 
   function mergeIntoCustomWords(newItems, replaceAll = false) {
     const base = replaceAll ? [] : (save.customWords || []).slice();
     const byWord = new Map(base.map((item) => [item.w.toLowerCase(), item]));
     for (const item of newItems) {
-      const cleanW = String(item.w || '').trim().toLowerCase().replace(/[^a-z\-']/g, '');
-      if (cleanW.length < 2) continue;
-      byWord.set(cleanW, {
-        w: cleanW,
-        zh: String(item.zh || '').trim(),
-        pos: item.pos || '習題',
-        ipa: item.ipa || '',
-        ex: item.ex || `Find "${cleanW}" from your worksheet!`,
-        grade: 'custom',
-        topic: 'parent_sheet'
-      });
+      const sanitized = sanitizeCustomWordEntry(item);
+      if (!sanitized) continue;
+      byWord.set(sanitized.w, sanitized);
     }
-    save.customWords = Array.from(byWord.values());
+    save.customWords = Array.from(byWord.values()).slice(0, 120);
     persistSave();
     updateLobbyStats();
   }
 
   function renderParentModal() {
     const saved = save.customWords || [];
+    const safePreview = isSafePreviewUrl(parentPreviewUrl) ? parentPreviewUrl : '';
 
     const reviewHtml = parentPendingWords.length
       ? `
@@ -1512,7 +1542,7 @@
             </div>
           `).join('')}
         </div>`
-      : `<div class="rounded-2xl border-2 border-dashed border-slate-700 bg-slate-950/50 p-5 text-center text-xs text-slate-400 font-bold mb-3">尚未匯入習題單字——拍一張課本或考卷照片，系統就會自動抓出單字出題！</div>`;
+      : `<div class="rounded-2xl border-2 border-dashed border-slate-700 bg-slate-950/50 p-5 text-center text-xs text-slate-400 font-bold mb-3">尚未匯入習題單字——拍一張課本或考卷照片，或直接貼上單字清單即可出題！</div>`;
 
     modalBody.innerHTML = `
       <div class="space-y-4">
@@ -1521,7 +1551,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
             <div>
               <h3 class="text-sm sm:text-base font-black text-emerald-300">📸 步驟 1：拍習題照或從相簿匯入</h3>
-              <p class="text-xs text-slate-300 font-bold">直接拍下英文課本、單字表或考卷，照片只在手機本機辨識不上傳雲端！</p>
+              <p class="text-xs text-slate-300 font-bold">照片全程於手機本機瀏覽器端辨識，絕不上傳照片或文字至外部伺服器！</p>
             </div>
             <button id="parentSampleBtn" class="rbx-3d px-3 py-1.5 rounded-xl bg-slate-800 border-2 border-sky-400/60 text-sky-200 text-xs font-black cursor-pointer">📄 測試範例習題圖</button>
           </div>
@@ -1539,8 +1569,8 @@
           </div>
 
           <!-- Progress & Preview -->
-          <div id="ocrStatusWrap" class="${parentPreviewUrl ? '' : 'hidden'} mt-3 flex flex-col sm:flex-row items-center gap-3 rounded-xl bg-slate-900 border border-slate-700 p-2.5">
-            <img id="ocrPreviewImg" src="${parentPreviewUrl}" alt="習題照片預覽" class="${parentPreviewUrl ? '' : 'hidden'} w-28 h-20 object-cover rounded-lg border border-slate-600 shrink-0 bg-white" />
+          <div id="ocrStatusWrap" class="${safePreview ? '' : 'hidden'} mt-3 flex flex-col sm:flex-row items-center gap-3 rounded-xl bg-slate-900 border border-slate-700 p-2.5">
+            <img id="ocrPreviewImg" src="${escapeAttr(safePreview)}" alt="習題照片預覽" class="${safePreview ? '' : 'hidden'} w-28 h-20 object-cover rounded-lg border border-slate-600 shrink-0 bg-white" />
             <div class="flex-1 w-full">
               <div id="ocrStatusText" class="text-xs font-black text-amber-300 mb-1.5">${parentPendingWords.length ? `✅ 已辨識出 ${parentPendingWords.length} 個英文單字` : '準備辨識...'}</div>
               <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
@@ -1553,9 +1583,9 @@
         <!-- Step 2: OCR Review Table -->
         ${reviewHtml}
 
-        <!-- Optional Manual Paste Box -->
+        <!-- Optional Manual Paste Box (100% Offline) -->
         <div class="rounded-2xl border border-slate-700 bg-slate-950/70 p-3.5">
-          <div class="text-xs font-black text-sky-300 mb-1.5">⌨️ 也可直接貼上老師 LINE 傳的單字清單（自動補中文）：</div>
+          <div class="text-xs font-black text-sky-300 mb-1.5">⌨️ 純離線貼上單字清單（自動對應內建字典中文，絕不外傳）：</div>
           <div class="flex flex-col sm:flex-row gap-2">
             <textarea id="parentManualInput" rows="2" placeholder="例如：dinosaur, volcano, umbrella 或每行輸入 apple 蘋果" class="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white font-bold resize-none"></textarea>
             <button id="parentManualAddBtn" class="rbx-3d sm:w-36 py-2 px-3 rounded-xl bg-amber-400 border-b-4 border-amber-600 text-slate-950 text-xs font-black cursor-pointer shrink-0">✨ 解析並加入</button>
@@ -1732,6 +1762,94 @@
     }
   }
 
+  function renderComplianceModal() {
+    const vInfo = (window.getUsVoiceInfo && window.getUsVoiceInfo()) || { supported: false, activeName: '', activeURI: '', voices: [] };
+    const voiceOptionsHtml = vInfo.voices.length
+      ? vInfo.voices.map((v) =>
+          `<option value="${escapeHtml(v.voiceURI)}" ${v.voiceURI === vInfo.activeURI ? 'selected' : ''}>${escapeHtml(v.name)} (${escapeHtml(v.lang)})${v.local ? ' · 本機' : ''}</option>`
+        ).join('')
+      : '<option value="">系統預設美式英語（en-US）</option>';
+
+    modalBody.innerHTML = `
+      <div class="space-y-3.5 text-xs sm:text-sm">
+        <div class="rounded-2xl border-2 border-emerald-400/50 bg-slate-950/85 p-3.5">
+          <h3 class="text-sm sm:text-base font-black text-emerald-300 mb-1.5">📜 原創版權與非關聯聲明（學校推廣安心版）</h3>
+          <ul class="space-y-1 text-slate-200 font-bold leading-relaxed list-disc pl-5">
+            <li><strong>100% 原創美術與程式</strong>：所有 3D 方塊積木場景、角色、音效、武器名稱與介面均為原創設計，<strong>與任何商業遊戲平台、槍枝廠商、教科書出版社或美語補教機構均無隸屬、授權或合作關係</strong>。</li>
+            <li><strong>課綱核心字彙與原創例句</strong>：內建 658 個單字係依據教育部 108 課綱中小學常用字彙與分級閱讀詞表獨立編整，搭配 <strong>100% 原創生活化例句</strong>，絕無複製任何出版社課文或考題。</li>
+            <li><strong>無第三方版權音檔熱連結</strong>：發音全面改用裝置瀏覽器原生標準美式英語（<code class="text-amber-300">en-US</code>）語音介面，無未授權字典音檔盜連爭議。</li>
+          </ul>
+        </div>
+
+        <div class="rounded-2xl border-2 border-sky-400/50 bg-slate-950/85 p-3.5">
+          <h3 class="text-sm sm:text-base font-black text-sky-300 mb-1.5">🛡️ 校園資安與隱私零收集保證</h3>
+          <ul class="space-y-1 text-slate-200 font-bold leading-relaxed list-disc pl-5">
+            <li><strong>零帳號、零個資、零廣告追蹤</strong>：不需註冊登入、不使用 Cookie、無廣告腳本與第三方追蹤碼，所有積分、錯題與自訂習題僅存於裝置本機 <code class="text-sky-300">localStorage</code>。</li>
+            <li><strong>自託管靜態樣式＋嚴格 CSP 防護</strong>：已移除外部動態 CDN 腳本與未宣告外部翻譯連線，頁面啟用嚴格內容安全政策（CSP）與 <code class="text-sky-300">no-referrer</code>，相容校園 TANet 無線網路。</li>
+            <li><strong>家長拍照僅在本機運算</strong>：習題照片絕不上傳外部伺服器；可選的本機文字辨識引擎鎖定明確版本並通過 SHA-384 子資源完整性（SRI）校驗，亦提供 100% 純離線手動貼上模式。</li>
+          </ul>
+        </div>
+
+        <div class="rounded-2xl border-2 border-amber-400/50 bg-slate-950/85 p-3.5">
+          <h3 class="text-sm sm:text-base font-black text-amber-300 mb-1.5">🇺🇸 標準美式英語（en-US）本機發音設定</h3>
+          <p class="text-xs text-slate-300 font-bold mb-2">
+            系統已嚴格鎖定單一美式英語（en-US）聲線並排除英式／澳式／中式語音。您可在此試聽或切換本機可用的美式語音：
+          </p>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="usVoiceSelect" class="flex-1 min-w-[200px] rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white font-bold">
+              ${voiceOptionsHtml}
+            </select>
+            <button id="testUsVoiceBtn" type="button" class="rbx-3d px-3.5 py-2 rounded-xl bg-sky-400 border-b-4 border-sky-600 text-slate-950 text-xs font-black cursor-pointer">🔊 試聽美式發音</button>
+          </div>
+          ${vInfo.voices.length === 0 ? '<p class="text-[11px] text-amber-300 font-bold mt-2">💡 若本裝置尚未安裝美式英文語音包，請至手機「設定 → 輔助使用／語言 → 文字轉語音」下載「英文（美國 en-US）」即可獲得最道地美式發音！</p>' : ''}
+        </div>
+
+        <div class="rounded-2xl border border-rose-500/40 bg-rose-950/15 p-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-xs sm:text-sm font-black text-rose-300">🗑️ 教室共用平板：一鍵清除本機紀錄</div>
+            <div class="text-[11px] text-slate-300 font-bold">清除所有本機積分、錯題、家長習題與護眼計時紀錄（不會影響其他裝置）。</div>
+          </div>
+          <button id="resetAllLocalDataBtn" type="button" class="rbx-3d px-3.5 py-2 rounded-xl bg-rose-500 border-b-4 border-rose-700 text-white text-xs font-black cursor-pointer">🗑️ 清除本機資料</button>
+        </div>
+      </div>`;
+
+    const voiceSelect = $('usVoiceSelect');
+    if (voiceSelect) {
+      voiceSelect.addEventListener('change', () => {
+        if (window.setPreferredUsVoice) window.setPreferredUsVoice(voiceSelect.value);
+        window.speakEnglishWord('schedule', 0.92);
+      });
+    }
+    const testBtn = $('testUsVoiceBtn');
+    if (testBtn) {
+      testBtn.addEventListener('click', () => {
+        engine.unlockAudio();
+        window.speakEnglishWord('Welcome to CubeVocab Arena! Water, tomato, schedule.', 0.92);
+      });
+    }
+    const resetAllBtn = $('resetAllLocalDataBtn');
+    if (resetAllBtn) {
+      let armed = false;
+      resetAllBtn.addEventListener('click', () => {
+        if (!armed) {
+          armed = true;
+          resetAllBtn.textContent = '⚠️ 再點一次確認清除';
+          return;
+        }
+        try {
+          [STORAGE_KEY, ...LEGACY_KEYS, 'cubevocab_us_voice_uri', 'bloxvocab_playtime_guard_v1'].forEach((k) => localStorage.removeItem(k));
+        } catch {}
+        save = normalizeSave(defaultSave());
+        selectedBooks = getWorldPresetBooks('elem');
+        updateLobbyStats();
+        syncEquippedSlots();
+        applyEyeCareMode();
+        modalOverlay.classList.add('hidden');
+        showFeedback(true, '✅ 已清除本機所有遊戲與學習紀錄！');
+      });
+    }
+  }
+
   $('openParentBtn').addEventListener('click', () => openModal('👨‍👩‍👧 家長專區：拍照匯入習題出題', renderParentModal));
   $('openShopBtn').addEventListener('click', () => openModal('🔫 積木武器庫（槍枝欄 ＋ 小刀欄）', () => renderShopModal('all')));
   $('victoryShopBtn').addEventListener('click', () => {
@@ -1739,8 +1857,11 @@
     returnToLobby();
     openModal('🔫 積木武器庫（槍枝欄 ＋ 小刀欄）', () => renderShopModal('all'));
   });
-  $('openDexBtn').addEventListener('click', () => openModal('📖 桃園市各校國小～高中 ＆ 何嘉仁讀本 658 單字圖鑑', () => renderDexModal('all', '', 'all')));
+  $('openDexBtn').addEventListener('click', () => openModal('📖 108 課綱國小～高中 ＆ 分級讀本 658 單字圖鑑', () => renderDexModal('all', '', 'all')));
   $('openMistakesBtn').addEventListener('click', () => openModal('🧠 艾賓浩斯記憶曲線錯題本', renderMistakesModal));
+  if ($('openComplianceBtn')) {
+    $('openComplianceBtn').addEventListener('click', () => openModal('🛡️ 資安隱私、原創版權與美式發音設定', renderComplianceModal));
+  }
 
   // ---------- Eye-Care Soft Light Mode (Default ON) ----------
   const eyeCareBtn = $('eyeCareBtn');

@@ -1,44 +1,23 @@
 (function () {
   'use strict';
 
-  // ---------- Single-Speaker Standard American English (en-US) Voice Engine ----------
-  // Primary: Verified native American English (en-US) studio dictionary recordings (653/658 built-in words)
-  // Fallback: Hardened strict en-US single-speaker Web Speech API (blocks all UK/AU/IN/Chinese/novelty voices)
-  const US_AUDIO_BASE = 'https://ssl.gstatic.com/dictionary/static/sounds/';
-  const US_AUDIO_OVERRIDES = {"dolphin":"20200429/dolphin--_us_1_rr","turtle":"20200429/turtle--_us_2","zebra":"20200429/zebra--_us_2","watermelon":"20200429/watermelon--_us_1_rr","chocolate":"20200429/chocolate--_us_1_rr","orange":"20200429/orange--_us_1_rr","cheese":"20200429/cheese--_us_2","classroom":"20200429/classroom--_us_1_rr","subject":"20200429/subject--_us_3","wash":"20200429/wash--_us_1_rr","sunshine":"20200429/sunshine--_us_2","forest":"20200429/forest--_us_1_rr","winter":"20200429/winter--_us_2","spring":"20200429/spring--_us_3","restaurant":"20200429/restaurant--_us_1_rr","schedule":"20200429/schedule--_us_4","vocabulary":"20200429/vocabulary--_us_2","progress":"20200429/progress--_us_1_rr","internet":"20200429/internet--_us_2","community":"20200429/community--_us_2","suggest":"20200429/suggest--_us_2","solve":"20200429/solve--_us_1_rr","phenomenon":"20200429/phenomenon--_us_1_rr","theory":"20200429/theory--_us_1_rr","legislation":"20200429/legislation--_us_2","diversity":"20200429/diversity--_us_1_rr","transparent":"20200429/transparent--_us_2","nostalgia":"20200429/nostalgia--_us_1_rr","aesthetic":"20200429/aesthetic--_us_1_rr","biodiversity":"20200429/biodiversity--_us_2_rr","entrepreneur":"20200429/entrepreneur--_us_1_rr","commodity":"20200429/commodity--_us_3","undermine":"20200429/undermine--_us_3","yellow":"20200429/yellow--_us_2","bedroom":"20200429/bedroom--_us_1_rr","bathroom":"20200429/bathroom--_us_1_rr","window":"20200429/window--_us_3","crayon":"20200429/crayon--_us_1_rr","badminton":"20200429/badminton--_us_4","firefighter":"20200429/firefighter--_us_2","medicine":"20200429/medicine--_us_2","august":"20200429/august--_us_3","envelope":"20200429/envelope--_us_1_rr","astronaut":"20200429/astronaut--_us_2_rr","donkey":"20200429/donkey--_us_1_rr","camouflage":"20200429/camouflage--_us_3","herbivore":"20200429/herbivore--_us_2","labyrinth":"20200429/labyrinth--_us_2","predator":"20200429/predator--_us_2","reptile":"20200429/reptile--_us_1_rr","usually":"20200429/usually--_us_1_rr","always":"20200429/always--_us_1_rr","quarter":"20200429/quarter--_us_2","yesterday":"20200429/yesterday--_us_1_rr","finger":"20200429/finger--_us_2","borrow":"20200429/borrow--_us_1_rr","analyze":"20200429/analyze--_us_2","alternative":"20200429/alternative--_us_2","credibility":"20200429/credibility--_us_2","deforestation":"20200429/deforestation--_us_1_rr","catalyst":"20200429/catalyst--_us_2","ubiquitous":"20200429/ubiquitous--_us_2","confident":"20200429/xconfident--_us_1","convenient":"20200429/xconvenient--_us_1","globalization":"20220808/globalization--_us_1","controversy":"20200429/xcontroversy--_us_1","consensus":"20200429/xconsensus--_us_1","conscience":"20200429/xconscience--_us_1","contemplate":"20200429/xcontemplate--_us_1","conservation":"20200429/xconservation--_us_1","concert":"20200429/xconcert--_us_2","contest":"20200429/xcontest--_us_1","continent":"20200429/xcontinent--_us_2","tomorrow":"20200429/tomorrow--_us_5","consider":"20200429/xconsider--_us_1","produce":"20220808/produce--_us_2","contribute":"20200429/xcontribute--_us_1","convince":"20200429/xconvince--_us_1","consent":"20200429/xconsent--_us_1","consequence":"20200429/xconsequence--_us_2_rr","noodles":"https://api.dictionaryapi.dev/media/pronunciations/en/noodles-us.mp3","culture":"https://api.dictionaryapi.dev/media/pronunciations/en/culture-us.mp3","japan":"https://api.dictionaryapi.dev/media/pronunciations/en/japan-us.mp3","volcano":"https://api.dictionaryapi.dev/media/pronunciations/en/volcano-us.mp3"};
-  const US_AUDIO_TTS_ONLY = new Set(["sneakers","australia","taiwan","mooncake","stomachache"]);
-  const SILENT_WAV_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
-
+  // ---------- Royalty-Free Single-Speaker Standard American English (en-US) Voice Engine ----------
+  // Uses 100% browser-native Web Speech API locked to Standard American English (en-US):
+  // - Zero third-party audio hotlinks (no dictionary MP3 copyright risk)
+  // - Zero external network requests (works offline and on Taiwan TANet school Wi-Fi)
+  // - Strictly blocks non-US accents (UK/AU/IE/IN/ZA/Chinese/novelty voices)
   let cachedVoices = [];
   let lockedUsVoice = null;
+  let preferredUsVoiceURI = '';
   let activeUtterance = null;
-  let usAudioEl = null;
-  let audioUnlocked = false;
   let speakSeq = 0;
+
+  try {
+    preferredUsVoiceURI = localStorage.getItem('cubevocab_us_voice_uri') || '';
+  } catch {}
 
   const EXCLUDED_VOICE_RE = /zh|chinese|mandarin|cantonese|taiwan|espeak|zarvox|bells|boing|bubbles|cellos|good news|bad news|trinoids|whisper|wobble|albert|bahh|jester|organ|superstar|flo|grandma|grandpa|eddy|reed|rocko|sandy|shelley/i;
   const NON_US_ACCENT_RE = /\b(gb|uk|au|nz|in|ie|za|british|australian|indian|scottish|irish|daniel|arthur|martha|serena|kate|oliver|stephanie|karen|lee|matilda|gordon|catherine|moira|tessa|rishi|veena|sangeeta|fiona|libby|sonia|ryan|hazel|george|susan)\b/i;
-
-  function ensureUsAudioEl() {
-    if (!usAudioEl && typeof Audio !== 'undefined') {
-      usAudioEl = new Audio();
-      usAudioEl.preload = 'auto';
-      try { usAudioEl.setAttribute('playsinline', ''); } catch {}
-    }
-    return usAudioEl;
-  }
-
-  function resolveUsStudioAudioUrl(word) {
-    const lower = String(word || '').trim().toLowerCase();
-    if (!lower || !/^[a-z]+$/.test(lower)) return null;
-    if (US_AUDIO_TTS_ONLY.has(lower)) return null;
-    if (Object.prototype.hasOwnProperty.call(US_AUDIO_OVERRIDES, lower)) {
-      const val = US_AUDIO_OVERRIDES[lower];
-      return /^https?:\/\//i.test(val) ? val : `${US_AUDIO_BASE}${val}.mp3`;
-    }
-    const stem = /^con/i.test(lower) ? `x${lower}` : lower;
-    return `${US_AUDIO_BASE}20200429/${encodeURIComponent(stem)}--_us_1.mp3`;
-  }
 
   function refreshSpeechVoices() {
     if (typeof window.speechSynthesis === 'undefined') return;
@@ -76,12 +55,19 @@
   }
 
   function pickAmericanVoice(preferLocalOnly = false) {
-    if (!preferLocalOnly && lockedUsVoice) return lockedUsVoice;
     const allUs = getAmericanVoices();
+    if (!preferLocalOnly && preferredUsVoiceURI) {
+      const pref = allUs.find((v) => v.voiceURI === preferredUsVoiceURI || v.name === preferredUsVoiceURI);
+      if (pref) {
+        lockedUsVoice = pref;
+        return pref;
+      }
+    }
+    if (!preferLocalOnly && lockedUsVoice) return lockedUsVoice;
     const pool = preferLocalOnly ? allUs.filter((v) => v.localService) : allUs;
     if (!pool.length) return null;
 
-    // Prefer crisp, single-speaker standard American English (en-US) voices
+    // Prefer crisp, natural single-speaker Standard American English (en-US) voices
     const orderedPatterns = [
       /(Samantha|Ava|Nicky|Allison|Alex|Aaron).*(Enhanced|Premium)/i,
       /^Samantha\b/i,
@@ -114,8 +100,25 @@
     return chosen;
   }
 
-  // Unlock persistent HTMLAudioElement on the user's first tap so iOS Safari & Android Chrome
-  // allow both manual speaker taps and automatic Wave-start American English audio!
+  window.getUsVoiceInfo = function () {
+    refreshSpeechVoices();
+    const list = getAmericanVoices();
+    const active = pickAmericanVoice(false);
+    return {
+      supported: typeof window.speechSynthesis !== 'undefined',
+      activeName: active ? active.name : '',
+      activeURI: active ? active.voiceURI : '',
+      voices: list.map((v) => ({ name: v.name, lang: v.lang, voiceURI: v.voiceURI, local: !!v.localService }))
+    };
+  };
+
+  window.setPreferredUsVoice = function (voiceURI) {
+    preferredUsVoiceURI = String(voiceURI || '');
+    lockedUsVoice = null;
+    try { localStorage.setItem('cubevocab_us_voice_uri', preferredUsVoiceURI); } catch {}
+    return pickAmericanVoice(false);
+  };
+
   window.unlockVoiceAudio = function () {
     refreshSpeechVoices();
     if (typeof window.speechSynthesis !== 'undefined') {
@@ -123,33 +126,17 @@
         if (window.speechSynthesis.paused) window.speechSynthesis.resume();
       } catch {}
     }
-    const el = ensureUsAudioEl();
-    if (el && !audioUnlocked) {
-      audioUnlocked = true;
-      const unlockSeq = speakSeq;
-      try {
-        if (!el.src) {
-          el.src = SILENT_WAV_URI;
-          const p = el.play();
-          if (p && typeof p.then === 'function') {
-            p.then(() => {
-              if (speakSeq === unlockSeq && el.src === SILENT_WAV_URI) {
-                try { el.pause(); } catch {}
-              }
-            }).catch(() => {
-              if (speakSeq === unlockSeq) audioUnlocked = false;
-            });
-          }
-        }
-      } catch {
-        audioUnlocked = false;
-      }
-    }
   };
 
-  function speakWithUsWebSpeech(clean, safeRate, mySeq) {
-    if (mySeq !== speakSeq) return;
+  // Synchronous strict Standard American English (en-US) speech with automatic stuck-TTS recovery
+  window.speakEnglishWord = function (text, rate = 0.92) {
+    if (!text) return;
+    const clean = String(text).trim();
+    if (!clean) return;
     if (typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return;
+
+    const mySeq = ++speakSeq;
+    const safeRate = Math.max(0.8, Math.min(1.04, rate));
 
     const speakAttempt = (voiceObj, allowRecovery) => {
       if (mySeq !== speakSeq) return;
@@ -215,7 +202,7 @@
           if (!started && !settled && mySeq === speakSeq) {
             triggerRecovery();
           }
-        }, 800);
+        }, 750);
       } catch {
         triggerRecovery();
       }
@@ -223,82 +210,9 @@
 
     const usVoice = pickAmericanVoice(false);
     speakAttempt(usVoice, true);
-  }
-
-  // Standard American English (en-US) Pronunciation Engine:
-  // Plays authentic native US studio recordings first, falling back seamlessly to strict en-US Web Speech API.
-  window.speakEnglishWord = function (text, rate = 0.92) {
-    if (!text) return;
-    const clean = String(text).trim();
-    if (!clean) return;
-
-    const mySeq = ++speakSeq;
-    const safeRate = Math.max(0.8, Math.min(1.04, rate));
-
-    // Stop any previous speech/audio cleanly
-    if (typeof window.speechSynthesis !== 'undefined') {
-      try {
-        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
-          window.speechSynthesis.cancel();
-        }
-      } catch {}
-    }
-
-    const studioUrl = resolveUsStudioAudioUrl(clean);
-    const el = ensureUsAudioEl();
-    if (!studioUrl || !el) {
-      speakWithUsWebSpeech(clean, safeRate, mySeq);
-      return;
-    }
-
-    let settled = false;
-    let started = false;
-    let watchdog = null;
-
-    const fallbackToTts = () => {
-      if (settled || started || mySeq !== speakSeq) return;
-      settled = true;
-      clearTimeout(watchdog);
-      try { el.pause(); } catch {}
-      speakWithUsWebSpeech(clean, safeRate, mySeq);
-    };
-
-    try {
-      el.onplaying = () => {
-        if (mySeq !== speakSeq) return;
-        started = true;
-        audioUnlocked = true;
-        clearTimeout(watchdog);
-      };
-      el.onended = () => {
-        if (mySeq !== speakSeq) return;
-        settled = true;
-        clearTimeout(watchdog);
-      };
-      el.onerror = () => fallbackToTts();
-
-      el.pause();
-      el.src = studioUrl;
-      el.currentTime = 0;
-      el.playbackRate = Math.max(0.88, Math.min(1.04, safeRate + 0.05));
-      const playPromise = el.play();
-      if (playPromise && typeof playPromise.catch === 'function') {
-        playPromise.catch(() => fallbackToTts());
-      }
-
-      // If network stalls or firewall blocks audio, seamlessly fall back to local en-US Web Speech
-      watchdog = setTimeout(() => {
-        if (!started && !settled && mySeq === speakSeq) {
-          fallbackToTts();
-        }
-      }, 1200);
-    } catch {
-      fallbackToTts();
-    }
   };
-  window._resolveUsStudioAudioUrl = resolveUsStudioAudioUrl;
 
-  // ---------- Realistic Weapon & Roblox Acoustic Synthesizer ----------
+  // ---------- Original Voxel Weapon & Arcade Acoustic Synthesizer ----------
   class SoundFX {
     constructor() {
       this.ctx = null;
@@ -607,8 +521,8 @@
     return `rgb(${r},${g},${b})`;
   }
 
-  // Authentic Iconic Roblox Avatar Presets (Noob, Bacon Hair, Spec-Ops, Gamer, Ninja, Builder)
-  const ROBLOX_AVATARS = [
+  // Original Blocky Voxel Avatar Presets (Classic, Runner, Spec-Ops, Gamer, Ninja, Builder)
+  const VOXEL_AVATARS = [
     {
       style: 'noob_cap',
       head: '#fde047', torso: '#2563eb', arms: '#fde047', sleeves: '#2563eb', legs: '#65a30d', shoes: '#1e293b',
@@ -690,7 +604,7 @@
       this.lookStartTime = 0;
 
       this.weapon = (window.BLOX_WEAPONS && window.BLOX_WEAPONS[0]) || {
-        id: 'glock_tactical', name: 'M9 戰術手槍', type: 'pistol', isMelee: false,
+        id: 'glock_tactical', name: '戰術九號手槍', type: 'pistol', isMelee: false,
         damage: 1, fireRate: 210, moveBoost: 1.0, pellets: 1, scopeStyle: 'iron',
         soundProfile: 'pistol', bodyColor: '#334155', secondaryColor: '#1e293b',
         accentColor: '#94a3b8', glowColor: '#38bdf8', beamColor: '#fde047'
@@ -1190,8 +1104,8 @@
           else if (isMiniBoss) maxHp = 4 + Math.min(6, (tier - 1) * 2);
           else if (tier >= 2 && waveNum % 2 === 1) maxHp = 2 + (tier >= 4 ? 1 : 0);
         }
-        // Boss & Mini-Boss blend in with normal Roblox avatars (never obviously golden or oversized!)
-        const avatar = ROBLOX_AVATARS[(idx + this.state.wordIndex * 2 + tier) % ROBLOX_AVATARS.length];
+        // Boss & Mini-Boss blend in with normal voxel avatars (never obviously golden or oversized!)
+        const avatar = VOXEL_AVATARS[(idx + this.state.wordIndex * 2 + tier) % VOXEL_AVATARS.length];
         const speedBase = Math.min(1.55, 0.85 + tier * 0.11);
 
         return {
@@ -1924,14 +1838,14 @@
       return { x1, y1: y1b, x2, y2: y2b, z: sumZ / 8 };
     }
 
-    // Authentic Roblox Rounded Cylinder Head + Classic Vector Face + Accessories!
-    pushRobloxHead(queue, bot, cx, by, cz, s, cam, fov) {
+    // Original Rounded Blocky Head + Expressive Vector Face + Accessories!
+    pushVoxelHead(queue, bot, cx, by, cz, s, cam, fov) {
       const center = this.project(cx, by + 0.34 * s, cz, cam, fov);
       if (!center) return null;
       const rw = center.scale * 0.39 * s;
       const rh = center.scale * 0.38 * s;
       queue.push({
-        type: 'robloxHead',
+        type: 'voxelHead',
         z: center.z - 0.12,
         x: center.x,
         y: center.y,
@@ -1951,7 +1865,7 @@
       };
     }
 
-    drawRobloxHeadItem(ctx, it) {
+    drawVoxelHeadItem(ctx, it) {
       ctx.save();
       if (it.alpha < 1) ctx.globalAlpha = it.alpha;
       const { x, y, rw, rh } = it;
@@ -1966,7 +1880,7 @@
         ctx.stroke();
       }
 
-      // Classic Roblox rounded pill-cylinder head with subtle 3D highlight
+      // Original rounded pill-cylinder voxel head with subtle 3D highlight
       const grad = ctx.createLinearGradient(x - rw, y - rh, x + rw, y + rh);
       grad.addColorStop(0, it.color === '#ffffff' ? '#ffffff' : shadeHex(it.color, 1.1));
       grad.addColorStop(0.55, it.color);
@@ -1978,13 +1892,13 @@
       ctx.fill();
       ctx.stroke();
 
-      // Top Roblox head stud highlight
+      // Top blocky head highlight
       ctx.fillStyle = 'rgba(255,255,255,0.22)';
       ctx.beginPath();
       ctx.ellipse(x, y - rh * 0.72, rw * 0.42, rh * 0.14, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Authentic Roblox Vector Faces!
+      // Original Expressive Vector Faces!
       const eyeY = y - rh * 0.12;
       const eyeDX = rw * 0.34;
       const eyeR = Math.max(1.5, rw * 0.11);
@@ -2007,7 +1921,7 @@
         ctx.arc(x, y + rh * 0.18, rw * 0.38, 0.15, Math.PI - 0.15);
         ctx.stroke();
       } else if (it.face === 'shades') {
-        // Cool Roblox Sunglasses!
+        // Cool Tactical Sunglasses!
         ctx.fillStyle = '#0f172a';
         this.roundRect(ctx, x - rw * 0.78, eyeY - rh * 0.2, rw * 0.68, rh * 0.42, rw * 0.12); ctx.fill();
         this.roundRect(ctx, x + rw * 0.1, eyeY - rh * 0.2, rw * 0.68, rh * 0.42, rw * 0.12); ctx.fill();
@@ -2018,7 +1932,7 @@
         ctx.lineWidth = Math.max(1.5, rw * 0.08);
         ctx.beginPath(); ctx.moveTo(x - rw * 0.22, y + rh * 0.36); ctx.quadraticCurveTo(x + rw * 0.05, y + rh * 0.46, x + rw * 0.3, y + rh * 0.3); ctx.stroke();
       } else {
-        // Classic Roblox Oval Eyes
+        // Classic Oval Cartoon Eyes
         ctx.beginPath(); ctx.ellipse(x - eyeDX, eyeY, eyeR * 0.85, eyeR * 1.25, 0, 0, Math.PI * 2); ctx.fill();
         if (it.face === 'wink') {
           ctx.lineWidth = Math.max(1.5, rw * 0.09);
@@ -2053,14 +1967,14 @@
           ctx.moveTo(x - rw * 0.25, y + rh * 0.34); ctx.lineTo(x + rw * 0.25, y + rh * 0.34);
           ctx.stroke();
         } else {
-          // Iconic Roblox Classic Smile!
+          // Classic Friendly Smile!
           ctx.beginPath();
           ctx.arc(x, y + rh * 0.16, rw * 0.34, 0.22, Math.PI - 0.22);
           ctx.stroke();
         }
       }
 
-      // Iconic Roblox Avatar Accessories!
+      // Original Blocky Avatar Accessories!
       if (it.accessory === 'cap') {
         ctx.fillStyle = it.accColor;
         ctx.strokeStyle = 'rgba(15,23,42,0.55)';
@@ -2069,7 +1983,7 @@
         ctx.fillStyle = shadeHex(it.accColor, 0.78);
         this.roundRect(ctx, x - rw * 1.15, y - rh * 0.72, rw * 2.3, rh * 0.26, rw * 0.1); ctx.fill(); ctx.stroke();
       } else if (it.accessory === 'bacon') {
-        // Iconic Roblox Bacon Hair!
+        // Spiky Brown Hair!
         ctx.fillStyle = it.accColor;
         ctx.strokeStyle = '#451a03';
         ctx.lineWidth = Math.max(1.1, rw * 0.05);
@@ -2147,7 +2061,7 @@
       ctx.save();
       ctx.translate(shakeX, shakeY);
 
-      // 1. Bright Roblox Daytime Skybox
+      // 1. Bright Daytime Voxel Skybox
       const horizonY = h * 0.5 + Math.tan(cam.pitch) * fov;
       const skyGrad = ctx.createLinearGradient(0, 0, 0, Math.max(120, horizonY));
       skyGrad.addColorStop(0, '#0284c7');
@@ -2164,7 +2078,7 @@
         ctx.fillRect(sunProj.x - 38, sunProj.y - 38, 76, 76);
       }
 
-      // 2. Classic Roblox Baseplate Ground with LEGO/Roblox Studs
+      // 2. Original Voxel Baseplate Ground with Tactile Grid
       const groundTop = Math.max(0, Math.min(h, horizonY));
       const grassGrad = ctx.createLinearGradient(0, groundTop, 0, h);
       grassGrad.addColorStop(0, '#65a30d');
@@ -2192,7 +2106,7 @@
           ctx.lineWidth = 1;
           ctx.stroke();
 
-          // Classic Roblox Baseplate 2x2 raised studs
+          // Original Baseplate raised voxel dots
           const avgZ = (p0.z + p1.z + p2.z + p3.z) * 0.25;
           if (avgZ < 20) {
             const rad = Math.max(1.3, Math.min(4.6, 20 / avgZ));
@@ -2206,7 +2120,7 @@
         }
       }
 
-      // Roblox SpawnLocation Pad Decal in center arena
+      // Arena Center Spawn Pad Decal in center arena
       const spawnProj = this.project(0, 0.04, -2, cam, fov);
       if (spawnProj && spawnProj.z < 24) {
         const sr = Math.max(10, spawnProj.scale * 2.1);
@@ -2228,7 +2142,7 @@
         ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
       }
 
-      // 3. Collect 3D geometry & Authentic Roblox Avatars
+      // 3. Collect 3D geometry & Original Voxel Avatars
       const queue = [];
       for (const s of this.skyline) this.pushBox(queue, s.x, s.y, s.z, s.w, s.h, s.d, s.color, cam, fov, { noStroke: true });
       for (const c of this.clouds) this.pushBox(queue, c.x, c.y, c.z, c.w, c.h, c.d, '#ffffff', cam, fov, { noStroke: true });
@@ -2243,8 +2157,8 @@
       }
 
       const renderBots = idleMode ? [
-        { x: -4.2, z: 4.5, scale: 1.08, hopOffset: Math.abs(Math.sin(tNow * 4)) * 0.24, walkPhase: tNow * 5, avatar: ROBLOX_AVATARS[0], isBoss: false, dimmed: false, hitFlash: 0, word: { w: '' } },
-        { x: 4.2, z: 4.5, scale: 1.08, hopOffset: Math.abs(Math.sin(tNow * 4 + 2)) * 0.24, walkPhase: tNow * 5 + 1, avatar: ROBLOX_AVATARS[1], isBoss: false, dimmed: false, hitFlash: 0, word: { w: '' } }
+        { x: -4.2, z: 4.5, scale: 1.08, hopOffset: Math.abs(Math.sin(tNow * 4)) * 0.24, walkPhase: tNow * 5, avatar: VOXEL_AVATARS[0], isBoss: false, dimmed: false, hitFlash: 0, word: { w: '' } },
+        { x: 4.2, z: 4.5, scale: 1.08, hopOffset: Math.abs(Math.sin(tNow * 4 + 2)) * 0.24, walkPhase: tNow * 5 + 1, avatar: VOXEL_AVATARS[1], isBoss: false, dimmed: false, hitFlash: 0, word: { w: '' } }
       ] : this.bots;
 
       const useCenterAim = this.lastInputWasTouch || this.player.aiming || !this.hasMousePos;
@@ -2263,22 +2177,22 @@
         const sh = this.project(bot.x, 0.02, bot.z, cam, fov);
         if (sh) queue.push({ type: 'shadow', z: sh.z + 0.5, x: sh.x, y: sh.y, rx: sh.scale * 0.72 * s, ry: sh.scale * 0.28 * s });
 
-        // Shoes + Articulated Roblox R6 Legs
+        // Shoes + Articulated Blocky Legs
         this.pushBox(queue, bot.x - 0.23 * s, yb, bot.z + swing * 0.6, 0.44 * s, 0.24 * s, 0.48 * s, av.shoes, cam, fov, { flash: fl, dimmed: dm });
         this.pushBox(queue, bot.x + 0.23 * s, yb, bot.z - swing * 0.6, 0.44 * s, 0.24 * s, 0.48 * s, av.shoes, cam, fov, { flash: fl, dimmed: dm });
         const bL1 = this.pushBox(queue, bot.x - 0.23 * s, yb + 0.24 * s, bot.z + swing * 0.6, 0.42 * s, 0.72 * s, 0.42 * s, av.legs, cam, fov, { flash: fl, dimmed: dm });
         const bL2 = this.pushBox(queue, bot.x + 0.23 * s, yb + 0.24 * s, bot.z - swing * 0.6, 0.42 * s, 0.72 * s, 0.42 * s, av.legs, cam, fov, { flash: fl, dimmed: dm });
 
-        // Torso with Roblox Shirt Emblem + Belt
+        // Torso with Blocky Shirt Emblem + Belt
         const bTorso = this.pushBox(queue, bot.x, yb + 0.96 * s, bot.z, 0.94 * s, 1.02 * s, 0.50 * s, av.torso, cam, fov, { flash: fl, dimmed: dm, emblem: av.emblem, belt: true });
 
-        // Sleeved Roblox Arms + Blocky Hands
+        // Sleeved Blocky Arms + Blocky Hands
         this.pushBox(queue, bot.x - 0.68 * s, yb + 1.48 * s, bot.z - swing * 0.45, 0.38 * s, 0.46 * s, 0.40 * s, av.sleeves, cam, fov, { flash: fl, dimmed: dm });
         this.pushBox(queue, bot.x - 0.68 * s, yb + 0.98 * s, bot.z - swing * 0.55, 0.35 * s, 0.50 * s, 0.36 * s, av.arms, cam, fov, { flash: fl, dimmed: dm });
         this.pushBox(queue, bot.x + 0.68 * s, yb + 1.48 * s, bot.z + swing * 0.45, 0.38 * s, 0.46 * s, 0.40 * s, av.sleeves, cam, fov, { flash: fl, dimmed: dm });
         this.pushBox(queue, bot.x + 0.68 * s, yb + 0.98 * s, bot.z + swing * 0.55, 0.35 * s, 0.50 * s, 0.36 * s, av.arms, cam, fov, { flash: fl, dimmed: dm });
 
-        // Enemy 3D Roblox Melee Sword / Combat Blade in right hand (melee-only enemies!)
+        // Enemy 3D Voxel Melee Sword / Combat Blade in right hand (melee-only enemies!)
         if (!idleMode && !dm) {
           const isWinding = (bot.attackCharge || 0) > 0;
           const swAmt = Math.sin((bot.meleeSwing || 0) * Math.PI);
@@ -2301,8 +2215,8 @@
           }
         }
 
-        // Authentic Roblox Rounded Cylinder Head + Classic Face + Accessory!
-        const bHead = this.pushRobloxHead(queue, bot, bot.x, yb + 2.02 * s, bot.z, s, cam, fov);
+        // Original Rounded Blocky Head + Classic Face + Accessory!
+        const bHead = this.pushVoxelHead(queue, bot, bot.x, yb + 2.02 * s, bot.z, s, cam, fov);
 
         if (!idleMode) {
           const topAnchor = this.project(bot.x, yb + 3.35 * s, bot.z, cam, fov);
@@ -2333,8 +2247,8 @@
           ctx.beginPath(); ctx.ellipse(item.x, item.y, item.rx, item.ry, 0, 0, Math.PI * 2); ctx.fill();
           continue;
         }
-        if (item.type === 'robloxHead') {
-          this.drawRobloxHeadItem(ctx, item);
+        if (item.type === 'voxelHead') {
+          this.drawVoxelHeadItem(ctx, item);
           continue;
         }
         if (item.type === 'attackAlert') {
@@ -2375,7 +2289,7 @@
         ctx.fill();
         if (item.stroke) { ctx.strokeStyle = item.stroke; ctx.lineWidth = 1.1; ctx.stroke(); }
 
-        // Belt & Roblox Shirt Emblem on Torso front face
+        // Belt & Blocky Shirt Emblem on Torso front face
         if (item.belt) {
           const blX = p[3].x + (p[0].x - p[3].x) * 0.16, blY = p[3].y + (p[0].y - p[3].y) * 0.16;
           const brX = p[2].x + (p[1].x - p[2].x) * 0.16, brY = p[2].y + (p[1].y - p[2].y) * 0.16;
@@ -2513,7 +2427,7 @@
         ctx.restore();
       }
 
-      // 8. Authentic Roblox First-Person Viewmodel + ADS Scope
+      // 8. Original Voxel First-Person Viewmodel + ADS Scope
       if (!idleMode) {
         const sniperScoped = this.weapon.scopeStyle === 'sniper' && this.player.adsFactor > 0.65;
         if (!sniperScoped) this.drawWeaponViewmodel(ctx, w, h);
@@ -2609,7 +2523,7 @@
       ctx.restore();
     }
 
-    // Authentic Roblox R6 Blocky Hands holding Realistic Detailed First-Person Weapons & Knives!
+    // Original Blocky Voxel Hands holding Realistic Detailed First-Person Weapons & Knives!
     drawWeaponViewmodel(ctx, w, h) {
       const wp = this.weapon;
       const ads = this.player.adsFactor;
@@ -2623,7 +2537,7 @@
 
       ctx.save();
       if (wp.isMelee) {
-        // Dynamic Melee Knife / Karambit / Katana First-Person Swing!
+        // Dynamic Melee Blade / Curved Knife / Katana First-Person Swing!
         const sw = Math.sin(this.slashAnim * Math.PI);
         const swingX = -sw * 135 * this.slashDir;
         const swingY = -sw * 55;
@@ -2632,7 +2546,7 @@
         ctx.scale(baseScale, baseScale);
         ctx.rotate(swingRot);
 
-        // Roblox Blocky Right Forearm + Blue Sleeve + Yellow Blocky Hand
+        // Blocky Right Forearm + Blue Sleeve + Yellow Blocky Hand
         ctx.strokeStyle = 'rgba(15,23,42,0.65)';
         ctx.lineWidth = 3;
         ctx.fillStyle = '#2563eb';
@@ -2641,7 +2555,7 @@
         ctx.fillRect(4, 2, 44, 44); ctx.strokeRect(4, 2, 44, 44);
 
         if (wp.type === 'karambit') {
-          // Iconic Karambit Ring + Curved Rainbow Fade Talon Blade
+          // Curved Ring-Grip Rainbow Fade Talon Blade
           ctx.strokeStyle = '#334155';
           ctx.lineWidth = 9;
           ctx.beginPath(); ctx.arc(24, 34, 16, 0, Math.PI * 2); ctx.stroke();
@@ -2846,7 +2760,7 @@
         return;
       }
 
-      // Realistic Firearm First-Person Viewmodel held by Roblox R6 Hands!
+      // Realistic Firearm First-Person Viewmodel held by Blocky Voxel Hands!
       const drawX = hipX + (w * 0.51 - hipX) * ads + bobX + kick * 0.45;
       const drawY = hipY + (h * 0.78 - hipY) * ads + bobY + kick * 0.65;
       ctx.translate(drawX, drawY);
@@ -2879,7 +2793,7 @@
       ctx.strokeStyle = 'rgba(15,23,42,0.68)';
       ctx.lineWidth = 3;
 
-      // Left Roblox R6 Blocky Supporting Hand + Blue Sleeve (for 2-handed rifles/shotguns/smgs)
+      // Left Blocky Supporting Hand + Blue Sleeve (for 2-handed rifles/shotguns/smgs)
       if (!['pistol', 'usp', 'deagle', 'revolver', 'uzi'].includes(wp.type)) {
         ctx.fillStyle = '#2563eb';
         ctx.fillRect(-72, 16, 36, 48); ctx.strokeRect(-72, 16, 36, 48);
@@ -2887,7 +2801,7 @@
         ctx.fillRect(-68, -14, 34, 38); ctx.strokeRect(-68, -14, 34, 38);
       }
 
-      // Right Roblox R6 Trigger Hand + Blue Sleeve
+      // Right Blocky Trigger Hand + Blue Sleeve
       ctx.fillStyle = '#fde047';
       ctx.fillRect(10, 6, 38, 42); ctx.strokeRect(10, 6, 38, 42);
       ctx.fillStyle = '#2563eb';
@@ -2973,7 +2887,7 @@
         ctx.fillStyle = isAuto ? '#334155' : '#92400e';
         ctx.fillRect(64, -48, 36, 36); ctx.strokeRect(64, -48, 36, 36);
       } else {
-        // Realistic Tactical Rifle / AK-47 / SCAR-H / AUG / Vector / P90 / SMG / M249 LMG / AWP, M24 & Barrett .50
+        // Original Tactical Rifle / SMG / LMG / Sniper First-Person Viewmodels
         const isSniper = ['sniper', 'm24', 'barrett'].includes(wp.type);
         const isAk = wp.type === 'ak';
         const isP90 = wp.type === 'p90';
@@ -2996,7 +2910,7 @@
           ctx.fillStyle = 'rgba(56,189,248,0.55)';
           ctx.fillRect(-66, -72, 108, 12); ctx.strokeRect(-66, -72, 108, 12);
         } else if (isLmg) {
-          // Green M249 Ammo Box
+          // Green Squad LMG Ammo Box
           ctx.fillStyle = '#15803d';
           ctx.fillRect(-42, -12, 48, 38); ctx.strokeRect(-42, -12, 48, 38);
           ctx.fillStyle = '#facc15';

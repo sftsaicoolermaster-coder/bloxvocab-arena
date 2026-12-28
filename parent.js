@@ -88,10 +88,15 @@
     if (tesseractLoadPromise) return tesseractLoadPromise;
     tesseractLoadPromise = new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+      s.integrity = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
+      s.crossOrigin = 'anonymous';
       s.async = true;
       s.onload = () => (window.Tesseract ? resolve(window.Tesseract) : reject(new Error('OCR 引擎載入失敗')));
-      s.onerror = () => reject(new Error('無法連線載入 OCR 辨識引擎，請檢查網路連線或改用下方手動貼上單字'));
+      s.onerror = () => {
+        tesseractLoadPromise = null;
+        reject(new Error('無法連線載入 OCR 辨識引擎（若校內網路封鎖外部套件，請改用下方純離線手動輸入單字）'));
+      };
       document.head.appendChild(s);
     });
     return tesseractLoadPromise;
@@ -178,33 +183,8 @@
     return null;
   }
 
-  // Batch translate unknown English words to Taiwan Traditional Chinese via free CORS Google Translate endpoint
-  async function batchTranslateToZhTW(words) {
-    const result = Object.create(null);
-    if (!words.length) return result;
-    try {
-      const joined = words.join('\n');
-      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-TW&dt=t&q=${encodeURIComponent(joined)}`;
-      const resp = await fetch(url);
-      if (!resp.ok) return result;
-      const data = await resp.json();
-      if (Array.isArray(data) && Array.isArray(data[0])) {
-        const fullText = data[0].map((seg) => (Array.isArray(seg) ? seg[0] : '')).join('');
-        const lines = fullText.split(/\r?\n/).map((s) => s.trim());
-        words.forEach((w, idx) => {
-          const tr = lines[idx];
-          if (tr && tr.toLowerCase() !== w.toLowerCase()) {
-            result[w] = tr.replace(/[。，,.!?！？]+$/g, '');
-          }
-        });
-      }
-    } catch {
-      // Offline fallback: leave zh editable by parent
-    }
-    return result;
-  }
-
-  // Extract unique English vocabulary words from OCR or pasted text and enrich with zh-TW meanings
+  // Extract unique English vocabulary words from OCR or pasted text using 100% local offline dictionary
+  // (Zero external translation API calls — student worksheet data never leaves the device!)
   async function extractAndEnrichWords(rawText) {
     const seen = new Set();
     const candidates = [];
@@ -232,8 +212,6 @@
     }
 
     const items = [];
-    const needTranslate = [];
-
     for (const w of candidates) {
       const local = lookupLocalEntry(w);
       if (explicitZh[w]) {
@@ -259,7 +237,6 @@
           checked: true
         });
       } else {
-        needTranslate.push(w);
         items.push({
           w,
           zh: '',
@@ -270,15 +247,6 @@
           topic: 'parent_sheet',
           checked: true
         });
-      }
-    }
-
-    if (needTranslate.length > 0) {
-      const translated = await batchTranslateToZhTW(needTranslate);
-      for (const item of items) {
-        if (!item.zh && translated[item.w]) {
-          item.zh = translated[item.w];
-        }
       }
     }
 

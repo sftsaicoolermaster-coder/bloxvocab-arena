@@ -9,12 +9,12 @@
     { id: 'heavy', label: '💥 重型傳說' }
   ];
 
-  // 13 realistic Roblox-inspired weapons (1 starter gun + 1 starter knife + 11 high-point unlockables)
+  // 32 original voxel tactical weapons (22 blasters/rifles + 10 melee blades)
   window.BLOX_WEAPONS = [
     {
       id: 'glock_tactical',
-      name: 'M9 戰術手槍',
-      enName: 'M9 Tactical',
+      name: '戰術九號手槍',
+      enName: 'Vanguard 9 Sidearm',
       category: 'sidearm',
       slot: 'gun',
       type: 'pistol',
@@ -88,8 +88,8 @@
     },
     {
       id: 'mp5_sub',
-      name: 'MP5 特警衝鋒槍',
-      enName: 'MP5 Tactical',
+      name: '特警輕型衝鋒槍',
+      enName: 'Compact Tactical SMG',
       category: 'sidearm',
       slot: 'gun',
       type: 'smg',
@@ -113,8 +113,8 @@
     },
     {
       id: 'm870_shotgun',
-      name: 'M870 幫浦散彈槍',
-      enName: 'M870 Breacher',
+      name: '幫浦戰術散彈槍',
+      enName: 'Pump Breacher Shotgun',
       category: 'rifle',
       slot: 'gun',
       type: 'shotgun',
@@ -138,8 +138,8 @@
     },
     {
       id: 'karambit_fade',
-      name: '幻彩爪子刀',
-      enName: 'Karambit Fade',
+      name: '幻彩彎刃刀',
+      enName: 'Prism Talon Blade',
       category: 'melee',
       slot: 'knife',
       type: 'karambit',
@@ -159,12 +159,12 @@
       statPower: 78,
       statSpeed: 86,
       statMobility: 100,
-      desc: '人氣彎刃爪子刀！附指環與漸層幻彩刀身，貼身雙倍破盾斬擊＋極速移動。'
+      desc: '人氣彎刃戰術刀！附指環與漸層幻彩刀身，貼身雙倍破盾斬擊＋極速移動。'
     },
     {
       id: 'm4a1_carbine',
-      name: 'M4A1 特戰卡賓槍',
-      enName: 'M4A1 Carbine',
+      name: '特戰卡賓步槍',
+      enName: 'Spec-Ops Carbine',
       category: 'rifle',
       slot: 'gun',
       type: 'rifle',
@@ -188,8 +188,8 @@
     },
     {
       id: 'deagle_chrome',
-      name: '沙漠之鷹 .50',
-      enName: 'Desert Eagle .50',
+      name: '銀鷹重型手槍',
+      enName: 'Silver Hawk Heavy Pistol',
       category: 'sidearm',
       slot: 'gun',
       type: 'deagle',
@@ -213,8 +213,8 @@
     },
     {
       id: 'ak47_gold',
-      name: '黃金 AK-47 步槍',
-      enName: 'AK-47 Gold',
+      name: '黃金突擊步槍',
+      enName: 'Golden Assault Rifle',
       category: 'rifle',
       slot: 'gun',
       type: 'ak',
@@ -238,8 +238,8 @@
     },
     {
       id: 'awp_sniper',
-      name: 'AWP 戰術狙擊槍',
-      enName: 'AWP Sniper',
+      name: '極光戰術狙擊槍',
+      enName: 'Aurora Tactical Sniper',
       category: 'rifle',
       slot: 'gun',
       type: 'sniper',
@@ -288,8 +288,8 @@
     },
     {
       id: 'm134_minigun',
-      name: 'M134 六管火神機槍',
-      enName: 'M134 Minigun',
+      name: '六管火神旋轉機槍',
+      enName: 'Vulcan Rotary Blaster',
       category: 'heavy',
       slot: 'gun',
       type: 'minigun',
@@ -363,8 +363,8 @@
     },
     {
       id: 'revolver_magnum',
-      name: '左輪麥格農 .357',
-      enName: 'Magnum .357',
+      name: '重型鍍鉻左輪手槍',
+      enName: 'Chrome Six-Shooter',
       category: 'sidearm',
       slot: 'gun',
       type: 'revolver',
@@ -388,8 +388,8 @@
     },
     {
       id: 'p90_pdw',
-      name: 'P90 未來衝鋒槍',
-      enName: 'P90 Tactical PDW',
+      name: '未來緊湊衝鋒槍',
+      enName: 'Top-Feed Compact PDW',
       category: 'sidearm',
       slot: 'gun',
       type: 'p90',
@@ -413,8 +413,8 @@
     },
     {
       id: 'scar_heavy',
-      name: 'SCAR-H 沙漠步槍',
-      enName: 'SCAR-H Heavy',
+      name: '沙漠特戰步槍',
+      enName: 'Sandstorm Heavy Rifle',
       category: 'rifle',
       slot: 'gun',
       type: 'scar',
@@ -463,8 +463,8 @@
     },
     {
       id: 'aa12_autoshotgun',
-      name: 'AA-12 連發戰術散彈',
-      enName: 'AA-12 Auto Shotgun',
+      name: '連發鼓匣散彈槍',
+      enName: 'Drum Auto Shotgun',
       category: 'heavy',
       slot: 'gun',
       type: 'autoshotgun',
@@ -488,8 +488,8 @@
     },
     {
       id: 'barrett_50',
-      name: '巴雷特 .50 反器材狙擊',
-      enName: 'Barrett M82 .50',
+      name: '重型反裝甲狙擊槍',
+      enName: 'Titan Anti-Armor Sniper',
       category: 'rifle',
       slot: 'gun',
       type: 'barrett',
@@ -563,8 +563,8 @@
     },
     {
       id: 'usp_silenced',
-      name: 'USP 消音特工手槍',
-      enName: 'USP-S Stealth',
+      name: '消音特工手槍',
+      enName: 'Silenced Agent Pistol',
       category: 'sidearm',
       slot: 'gun',
       type: 'usp',
@@ -613,8 +613,8 @@
     },
     {
       id: 'uzi_micro',
-      name: 'Micro UZI 烏茲微衝',
-      enName: 'Micro UZI',
+      name: '微型速射衝鋒槍',
+      enName: 'Rapid Micro SMG',
       category: 'sidearm',
       slot: 'gun',
       type: 'uzi',
@@ -663,8 +663,8 @@
     },
     {
       id: 'vector_kriss',
-      name: 'Vector 維克托極速衝鋒',
-      enName: 'Kriss Vector',
+      name: '雪白極速衝鋒槍',
+      enName: 'Frostbite Rapid SMG',
       category: 'sidearm',
       slot: 'gun',
       type: 'vector',
@@ -688,8 +688,8 @@
     },
     {
       id: 'aug_bullpup',
-      name: 'AUG 奧地利無托步槍',
-      enName: 'Steyr AUG A3',
+      name: '無托光學步槍',
+      enName: 'Bullpup Optic Rifle',
       category: 'rifle',
       slot: 'gun',
       type: 'aug',
@@ -713,8 +713,8 @@
     },
     {
       id: 'm24_arctic',
-      name: 'M24 極地迷彩狙擊',
-      enName: 'M24 Arctic Camo',
+      name: '極地迷彩狙擊槍',
+      enName: 'Arctic Camo Sniper',
       category: 'rifle',
       slot: 'gun',
       type: 'm24',
@@ -738,8 +738,8 @@
     },
     {
       id: 'm249_saw',
-      name: 'M249 班用輕機槍',
-      enName: 'M249 SAW LMG',
+      name: '重裝班用輕機槍',
+      enName: 'Squad Support LMG',
       category: 'heavy',
       slot: 'gun',
       type: 'lmg',
