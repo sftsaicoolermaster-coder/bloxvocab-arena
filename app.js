@@ -177,9 +177,80 @@
 
   let toastTimer = null;
 
+  // Word Familiarity -> Adaptive Enemy Speed & Attack Cadence:
+  // Unfamiliar / mistake words give slower enemy approach & longer wind-up so students can read & listen;
+  // Familiar / mastered words speed up enemies to train instant reflex recognition!
+  function getWordFamiliarity(wordStr) {
+    const key = String(wordStr || '').trim().toLowerCase();
+    const masteredCount = (save.mastered && (save.mastered[wordStr] || save.mastered[key])) || 0;
+    const ebbRec = (save.ebbinghaus && (save.ebbinghaus[key] || save.ebbinghaus[wordStr])) || null;
+    const inActiveMistake = ebbRec && (ebbRec.stage || 0) < window.BloxEbbinghaus.MAX_STAGE;
+
+    if (inActiveMistake && (ebbRec.stage || 0) <= 1) {
+      return {
+        key: 'mistake',
+        badge: '🧠錯題慢速 0.6x',
+        shortLabel: '🧠 錯題慢速',
+        pillClass: 'bg-orange-100 text-orange-800',
+        moveMult: 0.55,
+        attackDelayMult: 1.65,
+        graceSec: 3.2,
+        masteredCount
+      };
+    }
+    if (masteredCount <= 0 && !ebbRec) {
+      return {
+        key: 'new',
+        badge: '🌱生字慢速 0.7x',
+        shortLabel: '🌱 生字慢速',
+        pillClass: 'bg-emerald-100 text-emerald-800',
+        moveMult: 0.68,
+        attackDelayMult: 1.45,
+        graceSec: 2.6,
+        masteredCount
+      };
+    }
+    if (inActiveMistake || masteredCount <= 2) {
+      return {
+        key: 'learning',
+        badge: '📘練習標準 0.9x',
+        shortLabel: '📘 練習標準',
+        pillClass: 'bg-sky-100 text-sky-800',
+        moveMult: 0.92,
+        attackDelayMult: 1.05,
+        graceSec: 1.8,
+        masteredCount
+      };
+    }
+    if (masteredCount <= 4 && !(ebbRec && (ebbRec.stage || 0) >= window.BloxEbbinghaus.MAX_STAGE)) {
+      return {
+        key: 'familiar',
+        badge: '⚡熟字加速 1.2x',
+        shortLabel: '⚡ 熟字加速',
+        pillClass: 'bg-amber-100 text-amber-900',
+        moveMult: 1.18,
+        attackDelayMult: 0.84,
+        graceSec: 1.3,
+        masteredCount
+      };
+    }
+    return {
+      key: 'mastered',
+      badge: '🔥反射極速 1.3x',
+      shortLabel: '🔥 反射極速',
+      pillClass: 'bg-rose-100 text-rose-800',
+      moveMult: 1.32,
+      attackDelayMult: 0.72,
+      graceSec: 1.0,
+      masteredCount
+    };
+  }
+  window.getWordFamiliarity = getWordFamiliarity;
+
   const engine = new window.BloxArenaEngine(canvas, {
     getMistakeWords: () => window.BloxEbbinghaus.getDrillWords(save, drillIncludeScheduled),
     getCustomWords: () => save.customWords || [],
+    getWordFamiliarity: (w) => getWordFamiliarity(w),
     onSelectSlot: (slot) => selectWeaponSlot(slot, true),
     onCountdown: (label, isGo) => {
       if (!label) {
@@ -429,6 +500,12 @@
       }
       stageDots.innerHTML = dotsHtml;
       stageProgressText.textContent = `${Math.min(hud.wordIndex + 1, hud.wordsPerStage)}/${hud.wordsPerStage}`;
+    }
+
+    const famPill = $('familiarityPill');
+    if (famPill && hud.wordFamiliarity) {
+      famPill.textContent = hud.wordFamiliarity.badge || '🌱生字慢速 0.7x';
+      famPill.className = `px-1.5 py-0.5 rounded-full text-[10px] font-black whitespace-nowrap ${hud.wordFamiliarity.pillClass || 'bg-emerald-100 text-emerald-800'}`;
     }
 
     const target = hud.targetWord;
@@ -1269,6 +1346,7 @@
         ${list.map((item) => {
           const bookLabel = books[item.book] ? books[item.book].label : '';
           const safeEx = escapeHtml(item.ex).replace('___', `<strong class="text-amber-300">${escapeHtml(item.w)}</strong>`);
+          const fam = getWordFamiliarity(item.w);
           return `
           <div class="rounded-xl border border-slate-700 bg-slate-950/75 p-3 flex flex-col gap-1.5">
             <div class="flex items-center justify-between gap-2">
@@ -1279,7 +1357,7 @@
               </div>
               <button data-speak="${escapeHtml(item.w)}" class="rbx-3d shrink-0 px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊</button>
             </div>
-            <div class="text-[11px] text-slate-400">${escapeHtml(item.ipa)} · ${escapeHtml(item.pos)}${bookLabel ? ` · <span class="text-sky-300/90">${escapeHtml(bookLabel)}</span>` : ''} · ${(save.mastered[item.w] || 0) > 0 ? '⭐'.repeat(Math.min(3, save.mastered[item.w])) : '未答對'}</div>
+            <div class="text-[11px] text-slate-400 flex flex-wrap items-center gap-1">${escapeHtml(item.ipa)} · ${escapeHtml(item.pos)}${bookLabel ? ` · <span class="text-sky-300/90">${escapeHtml(bookLabel)}</span>` : ''} · <span class="px-1.5 py-0.5 rounded-full text-[10px] font-black ${escapeHtml(fam.pillClass)}">${escapeHtml(fam.badge)}</span></div>
             <div class="text-xs text-slate-300">${safeEx}</div>
           </div>`;
         }).join('')}

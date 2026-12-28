@@ -1073,7 +1073,18 @@
       const distractorCount = isBoss ? 2 : (tier <= 1 && waveNum <= 3) ? 2 : 3;
       const words = [target, ...this.pickDistractors(target, distractorCount)].sort(() => Math.random() - 0.5);
 
+      const fam = (this.cb.getWordFamiliarity && this.cb.getWordFamiliarity(target.w)) || {
+        key: 'learning',
+        badge: '📘練習標準 0.9x',
+        pillClass: 'bg-sky-100 text-sky-800',
+        moveMult: 0.92,
+        attackDelayMult: 1.05,
+        graceSec: 1.8,
+        masteredCount: 1
+      };
+
       this.state.targetWord = target;
+      this.state.wordFamiliarity = fam;
       this.state.isBossWave = isBoss;
       this.state.isMiniBossWave = isMiniBoss;
       this.state.hintRevealed = false;
@@ -1087,13 +1098,15 @@
       const laneSpacing = words.length === 3 ? 6.8 : 5.4;
       const initialRusher = Math.floor(Math.random() * words.length);
       this.activeRusherIdx = initialRusher;
-      this.rusherRotateTimer = 3.8;
+      this.rusherRotateTimer = 3.8 * Math.max(0.8, fam.attackDelayMult || 1);
 
       this.bots = words.map((wObj, idx) => {
         const isCorrect = wObj.w === target.w;
         const flankIndex = idx - (words.length - 1) * 0.5;
         const lateral = flankIndex * laneSpacing;
-        const dist = 13.4 + (idx % 2) * 2.2;
+        // Give extra reading & listening buffer distance on brand-new or mistake words
+        const baseDist = fam.moveMult < 0.8 ? 14.8 : 13.4;
+        const dist = baseDist + (idx % 2) * 2.1;
         const bx = Math.max(-15, Math.min(15, this.player.x + fwdX * dist + rightX * lateral));
         const bz = Math.max(-13, Math.min(15.5, this.player.z + fwdZ * dist + rightZ * lateral));
         const scale = 1.05;
@@ -1125,7 +1138,7 @@
           hitFlash: 0, hopOffset: 0, screenBox: null,
           fireCooldown: 2.2 + idx * 1.15 + Math.random() * 0.65,
           attackCharge: 0,
-          meleeCooldown: 1.4
+          meleeCooldown: 1.4 * (fam.attackDelayMult || 1)
         };
       });
 
@@ -1293,6 +1306,10 @@
       this.offscreenRight = false;
       const cosY = Math.cos(this.player.yaw), sinY = Math.sin(this.player.yaw);
       const stageAggro = Math.min(0.65, (this.state.stageNumber - 1) * 0.12);
+      const fam = this.state.wordFamiliarity || { moveMult: 1.0, attackDelayMult: 1.0, graceSec: 1.6 };
+      const famMoveMult = fam.moveMult || 1.0;
+      const famAtkDelay = fam.attackDelayMult || 1.0;
+      const famGraceSec = typeof fam.graceSec === 'number' ? fam.graceSec : 1.6;
 
       // Rotate which active melee bot leads the close-range rush so enemies flank instead of piling up
       const activeIndices = [];
@@ -1309,7 +1326,7 @@
         if (!activeIndices.includes(this.activeRusherIdx) || this.rusherRotateTimer <= 0) {
           const curPos = activeIndices.indexOf(this.activeRusherIdx);
           this.activeRusherIdx = activeIndices[(curPos + 1) % activeIndices.length];
-          this.rusherRotateTimer = 3.8;
+          this.rusherRotateTimer = 3.8 * Math.max(0.8, famAtkDelay);
         }
       }
       const squadAngle = (Math.hypot(sumDx, sumDz) > 0.5)
@@ -1320,7 +1337,8 @@
         const bot = this.bots[idx];
         const enragedBoss = bot.isBoss && bot.bossRevealed;
         const isRusher = idx === this.activeRusherIdx || enragedBoss;
-        bot.walkPhase += dt * (enragedBoss ? 8.6 : isRusher ? 7.4 : 6.2);
+        const walkScale = Math.max(0.62, Math.min(1.3, famMoveMult));
+        bot.walkPhase += dt * (enragedBoss ? 8.6 : isRusher ? 7.4 : 6.2) * walkScale;
         bot.hitFlash = Math.max(0, bot.hitFlash - dt * 5);
         bot.meleeSwing = Math.max(0, (bot.meleeSwing || 0) - dt * 4.5);
 
@@ -1340,10 +1358,10 @@
           const toTz = targetZ - bot.z;
           const toTDist = Math.hypot(toTx, toTz);
           const moveSpeed = enragedBoss
-            ? 3.1
+            ? (3.1 * Math.max(0.75, Math.min(1.25, famMoveMult)))
             : isRusher
-              ? (1.85 + stageAggro * 0.95)
-              : (1.55 + stageAggro * 0.65);
+              ? ((1.85 + stageAggro * 0.95) * famMoveMult)
+              : ((1.55 + stageAggro * 0.65) * famMoveMult);
           if (toTDist > 0.35) {
             const step = Math.min(toTDist, moveSpeed * dt);
             bot.x += (toTx / toTDist) * step;
@@ -1400,13 +1418,13 @@
 
         if (!bot.dimmed) {
           bot.meleeCooldown = Math.max(0, (bot.meleeCooldown || 0) - dt);
-          if (this.state.waveTimer > 1.6 && d <= 3.2 && bot.meleeCooldown <= 0) {
-            const windupDur = enragedBoss ? 0.42 : 0.56;
+          if (this.state.waveTimer > famGraceSec && d <= 3.2 && bot.meleeCooldown <= 0) {
+            const windupDur = (enragedBoss ? 0.42 : 0.56) * famAtkDelay;
             bot.attackCharge = (bot.attackCharge || 0) + dt;
             if (bot.attackCharge >= windupDur) {
               bot.attackCharge = 0;
               bot.meleeSwing = 1.0;
-              bot.meleeCooldown = enragedBoss ? 1.15 : 1.65;
+              bot.meleeCooldown = (enragedBoss ? 1.15 : 1.65) * famAtkDelay;
               this.sfx.playWeapon('knife');
               // Player can dodge by jumping high over the slash or backing out of reach!
               if (d <= 3.45 && this.player.y < 3.0) {
@@ -1743,6 +1761,16 @@
 
         if (this.cb.onWordResult) {
           this.cb.onWordResult({ correct: false, target: this.state.targetWord, shot: hit.word, points: 0, combo: 0 });
+        }
+        // Immediately ease enemy speed & attack cadence after a mistake so the student can read and learn the word
+        if (this.cb.getWordFamiliarity && this.state.targetWord) {
+          this.state.wordFamiliarity = this.cb.getWordFamiliarity(this.state.targetWord.w);
+        }
+        for (const b of this.bots) {
+          if (!b.dimmed) {
+            b.attackCharge = 0;
+            b.meleeCooldown = Math.max(b.meleeCooldown || 0, 1.4) + 0.65;
+          }
         }
         this.emitHud();
 
