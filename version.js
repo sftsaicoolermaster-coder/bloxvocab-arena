@@ -2,10 +2,20 @@
   'use strict';
 
   // Single source of truth for CubeVocab Arena semantic versioning (fixed URL, in-place upgrades)
-  window.CUBEVOCAB_VERSION = '2.5.0';
+  window.CUBEVOCAB_VERSION = '2.6.0';
   window.CUBEVOCAB_RELEASE_DATE = '2026-12-29';
 
   window.CUBEVOCAB_CHANGELOG = [
+    {
+      version: '2.6.0',
+      date: '2026-12-29',
+      title: '家長習題 OCR 辨識大幅強化＋片語保留＋多照片複選載入',
+      items: [
+        '升級本機 OCR 影像前處理（積分圖區域除陰影與背景均衡化），大幅提升手機翻拍課本陰影角落、鉛筆劃記與注音旁文字的辨識清晰度',
+        '新增空間行距片語合併與存檔支援：完整保留 dining room、living room、ice cream 等多字片語不拆字，並可正確辨識 where 等常用疑問詞與雙欄習題紙',
+        '新增「多照片一次複選」與「再加選照片」批次載入功能（單次最多 12 張、共組去重題庫、逐張縮圖計數與引擎重用加速），全程 100% 手機本機離線辨識不上傳'
+      ]
+    },
     {
       version: '2.5.0',
       date: '2026-12-29',

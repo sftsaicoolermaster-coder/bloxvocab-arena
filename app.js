@@ -16,7 +16,13 @@
 
   function sanitizeCustomWordEntry(item) {
     if (!item || typeof item !== 'object') return null;
-    const cleanW = String(item.w || '').trim().toLowerCase().replace(/[^a-z\-']/g, '').slice(0, 24);
+    const cleanW = String(item.w || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z\-' ]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 36);
     if (cleanW.length < 2) return null;
     const cleanZh = String(item.zh || '').replace(/[\r\n\t<>]/g, '').trim().slice(0, 32);
     const cleanEx = String(item.ex || `Find "${cleanW}" from your worksheet!`).replace(/[\r\n\t<>]/g, '').trim().slice(0, 120);
@@ -1722,7 +1728,8 @@
 
   // ---------- Parent Page: Photo/Camera Worksheet OCR & Custom Game Quiz Builder ----------
   let parentPendingWords = [];
-  let parentPreviewUrl = '';
+  let parentPreviews = []; // Array of { url, name, count }
+  let parentLastSummary = '';
 
   function escapeAttr(str) {
     return escapeHtml(str);
@@ -1747,26 +1754,27 @@
 
   function renderParentModal() {
     const saved = save.customWords || [];
-    const safePreview = isSafePreviewUrl(parentPreviewUrl) ? parentPreviewUrl : '';
+    const safePreviews = parentPreviews.filter((p) => p && isSafePreviewUrl(p.url));
 
     const reviewHtml = parentPendingWords.length
       ? `
         <div id="ocrReviewBox" class="rounded-2xl border-2 border-amber-400/75 bg-amber-950/20 p-3.5 mb-4">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
             <div>
-              <div class="text-sm font-black text-amber-300">✨ 辨識出 ${parentPendingWords.length} 個英文單字（可勾選或修改中文）</div>
-              <div class="text-xs text-slate-300 font-bold">取消勾選不要的字，確認無誤後點右側按鈕加入出題！</div>
+              <div class="text-sm font-black text-amber-300">✨ 辨識出 ${parentPendingWords.length} 個英文單字／片語（可勾選、修改或加選更多照片）</div>
+              <div class="text-xs text-slate-300 font-bold">已自動保留片語（如 dining room）並過濾注音與陰影；確認後點右側按鈕加入出題！</div>
             </div>
-            <div class="flex items-center gap-1.5">
-              <button id="savePendingAppendBtn" class="rbx-3d px-3 py-2 rounded-xl bg-emerald-400 border-b-4 border-emerald-600 text-slate-950 text-xs font-black cursor-pointer">➕ 加入習題庫</button>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="appendMorePhotosBtn" class="rbx-3d px-2.5 py-2 rounded-xl bg-sky-500 border-b-4 border-sky-700 text-slate-950 text-xs font-black cursor-pointer">➕ 再加選照片</button>
+              <button id="savePendingAppendBtn" class="rbx-3d px-3 py-2 rounded-xl bg-emerald-400 border-b-4 border-emerald-600 text-slate-950 text-xs font-black cursor-pointer">📥 加入習題庫</button>
               <button id="savePendingPlayBtn" class="rbx-3d px-3 py-2 rounded-xl bg-lime-400 border-b-4 border-emerald-700 text-slate-950 text-xs font-black cursor-pointer">🎮 取代並直接開玩！</button>
             </div>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
             ${parentPendingWords.map((item, idx) => `
               <div class="flex items-center gap-1.5 rounded-xl bg-slate-950/90 border border-slate-700 px-2.5 py-1.5">
                 <input type="checkbox" data-pcheck="${idx}" ${item.checked ? 'checked' : ''} class="accent-emerald-400 w-4 h-4 shrink-0 cursor-pointer" />
-                <input type="text" data-pw="${idx}" value="${escapeAttr(item.w)}" class="w-28 sm:w-32 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs font-black text-white" placeholder="英文" />
+                <input type="text" data-pw="${idx}" value="${escapeAttr(item.w)}" class="w-36 sm:w-44 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs font-black text-white" placeholder="英文單字或片語" />
                 <input type="text" data-pzh="${idx}" value="${escapeAttr(item.zh)}" class="flex-1 min-w-0 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs font-bold text-sky-200" placeholder="中文意思" />
                 <button data-pspeak="${idx}" class="rbx-3d shrink-0 w-7 h-7 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊</button>
               </div>
@@ -1774,6 +1782,18 @@
           </div>
         </div>`
       : '';
+
+    const previewStripHtml = safePreviews.length
+      ? `
+        <div id="ocrPreviewStrip" class="flex items-center gap-2 overflow-x-auto pb-1 max-w-full sm:max-w-[260px] shrink-0">
+          ${safePreviews.map((p, idx) => `
+            <div class="relative shrink-0 w-20 h-16 rounded-lg overflow-hidden border border-slate-600 bg-white">
+              <img src="${escapeAttr(p.url)}" alt="習題照片 ${idx + 1}" class="w-full h-full object-cover" />
+              <span class="absolute bottom-0 inset-x-0 bg-slate-950/80 text-[10px] font-black text-emerald-300 text-center py-0.5 leading-none">圖${idx + 1} · ${p.count}字</span>
+            </div>
+          `).join('')}
+        </div>`
+      : `<div id="ocrPreviewStrip" class="hidden flex items-center gap-2 overflow-x-auto pb-1 shrink-0"></div>`;
 
     const savedListHtml = saved.length
       ? `
@@ -1791,37 +1811,38 @@
             </div>
           `).join('')}
         </div>`
-      : `<div class="rounded-2xl border-2 border-dashed border-slate-700 bg-slate-950/50 p-5 text-center text-xs text-slate-400 font-bold mb-3">尚未匯入習題單字——拍一張課本或考卷照片，或直接貼上單字清單即可出題！</div>`;
+      : `<div class="rounded-2xl border-2 border-dashed border-slate-700 bg-slate-950/50 p-5 text-center text-xs text-slate-400 font-bold mb-3">尚未匯入習題單字——拍一張或多張課本／考卷照片，或直接貼上單字清單即可出題！</div>`;
 
     modalBody.innerHTML = `
       <div class="space-y-4">
-        <!-- Step 1: Camera & Photo Upload -->
+        <!-- Step 1: Camera & Multi-Photo Upload -->
         <div class="rounded-2xl border-2 border-emerald-400/50 bg-slate-950/80 p-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
             <div>
-              <h3 class="text-sm sm:text-base font-black text-emerald-300">📸 步驟 1：拍習題照或從相簿匯入</h3>
-              <p class="text-xs text-slate-300 font-bold">照片全程於手機本機瀏覽器端辨識，絕不上傳照片或文字至外部伺服器！</p>
+              <h3 class="text-sm sm:text-base font-black text-emerald-300">📸 步驟 1：拍習題照或複選多張照片一起載入</h3>
+              <p class="text-xs text-slate-300 font-bold">強化陰影消除＋自動保留片語（如 dining room）＋支援一次複選最多 12 張照片；全程於手機本機辨識不上傳！</p>
             </div>
             <button id="parentSampleBtn" class="rbx-3d px-3 py-1.5 rounded-xl bg-slate-800 border-2 border-sky-400/60 text-sky-200 text-xs font-black cursor-pointer">📄 測試範例習題圖</button>
           </div>
 
           <input id="parentCameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
-          <input id="parentGalleryInput" type="file" accept="image/*" class="hidden" />
+          <input id="parentGalleryInput" type="file" accept="image/*" multiple class="hidden" />
+          <input id="parentAppendGalleryInput" type="file" accept="image/*" multiple class="hidden" />
 
           <div class="grid grid-cols-2 gap-2.5">
             <button id="triggerCameraBtn" class="rbx-3d py-3 px-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-500 border-b-4 border-green-700 text-slate-950 font-black text-sm sm:text-base cursor-pointer flex items-center justify-center gap-2">
               <span class="text-xl">📷</span><span>直接拍習題</span>
             </button>
             <button id="triggerGalleryBtn" class="rbx-3d py-3 px-3 rounded-2xl bg-gradient-to-b from-sky-400 to-blue-500 border-b-4 border-blue-700 text-slate-950 font-black text-sm sm:text-base cursor-pointer flex items-center justify-center gap-2">
-              <span class="text-xl">🖼️</span><span>從相簿匯入照片</span>
+              <span class="text-xl">🖼️</span><span>複選相簿照片（可多張）</span>
             </button>
           </div>
 
-          <!-- Progress & Preview -->
-          <div id="ocrStatusWrap" class="${safePreview ? '' : 'hidden'} mt-3 flex flex-col sm:flex-row items-center gap-3 rounded-xl bg-slate-900 border border-slate-700 p-2.5">
-            <img id="ocrPreviewImg" src="${escapeAttr(safePreview)}" alt="習題照片預覽" class="${safePreview ? '' : 'hidden'} w-28 h-20 object-cover rounded-lg border border-slate-600 shrink-0 bg-white" />
-            <div class="flex-1 w-full">
-              <div id="ocrStatusText" class="text-xs font-black text-amber-300 mb-1.5">${parentPendingWords.length ? `✅ 已辨識出 ${parentPendingWords.length} 個英文單字` : '準備辨識...'}</div>
+          <!-- Progress & Multi-Photo Thumbnail Strip -->
+          <div id="ocrStatusWrap" class="${safePreviews.length ? '' : 'hidden'} mt-3 flex flex-col sm:flex-row items-center gap-3 rounded-xl bg-slate-900 border border-slate-700 p-2.5">
+            ${previewStripHtml}
+            <div class="flex-1 w-full min-w-0">
+              <div id="ocrStatusText" class="text-xs font-black text-amber-300 mb-1.5">${escapeAttr(parentLastSummary || (parentPendingWords.length ? `✅ 已辨識出 ${parentPendingWords.length} 個英文單字／片語` : '準備辨識...'))}</div>
               <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
                 <div id="ocrProgressBar" class="h-full bg-gradient-to-r from-emerald-400 to-sky-400 transition-all duration-200" style="width:${parentPendingWords.length ? 100 : 0}%"></div>
               </div>
@@ -1834,9 +1855,9 @@
 
         <!-- Optional Manual Paste Box (100% Offline) -->
         <div class="rounded-2xl border border-slate-700 bg-slate-950/70 p-3.5">
-          <div class="text-xs font-black text-sky-300 mb-1.5">⌨️ 純離線貼上單字清單（自動對應內建字典中文，絕不外傳）：</div>
+          <div class="text-xs font-black text-sky-300 mb-1.5">⌨️ 純離線貼上單字／片語清單（自動對應內建字典中文，絕不外傳）：</div>
           <div class="flex flex-col sm:flex-row gap-2">
-            <textarea id="parentManualInput" rows="2" placeholder="例如：dinosaur, volcano, umbrella 或每行輸入 apple 蘋果" class="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white font-bold resize-none"></textarea>
+            <textarea id="parentManualInput" rows="2" placeholder="例如：dining room, living room, bathroom 或每行輸入 dining room 飯廳" class="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white font-bold resize-none"></textarea>
             <button id="parentManualAddBtn" class="rbx-3d sm:w-36 py-2 px-3 rounded-xl bg-amber-400 border-b-4 border-amber-600 text-slate-950 text-xs font-black cursor-pointer shrink-0">✨ 解析並加入</button>
           </div>
         </div>
@@ -1844,7 +1865,7 @@
         <!-- Step 3: Saved Parent Custom Worksheet Deck -->
         <div class="rounded-2xl border-2 border-amber-400/50 bg-slate-950/80 p-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-            <div class="text-sm sm:text-base font-black text-white">📚 目前家長習題出題庫（共 <span class="text-amber-300">${saved.length}</span> 個單字）</div>
+            <div class="text-sm sm:text-base font-black text-white">📚 目前家長習題出題庫（共 <span class="text-amber-300">${saved.length}</span> 個單字／片語）</div>
             ${saved.length ? '<button id="clearCustomWordsBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 text-rose-300 text-xs font-bold cursor-pointer">🗑️ 清空習題</button>' : ''}
           </div>
           ${savedListHtml}
@@ -1858,34 +1879,65 @@
         </div>
       </div>`;
 
-    async function runOcrFlow(fileOrDataUrl) {
+    async function runOcrBatchFlow(filesOrUrls, appendToExisting = false) {
+      const list = Array.from(filesOrUrls || []).filter(Boolean).slice(0, 12);
+      if (!list.length) return;
       const statusWrap = $('ocrStatusWrap');
-      const previewImg = $('ocrPreviewImg');
       const statusText = $('ocrStatusText');
       const progressBar = $('ocrProgressBar');
+      const busyIds = ['triggerCameraBtn', 'triggerGalleryBtn', 'parentSampleBtn', 'appendMorePhotosBtn', 'savePendingAppendBtn', 'savePendingPlayBtn'];
+      const setBusy = (busy) => {
+        busyIds.forEach((id) => {
+          const el = $(id);
+          if (el) el.disabled = busy;
+        });
+      };
+      setBusy(true);
       statusWrap.classList.remove('hidden');
-      progressBar.style.width = '10%';
+      progressBar.style.width = '6%';
       statusText.className = 'text-xs font-black text-amber-300 mb-1.5';
-      statusText.textContent = '正在讀取習題照片...';
+      statusText.textContent = list.length > 1
+        ? `準備批次辨識 ${list.length} 張習題照片...`
+        : '正在讀取習題照片...';
 
       try {
-        const result = await window.BloxParentOCR.recognizeWorksheetPhoto(fileOrDataUrl, (pct, msg) => {
+        const result = await window.BloxParentOCR.recognizeWorksheetPhotos(list, (pct, msg) => {
           progressBar.style.width = `${pct}%`;
           statusText.textContent = msg;
         });
-        parentPreviewUrl = result.previewUrl;
-        if (previewImg) {
-          previewImg.src = parentPreviewUrl;
-          previewImg.classList.remove('hidden');
+
+        if (appendToExisting) {
+          parentPreviews = parentPreviews.concat(result.previews).slice(-12);
+          const seen = new Set(parentPendingWords.map((w) => w.w.toLowerCase()));
+          for (const item of result.words) {
+            const key = item.w.toLowerCase();
+            if (!seen.has(key)) {
+              seen.add(key);
+              parentPendingWords.push(item);
+            }
+          }
+          parentLastSummary = `✅ 已累計載入 ${parentPreviews.length} 張照片，共整理出 ${parentPendingWords.length} 個不重複單字／片語`;
+        } else {
+          parentPreviews = result.previews;
+          parentPendingWords = result.words;
+          parentLastSummary = result.previews.length > 1
+            ? `✅ 已完成 ${result.previews.length} 張照片批次辨識！共抓出 ${parentPendingWords.length} 個不重複單字／片語`
+            : `✅ 辨識完成！抓出 ${parentPendingWords.length} 個英文單字／片語`;
         }
-        parentPendingWords = result.words;
+
         if (!parentPendingWords.length) {
+          setBusy(false);
           statusText.className = 'text-xs font-black text-rose-300 mb-1.5';
           statusText.textContent = '⚠️ 照片裡沒有辨識到清晰的英文單字，請靠近一點重拍或用下方手動輸入！';
           return;
         }
         renderParentModal();
+        const reviewBox = $('ocrReviewBox');
+        if (reviewBox && typeof reviewBox.scrollIntoView === 'function') {
+          reviewBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
       } catch (err) {
+        setBusy(false);
         statusText.className = 'text-xs font-black text-rose-300 mb-1.5';
         statusText.textContent = `⚠️ ${err && err.message ? err.message : '辨識失敗，請重試或使用下方手動貼上'}`;
       }
@@ -1894,20 +1946,31 @@
     $('triggerCameraBtn').addEventListener('click', () => $('parentCameraInput').click());
     $('triggerGalleryBtn').addEventListener('click', () => $('parentGalleryInput').click());
     $('parentCameraInput').addEventListener('change', (e) => {
-      const f = e.target.files && e.target.files[0];
-      if (f) runOcrFlow(f);
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      if (files.length) runOcrBatchFlow(files, parentPendingWords.length > 0);
     });
     $('parentGalleryInput').addEventListener('change', (e) => {
-      const f = e.target.files && e.target.files[0];
-      if (f) runOcrFlow(f);
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      if (files.length) runOcrBatchFlow(files, false);
+    });
+    $('parentAppendGalleryInput').addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      if (files.length) runOcrBatchFlow(files, true);
     });
     $('parentSampleBtn').addEventListener('click', () => {
       const sampleUrl = window.BloxParentOCR.generateSampleWorksheetDataUrl();
-      runOcrFlow(sampleUrl);
+      runOcrBatchFlow([sampleUrl], false);
     });
 
     // Review table bindings
     if (parentPendingWords.length) {
+      const appendBtn = $('appendMorePhotosBtn');
+      if (appendBtn) {
+        appendBtn.addEventListener('click', () => $('parentAppendGalleryInput').click());
+      }
       modalBody.querySelectorAll('[data-pcheck]').forEach((el) => {
         el.addEventListener('change', () => {
           parentPendingWords[Number(el.getAttribute('data-pcheck'))].checked = el.checked;
@@ -1915,7 +1978,20 @@
       });
       modalBody.querySelectorAll('[data-pw]').forEach((el) => {
         el.addEventListener('input', () => {
-          parentPendingWords[Number(el.getAttribute('data-pw'))].w = el.value;
+          const idx = Number(el.getAttribute('data-pw'));
+          parentPendingWords[idx].w = el.value;
+        });
+        el.addEventListener('blur', () => {
+          const idx = Number(el.getAttribute('data-pw'));
+          const item = parentPendingWords[idx];
+          if (item && (!item.zh || !item.zh.trim()) && window.BloxParentOCR && window.BloxParentOCR.lookupLocalEntry) {
+            const found = window.BloxParentOCR.lookupLocalEntry(item.w);
+            if (found && found.zh) {
+              item.zh = found.zh;
+              const zhEl = modalBody.querySelector(`[data-pzh="${idx}"]`);
+              if (zhEl) zhEl.value = found.zh;
+            }
+          }
         });
       });
       modalBody.querySelectorAll('[data-pzh]').forEach((el) => {
@@ -1941,6 +2017,8 @@
         }
         mergeIntoCustomWords(chosen, replaceAndPlay);
         parentPendingWords = [];
+        parentPreviews = [];
+        parentLastSummary = '';
         selectWorldCard('custom');
         if (replaceAndPlay) {
           modalOverlay.classList.add('hidden');
