@@ -12,7 +12,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; worker-src 'self' blob: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>CubeVocab Arena｜積木英文特攻隊</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%232563eb'/><text x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' font-size='34' font-weight='900' fill='%23facc15'>C</text></svg>" />
-  <link rel="stylesheet" href="./tailwind.css?v=2.4.0" />
+  <link rel="stylesheet" href="./tailwind.css?v=2.5.0" />
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -148,7 +148,7 @@
           <div class="text-center mb-2">
             <h1 class="text-lg sm:text-2xl font-black tracking-wide text-white drop-shadow flex items-center justify-center gap-1.5 flex-wrap">
               <span>🧱 積木英文特攻隊 <span class="text-amber-300">CUBEVOCAB</span></span>
-              <button id="versionBadgeBtn" type="button" class="px-2 py-0.5 rounded-full bg-sky-500/25 border border-sky-400/60 text-sky-200 hover:bg-sky-500/40 text-[10px] sm:text-xs font-black tracking-normal cursor-pointer align-middle" title="檢視版本更新紀錄">v2.4.0</button>
+              <button id="versionBadgeBtn" type="button" class="px-2 py-0.5 rounded-full bg-sky-500/25 border border-sky-400/60 text-sky-200 hover:bg-sky-500/40 text-[10px] sm:text-xs font-black tracking-normal cursor-pointer align-middle" title="檢視版本更新紀錄">v2.5.0</button>
             </h1>
             <p id="lobbySubtitle" class="text-xs text-sky-200 font-bold mt-0.5">教育部 108 課綱國小／國中／高中通用核心字彙＋原創分級讀本 658 單字！</p>
           </div>
@@ -181,15 +181,20 @@
             </button>
           </div>
 
-          <!-- Compact Multi-Select Scope Bar (108 Curriculum Grades & Graded Reader Volumes) -->
-          <div id="lobbyBookWrap" class="flex items-center justify-between gap-2 mb-2 rounded-xl bg-slate-900/90 border border-sky-400/50 px-2.5 py-1.5">
+          <!-- Compact Multi-Select Scope & Lesson Scene Bar -->
+          <div id="lobbyBookWrap" class="flex items-center justify-between gap-1.5 mb-2 rounded-xl bg-slate-900/90 border border-sky-400/50 px-2.5 py-1.5">
             <div class="min-w-0 flex items-center gap-1.5">
-              <span class="text-[11px] sm:text-xs font-black text-sky-300 shrink-0">📚 出題範圍：</span>
+              <span class="text-[11px] sm:text-xs font-black text-sky-300 shrink-0">📚 範圍：</span>
               <span id="lobbyScopeSummary" class="text-[11px] sm:text-xs font-black text-white truncate">國小108課綱＋兒童美語讀本（272 字）</span>
             </div>
-            <button id="openBookPickerBtn" type="button" class="rbx-3d shrink-0 px-2.5 py-1 rounded-lg bg-sky-400 border-b-2 border-sky-600 text-slate-950 text-[11px] sm:text-xs font-black cursor-pointer whitespace-nowrap">
-              ☑️ 複選年級／冊別
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button id="openScenePickerBtn" type="button" class="rbx-3d shrink-0 px-2 py-1 rounded-lg bg-emerald-400 border-b-2 border-emerald-600 text-slate-950 text-[11px] sm:text-xs font-black cursor-pointer whitespace-nowrap" title="選擇課程主題 3D 場景喚起課程記憶">
+                🗺️ 自動場景
+              </button>
+              <button id="openBookPickerBtn" type="button" class="rbx-3d shrink-0 px-2 py-1 rounded-lg bg-sky-400 border-b-2 border-sky-600 text-slate-950 text-[11px] sm:text-xs font-black cursor-pointer whitespace-nowrap">
+                ☑️ 複選冊別
+              </button>
+            </div>
           </div>
 
           <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 mb-2">
@@ -262,9 +267,10 @@
         <button id="hintBtn" class="rbx-3d shrink-0 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-amber-400 text-slate-950 text-xs sm:text-sm font-black flex items-center justify-center cursor-pointer" title="看提示">💡</button>
       </div>
       <div id="promptSub" class="text-xs font-bold text-slate-600 truncate"></div>
-      <div class="flex items-center justify-center gap-1.5 mt-1">
+      <div class="flex items-center justify-center gap-1 mt-1 flex-wrap">
         <div id="stageDots" class="flex items-center justify-center gap-1"></div>
-        <span id="stageProgressText" class="text-[11px] font-black text-slate-500 ml-1">1/10</span>
+        <span id="stageProgressText" class="text-[11px] font-black text-slate-500 ml-0.5">1/10</span>
+        <span id="scenePill" class="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-900 whitespace-nowrap">🏫校園</span>
         <span id="familiarityPill" class="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 whitespace-nowrap">🌱生字慢速</span>
       </div>
     </div>
@@ -416,14 +422,15 @@
     </div>
   </div>
 
-  <script src="./version.js?v=2.4.0"></script>
-  <script src="./vocab.js?v=2.4.0"></script>
-  <script src="./vocab_curriculum.js?v=2.4.0"></script>
-  <script src="./weapons.js?v=2.4.0"></script>
-  <script src="./engine.js?v=2.4.0"></script>
-  <script src="./parent.js?v=2.4.0"></script>
-  <script src="./ebbinghaus.js?v=2.4.0"></script>
-  <script src="./playtime.js?v=2.4.0"></script>
-  <script src="./app.js?v=2.4.0"></script>
+  <script src="./version.js?v=2.5.0"></script>
+  <script src="./vocab.js?v=2.5.0"></script>
+  <script src="./vocab_curriculum.js?v=2.5.0"></script>
+  <script src="./scenes.js?v=2.5.0"></script>
+  <script src="./weapons.js?v=2.5.0"></script>
+  <script src="./engine.js?v=2.5.0"></script>
+  <script src="./parent.js?v=2.5.0"></script>
+  <script src="./ebbinghaus.js?v=2.5.0"></script>
+  <script src="./playtime.js?v=2.5.0"></script>
+  <script src="./app.js?v=2.5.0"></script>
 </body>
 </html>

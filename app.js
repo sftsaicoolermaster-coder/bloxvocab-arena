@@ -43,6 +43,7 @@
     activeSlot: 'gun', // 'gun' | 'knife'
     customWords: [], // Parent photo-imported worksheet vocabulary
     selectedBooks: null, // Multi-selected curriculum grade & graded reader IDs
+    selectedScene: 'auto', // 'auto' or specific Lesson Scene ID (campus/zoo/cafe/home/nature/city/story/academy)
     ebbinghaus: {}, // Ebbinghaus Forgetting Curve spaced repetition records
     mastered: {},
     mistakes: {},
@@ -252,6 +253,9 @@
     getMistakeWords: () => window.BloxEbbinghaus.getDrillWords(save, drillIncludeScheduled),
     getCustomWords: () => save.customWords || [],
     getWordFamiliarity: (w) => getWordFamiliarity(w),
+    onSceneChange: (sc) => {
+      if (sc) showFeedback(true, `${sc.icon} 切換課程場景：${sc.name} — ${sc.memoryCue}`);
+    },
     onSelectSlot: (slot) => selectWeaponSlot(slot, true),
     onCountdown: (label, isGo) => {
       if (!label) {
@@ -501,6 +505,12 @@
       }
       stageDots.innerHTML = dotsHtml;
       stageProgressText.textContent = `${Math.min(hud.wordIndex + 1, hud.wordsPerStage)}/${hud.wordsPerStage}`;
+    }
+
+    const scenePill = $('scenePill');
+    if (scenePill && hud.activeScene) {
+      scenePill.textContent = hud.activeScene.shortName || `${hud.activeScene.icon || '🏫'}`;
+      scenePill.className = `px-1.5 py-0.5 rounded-full text-[10px] font-black whitespace-nowrap ${hud.activeScene.badgeClass || 'bg-blue-100 text-blue-900'}`;
     }
 
     const famPill = $('familiarityPill');
@@ -838,7 +848,150 @@
     });
   }
 
+  // ---------- Lesson Scene Context Memory System (8 3D Voxel Scenes) ----------
+  const openScenePickerBtn = $('openScenePickerBtn');
+  let selectedScene = (save.selectedScene && (save.selectedScene === 'auto' || (window.getSceneById && window.getSceneById(save.selectedScene))))
+    ? save.selectedScene
+    : 'auto';
+
+  function getActiveBookWords() {
+    const bank = window.BLOX_VOCAB_BANK || [];
+    const custom = save.customWords || [];
+    const set = new Set(selectedBooks || []);
+    const out = [];
+    const seen = new Set();
+    if (set.has('custom')) {
+      for (const c of custom) {
+        const k = c.w.toLowerCase();
+        if (!seen.has(k)) { seen.add(k); out.push(c); }
+      }
+    }
+    for (const item of bank) {
+      if (set.has(item.book)) {
+        const k = item.w.toLowerCase();
+        if (!seen.has(k)) { seen.add(k); out.push(item); }
+      }
+    }
+    return out;
+  }
+
+  function updateSceneButton() {
+    if (!openScenePickerBtn) return;
+    if (selectedScene === 'auto') {
+      openScenePickerBtn.textContent = '🗺️ 自動場景';
+      openScenePickerBtn.className = 'rbx-3d shrink-0 px-2 py-1 rounded-lg bg-emerald-400 border-b-2 border-emerald-600 text-slate-950 text-[11px] sm:text-xs font-black cursor-pointer whitespace-nowrap';
+    } else {
+      const sc = window.getSceneById ? window.getSceneById(selectedScene) : null;
+      openScenePickerBtn.textContent = sc ? `${sc.icon} ${sc.name.slice(0, 4)}` : '🗺️ 課程場景';
+      openScenePickerBtn.className = 'rbx-3d shrink-0 px-2 py-1 rounded-lg bg-amber-400 border-b-2 border-amber-600 text-slate-950 text-[11px] sm:text-xs font-black cursor-pointer whitespace-nowrap';
+    }
+  }
+
+  function applySelectedScene(sceneId) {
+    selectedScene = sceneId || 'auto';
+    save.selectedScene = selectedScene;
+    persistSave();
+    updateSceneButton();
+    if (selectedScene !== 'auto') {
+      engine.setScene(selectedScene, true);
+    } else if (selectedWorld === 'custom') {
+      engine.setScene('custom', true);
+    } else {
+      const activeWords = getActiveBookWords();
+      const previewSid = activeWords.length && window.resolveSceneForWord
+        ? window.resolveSceneForWord(activeWords[0])
+        : 'campus';
+      engine.setScene(previewSid, true);
+    }
+  }
+
+  function renderScenePickerModal() {
+    const coreScenes = window.CUBEVOCAB_CORE_SCENES || [];
+    const bank = window.BLOX_VOCAB_BANK || [];
+    const activeWords = getActiveBookWords();
+    const resolveScene = (item) => (window.resolveSceneForWord ? window.resolveSceneForWord(item) : (item.scene || 'campus'));
+
+    const autoSelected = selectedScene === 'auto';
+    const autoCardHtml = `
+      <button data-pick-scene="auto" class="w-full text-left rounded-2xl border-2 ${
+        autoSelected
+          ? 'border-amber-400 bg-emerald-500/20 shadow-[0_0_16px_rgba(250,204,21,0.25)]'
+          : 'border-slate-700 bg-slate-950/80 hover:border-emerald-400/60'
+      } p-3 mb-3 cursor-pointer transition-all">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-sm sm:text-base font-black text-white">🎲 依課程自動分組切換 3D 場景（推薦）</div>
+            <div class="text-xs text-slate-300 font-bold mt-0.5">
+              每一關自動把同課程主題的單字歸納在同一場景（例如全關在「校園教室」或「動物園區」），透過情境視覺喚起課文記憶！
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-xl ${autoSelected ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-emerald-300 border border-emerald-500/40'} text-xs font-black shrink-0">
+            ${autoSelected ? '⭐ 使用中' : '點此啟用'}
+          </span>
+        </div>
+      </button>`;
+
+    const cardsHtml = coreScenes.map((sc) => {
+      const isSelected = selectedScene === sc.id;
+      const inScopeCount = activeWords.filter((w) => resolveScene(w) === sc.id).length;
+      const totalCount = bank.filter((w) => resolveScene(w) === sc.id).length;
+      const sampleWords = (inScopeCount >= 3 ? activeWords : bank)
+        .filter((w) => resolveScene(w) === sc.id)
+        .slice(0, 5)
+        .map((w) => w.w)
+        .join(', ');
+
+      return `
+        <button data-pick-scene="${escapeHtml(sc.id)}" class="text-left rounded-2xl border-2 bg-gradient-to-br ${sc.cardGradient} ${
+          isSelected ? 'ring-2 ring-amber-400 border-amber-400 shadow-[0_0_16px_rgba(250,204,21,0.3)]' : ''
+        } p-3 flex flex-col justify-between gap-2 cursor-pointer transition-all">
+          <div>
+            <div class="flex items-center justify-between gap-1.5 mb-1">
+              <div class="text-sm sm:text-base font-black text-white">${sc.icon} ${escapeHtml(sc.name)}</div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${
+                isSelected ? 'bg-amber-400 text-slate-950' : 'bg-slate-950/75 text-sky-200'
+              }">${isSelected ? '⭐ 選中' : `目前範圍 ${inScopeCount} 字`}</span>
+            </div>
+            <div class="text-[11px] font-black text-amber-200/95 mb-1">${escapeHtml(sc.subtitle)}</div>
+            <div class="text-[11px] text-slate-200 font-bold leading-snug">${escapeHtml(sc.memoryCue)}</div>
+          </div>
+          <div class="pt-1.5 border-t border-white/10 flex items-center justify-between gap-1 text-[10px] text-slate-300 font-bold">
+            <span class="truncate">例：${escapeHtml(sampleWords)}</span>
+            <span class="shrink-0 text-sky-300">全庫 ${totalCount} 字</span>
+          </div>
+        </button>`;
+    }).join('');
+
+    modalBody.innerHTML = `
+      <div class="text-xs text-slate-300 font-bold mb-2.5">
+        💡 選擇任一課程場景後，背景 3D 場景會立刻即時預覽切換；若該場景在您勾選的冊別字數不足 4 字，系統會自動補齊同場景單字，保證隨時能開玩！
+      </div>
+      ${autoCardHtml}
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${cardsHtml}</div>`;
+
+    modalBody.querySelectorAll('[data-pick-scene]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sid = btn.getAttribute('data-pick-scene');
+        applySelectedScene(sid);
+        modalOverlay.classList.add('hidden');
+        if (sid === 'auto') {
+          showFeedback(true, '🎲 已切換為「自動課程場景分組」：每關自動歸納同主題 3D 場景！');
+        } else {
+          const sc = window.getSceneById ? window.getSceneById(sid) : null;
+          showFeedback(true, sc ? `${sc.icon} 已切換場景：${sc.name} — ${sc.memoryCue}` : '✅ 已切換課程場景！');
+        }
+      });
+    });
+  }
+
+  if (openScenePickerBtn) {
+    openScenePickerBtn.addEventListener('click', () => {
+      openModal('🗺️ 選擇課程主題 3D 場景（情境記憶法）', renderScenePickerModal);
+    });
+  }
+
   updateScopeSummary();
+  applySelectedScene(selectedScene);
 
   document.querySelectorAll('[data-world]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1067,12 +1220,16 @@
     engine.startStage({
       grade: selectedWorld,
       books: selectedBooks.slice(),
+      scene: selectedScene,
       topic: 'all',
       mode: selectedMode,
       autoSpeak: true,
       stageNumber: stageNum || save.stageNumber,
       wordsPerStage
     });
+    if (engine.activeScene) {
+      showFeedback(true, `${engine.activeScene.icon} 本關課程場景：${engine.activeScene.name} — ${engine.activeScene.memoryCue}`);
+    }
   }
 
   function returnToLobby() {
@@ -1293,16 +1450,19 @@
     });
   }
 
-  function renderDexModal(filterGrade = 'all', query = '', filterBook = 'all') {
+  function renderDexModal(filterGrade = 'all', query = '', filterBook = 'all', filterScene = 'all') {
     const q = query.trim().toLowerCase();
     const bank = window.BLOX_VOCAB_BANK || [];
     const books = window.BLOX_VOCAB_BOOKS || {};
+    const coreScenes = window.CUBEVOCAB_CORE_SCENES || [];
+    const resolveScene = (item) => (window.resolveSceneForWord ? window.resolveSceneForWord(item) : (item.scene || 'campus'));
     const bookEntries = Object.entries(books).filter(([, m]) => filterGrade === 'all' ? true : m.grade === filterGrade);
     const activeBook = filterBook !== 'all' && bookEntries.some(([id]) => id === filterBook) ? filterBook : 'all';
 
     const list = bank.filter((item) => {
       if (filterGrade !== 'all' && item.grade !== filterGrade) return false;
       if (activeBook !== 'all' && item.book !== activeBook) return false;
+      if (filterScene !== 'all' && resolveScene(item) !== filterScene) return false;
       if (q && !item.w.toLowerCase().includes(q) && !item.zh.includes(q)) return false;
       return true;
     });
@@ -1327,14 +1487,21 @@
           <span class="px-2.5 py-1 rounded-xl bg-rose-500/20 text-rose-300">🎓 高中 ${hsMastered}/${hsTotal}</span>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <input id="modalDexSearch" type="search" value="${escapeAttr(query)}" placeholder="找單字..." class="w-32 sm:w-40 rounded-xl bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white" />
+          <input id="modalDexSearch" type="search" value="${escapeAttr(query)}" placeholder="找單字..." class="w-28 sm:w-36 rounded-xl bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white" />
           <select id="modalDexGrade" class="rounded-xl bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs text-white">
             <option value="all" ${filterGrade === 'all' ? 'selected' : ''}>全部(${bank.length})</option>
             <option value="elem" ${filterGrade === 'elem' ? 'selected' : ''}>國小(${elemTotal})</option>
             <option value="jh" ${filterGrade === 'jh' ? 'selected' : ''}>國中(${jhTotal})</option>
             <option value="hs" ${filterGrade === 'hs' ? 'selected' : ''}>高中(${hsTotal})</option>
           </select>
-          <select id="modalDexBook" class="max-w-[200px] rounded-xl bg-slate-950 border border-sky-500/60 px-2 py-1.5 text-xs text-sky-200 font-bold">
+          <select id="modalDexScene" class="max-w-[165px] rounded-xl bg-slate-950 border border-emerald-500/60 px-2 py-1.5 text-xs text-emerald-200 font-bold">
+            <option value="all" ${filterScene === 'all' ? 'selected' : ''}>🗺️ 全部課程場景</option>
+            ${coreScenes.map((sc) => {
+              const cnt = bank.filter((w) => resolveScene(w) === sc.id).length;
+              return `<option value="${escapeHtml(sc.id)}" ${filterScene === sc.id ? 'selected' : ''}>${sc.icon} ${escapeHtml(sc.name)} (${cnt})</option>`;
+            }).join('')}
+          </select>
+          <select id="modalDexBook" class="max-w-[180px] rounded-xl bg-slate-950 border border-sky-500/60 px-2 py-1.5 text-xs text-sky-200 font-bold">
             <option value="all" ${activeBook === 'all' ? 'selected' : ''}>全部年級／分級讀本</option>
             ${bookEntries.map(([bid, bmeta]) => {
               const cnt = bank.filter((w) => w.book === bid).length;
@@ -1348,11 +1515,13 @@
           const bookLabel = books[item.book] ? books[item.book].label : '';
           const safeEx = escapeHtml(item.ex).replace('___', `<strong class="text-amber-300">${escapeHtml(item.w)}</strong>`);
           const fam = getWordFamiliarity(item.w);
+          const sc = window.getSceneById ? window.getSceneById(resolveScene(item)) : null;
           return `
           <div class="rounded-xl border border-slate-700 bg-slate-950/75 p-3 flex flex-col gap-1.5">
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0 flex items-center flex-wrap gap-1">
                 ${gradePill(item.grade)}
+                ${sc ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-black ${escapeHtml(sc.badgeClass)}">${escapeHtml(sc.shortName)}</span>` : ''}
                 <span class="text-base font-black text-white">${escapeHtml(item.w)}</span>
                 <span class="text-xs text-sky-300 font-bold">${escapeHtml(item.zh)}</span>
               </div>
@@ -1364,9 +1533,10 @@
         }).join('')}
       </div>`;
 
-    $('modalDexSearch').addEventListener('input', (e) => renderDexModal($('modalDexGrade').value, e.target.value, $('modalDexBook').value));
-    $('modalDexGrade').addEventListener('change', (e) => renderDexModal(e.target.value, $('modalDexSearch').value, 'all'));
-    $('modalDexBook').addEventListener('change', (e) => renderDexModal($('modalDexGrade').value, $('modalDexSearch').value, e.target.value));
+    $('modalDexSearch').addEventListener('input', (e) => renderDexModal($('modalDexGrade').value, e.target.value, $('modalDexBook').value, $('modalDexScene').value));
+    $('modalDexGrade').addEventListener('change', (e) => renderDexModal(e.target.value, $('modalDexSearch').value, 'all', $('modalDexScene').value));
+    $('modalDexScene').addEventListener('change', (e) => renderDexModal($('modalDexGrade').value, $('modalDexSearch').value, $('modalDexBook').value, e.target.value));
+    $('modalDexBook').addEventListener('change', (e) => renderDexModal($('modalDexGrade').value, $('modalDexSearch').value, e.target.value, $('modalDexScene').value));
     modalBody.querySelectorAll('[data-speak]').forEach((btn) => {
       btn.addEventListener('click', () => {
         engine.unlockAudio();
@@ -1985,6 +2155,7 @@
         } catch {}
         save = normalizeSave(defaultSave());
         selectedBooks = getWorldPresetBooks('elem');
+        applySelectedScene('auto');
         updateLobbyStats();
         syncEquippedSlots();
         applyEyeCareMode();

@@ -2,10 +2,20 @@
   'use strict';
 
   // Single source of truth for CubeVocab Arena semantic versioning (fixed URL, in-place upgrades)
-  window.CUBEVOCAB_VERSION = '2.4.0';
+  window.CUBEVOCAB_VERSION = '2.5.0';
   window.CUBEVOCAB_RELEASE_DATE = '2026-12-29';
 
   window.CUBEVOCAB_CHANGELOG = [
+    {
+      version: '2.5.0',
+      date: '2026-12-29',
+      title: '8 大課程主題 3D 場景系統（情境記憶法）',
+      items: [
+        '將全 658 個單字語意歸納為 8 大原創 3D 課程主題場景（🏫校園教室廣場、🦁動物生態園區、🍔美食餐廳市集、🏡居家日常小鎮、🌋自然探險秘境、🚇城市交通旅途、🎭故事性格劇場、🔭科技未來學院）＋📝家長習題書房',
+        '每關自動依課程主題聚類出題並優先搭配同場景干擾字，進關與跨主題時動態切換天空、地板、地標方塊與情境記憶提示',
+        '新增大廳「🗺️ 課程場景」選擇器（選擇即時預覽 3D 背景）、題目卡即時場景徽章與單字圖鑑場景篩選功能'
+      ]
+    },
     {
       version: '2.4.0',
       date: '2026-12-29',

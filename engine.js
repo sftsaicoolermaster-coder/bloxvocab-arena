@@ -624,18 +624,21 @@
       this.lastFireHapticAt = 0;
 
       this.arenaSize = 20;
-      this.obstacles = [
-        { x: -16, y: 0, z: 15, w: 3.4, h: 6.8, d: 3.4, color: '#ef4444' },
-        { x: 16, y: 0, z: 15, w: 3.4, h: 6.8, d: 3.4, color: '#3b82f6' },
-        { x: -16, y: 0, z: -15, w: 3.4, h: 5.2, d: 3.4, color: '#eab308' },
-        { x: 16, y: 0, z: -15, w: 3.4, h: 5.2, d: 3.4, color: '#22c55e' },
-        { x: -11, y: 0, z: 4, w: 2.4, h: 1.3, d: 1.8, color: '#f97316' },
-        { x: 11, y: 0, z: 4, w: 2.4, h: 1.3, d: 1.8, color: '#06b6d4' },
-        { x: -5.2, y: 0, z: 18.8, w: 2.0, h: 5.0, d: 1.8, color: '#475569' },
-        { x: 5.2, y: 0, z: 18.8, w: 2.0, h: 5.0, d: 1.8, color: '#475569' },
-        { x: 0, y: 4.6, z: 18.8, w: 12.4, h: 1.4, d: 2.0, color: '#38bdf8' }
-      ];
-      const skyColors = ['#60a5fa', '#818cf8', '#38bdf8', '#93c5fd', '#a5b4fc'];
+      this.activeScene = (window.getSceneById && window.getSceneById('campus')) || null;
+      this.obstacles = this.activeScene
+        ? this.activeScene.obstacles.map((o) => ({ ...o }))
+        : [
+          { x: -16, y: 0, z: 15, w: 3.4, h: 6.8, d: 3.4, color: '#ef4444' },
+          { x: 16, y: 0, z: 15, w: 3.4, h: 6.8, d: 3.4, color: '#3b82f6' },
+          { x: -16, y: 0, z: -15, w: 3.4, h: 5.2, d: 3.4, color: '#eab308' },
+          { x: 16, y: 0, z: -15, w: 3.4, h: 5.2, d: 3.4, color: '#22c55e' },
+          { x: -11, y: 0, z: 4, w: 2.4, h: 1.3, d: 1.8, color: '#f97316' },
+          { x: 11, y: 0, z: 4, w: 2.4, h: 1.3, d: 1.8, color: '#06b6d4' },
+          { x: -5.2, y: 0, z: 18.8, w: 2.0, h: 5.0, d: 1.8, color: '#475569' },
+          { x: 5.2, y: 0, z: 18.8, w: 2.0, h: 5.0, d: 1.8, color: '#475569' },
+          { x: 0, y: 4.6, z: 18.8, w: 12.4, h: 1.4, d: 2.0, color: '#38bdf8' }
+        ];
+      const skyColors = (this.activeScene && this.activeScene.skylineColors) || ['#60a5fa', '#818cf8', '#38bdf8', '#93c5fd', '#a5b4fc'];
       this.skyline = Array.from({ length: 14 }, (_, i) => {
         const angle = (i / 14) * Math.PI * 2;
         const dist = 40 + (i % 3) * 6;
@@ -645,6 +648,12 @@
           color: skyColors[i % skyColors.length]
         };
       });
+      this.stars = Array.from({ length: 30 }, (_, i) => ({
+        rx: ((i * 73 + 17) % 100) / 100,
+        ry: ((i * 41 + 11) % 85) / 100,
+        size: 1.6 + (i % 3) * 1.1,
+        phase: i * 0.9
+      }));
       this.clouds = Array.from({ length: 9 }, (_, i) => ({
         x: -42 + i * 10 + (Math.random() * 4 - 2),
         y: 16 + Math.random() * 6,
@@ -662,17 +671,19 @@
       this.shells = [];
       this.particles = [];
       this.floatTexts = [];
+      this.stageQueue = [];
       this.jumpPads = [
         { x: -8.5, z: -2, r: 1.8 },
         { x: 8.5, z: -2, r: 1.8 },
         { x: 0, z: 6, r: 2.0 }
       ];
 
-      this.config = { grade: 'elem', topic: 'all', mode: 'arena', autoSpeak: true, stageNumber: 1, wordsPerStage: 10 };
+      this.config = { grade: 'elem', scene: 'auto', topic: 'all', mode: 'arena', autoSpeak: true, stageNumber: 1, wordsPerStage: 10 };
       this.state = {
         stageNumber: 1, wordIndex: 0, wordsPerStage: 10, stageWords: [],
         score: 0, pointsEarned: 0, hp: 6, maxHp: 6, combo: 0, maxCombo: 0,
         correctCount: 0, shotCount: 0, targetWord: null, isBossWave: false,
+        activeScene: this.activeScene,
         hintRevealed: false, waveTimer: 0
       };
 
@@ -950,6 +961,65 @@
       this.emitHud();
     }
 
+    setScene(sceneId, silent = false) {
+      if (!window.getSceneById) return;
+      const next = window.getSceneById(sceneId || 'campus');
+      if (!next) return;
+      const changed = !this.activeScene || this.activeScene.id !== next.id;
+      this.activeScene = next;
+      if (this.state) this.state.activeScene = next;
+      if (changed) {
+        this.obstacles = next.obstacles.map((o) => ({ ...o }));
+        const skyColors = next.skylineColors || ['#60a5fa', '#818cf8', '#38bdf8', '#93c5fd', '#a5b4fc'];
+        for (let i = 0; i < this.skyline.length; i++) {
+          this.skyline[i].color = skyColors[i % skyColors.length];
+        }
+        if (!silent && this.running && this.cb.onSceneChange) {
+          this.cb.onSceneChange(next);
+        }
+        if (!this.running) this.renderScene(true);
+      }
+    }
+
+    buildLessonClusterQueue(pool, wordsPerStage) {
+      if (!Array.isArray(pool) || !pool.length) return [];
+      const resolveScene = (item) => (window.resolveSceneForWord ? window.resolveSceneForWord(item) : (item.scene || 'campus'));
+      const groups = new Map();
+      for (const item of pool) {
+        const sid = resolveScene(item);
+        if (!groups.has(sid)) groups.set(sid, []);
+        groups.get(sid).push(item);
+      }
+      const sceneOrder = (window.CUBEVOCAB_SCENES || []).map((s) => s.id);
+      const keys = Array.from(groups.keys()).sort((a, b) => {
+        const ia = sceneOrder.indexOf(a);
+        const ib = sceneOrder.indexOf(b);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      });
+      if (!keys.length) return [];
+
+      // Prefer scenes with >= 4 words so each 10-question stage feels like a cohesive lesson scene chapter
+      const richKeys = keys.filter((k) => groups.get(k).length >= 4);
+      const primaryPool = richKeys.length ? richKeys : keys;
+      const startIdx = ((this.state.stageNumber || 1) - 1) % primaryPool.length;
+      const orderedKeys = [
+        ...primaryPool.slice(startIdx),
+        ...primaryPool.slice(0, startIdx),
+        ...keys.filter((k) => !primaryPool.includes(k))
+      ];
+
+      const queue = [];
+      for (const sid of orderedKeys) {
+        if (queue.length >= wordsPerStage) break;
+        const shuffled = groups.get(sid).slice().sort(() => Math.random() - 0.5);
+        for (const item of shuffled) {
+          if (queue.length >= wordsPerStage) break;
+          queue.push(item);
+        }
+      }
+      return queue;
+    }
+
     startStage(opts) {
       this.config = Object.assign({}, this.config, opts || {});
       if (this.idleRafId) cancelAnimationFrame(this.idleRafId);
@@ -964,8 +1034,21 @@
         stageWords: [],
         score: 0, pointsEarned: 0, hp: 6, maxHp: 6, combo: 0, maxCombo: 0,
         correctCount: 0, shotCount: 0, targetWord: null, isBossWave: false, isMiniBossWave: false,
+        activeScene: this.activeScene,
         hintRevealed: false, waveTimer: 0
       };
+
+      // Pre-build cohesive Lesson Scene stage queue so all 10 words evoke the lesson's visual scene!
+      const pool = this.getCandidatePool();
+      this.stageQueue = (!isEndless && this.config.mode !== 'mistakes')
+        ? this.buildLessonClusterQueue(pool, this.state.wordsPerStage)
+        : [];
+      if (this.config.scene && this.config.scene !== 'auto') {
+        this.setScene(this.config.scene, true);
+      } else if (this.stageQueue.length > 0) {
+        const firstSid = window.resolveSceneForWord ? window.resolveSceneForWord(this.stageQueue[0]) : (this.stageQueue[0].scene || 'campus');
+        this.setScene(firstSid, true);
+      }
 
       this.bots = [];
       this.beams = [];
@@ -1023,6 +1106,8 @@
       const bank = window.BLOX_VOCAB_BANK || [];
       const custom = (this.cb.getCustomWords && this.cb.getCustomWords()) || [];
       const combined = [...custom, ...bank];
+      const resolveScene = (item) => (window.resolveSceneForWord ? window.resolveSceneForWord(item) : (item.scene || 'campus'));
+
       if (this.config.mode === 'mistakes' && this.cb.getMistakeWords) {
         const mw = this.cb.getMistakeWords();
         if (mw && mw.length > 0) {
@@ -1033,6 +1118,7 @@
       if (this.config.grade === 'custom' && custom.length > 0 && (!Array.isArray(this.config.books) || !this.config.books.length)) {
         return custom.slice();
       }
+      let basePool = null;
       if (Array.isArray(this.config.books) && this.config.books.length > 0) {
         const bookSet = new Set(this.config.books);
         const matched = [];
@@ -1049,22 +1135,43 @@
             if (!seenW.has(k)) { seenW.add(k); matched.push(item); }
           }
         }
-        if (matched.length) return matched;
+        if (matched.length) basePool = matched;
       }
-      let pool = bank.slice();
-      if (this.config.book && this.config.book !== 'all') {
-        const byBook = pool.filter((i) => i.book === this.config.book);
-        if (byBook.length) return byBook;
+      if (!basePool) {
+        let pool = bank.slice();
+        if (this.config.book && this.config.book !== 'all') {
+          const byBook = pool.filter((i) => i.book === this.config.book);
+          if (byBook.length) pool = byBook;
+        } else if (this.config.grade === 'elem') pool = pool.filter((i) => i.grade === 'elem');
+        else if (this.config.grade === 'jh') pool = pool.filter((i) => i.grade === 'jh');
+        else if (this.config.grade === 'hs') pool = pool.filter((i) => i.grade === 'hs');
+        basePool = pool.length ? pool : bank;
       }
-      if (this.config.grade === 'elem') pool = pool.filter((i) => i.grade === 'elem');
-      else if (this.config.grade === 'jh') pool = pool.filter((i) => i.grade === 'jh');
-      else if (this.config.grade === 'hs') pool = pool.filter((i) => i.grade === 'hs');
-      return pool.length ? pool : bank;
+
+      // If user explicitly picked a Lesson Scene, filter to that scene (expanding smoothly to full scene if < 4 words)
+      if (this.config.scene && this.config.scene !== 'auto') {
+        const sid = this.config.scene;
+        const inSelected = basePool.filter((i) => resolveScene(i) === sid);
+        if (inSelected.length >= 4) return inSelected;
+        const allInScene = combined.filter((i) => resolveScene(i) === sid);
+        if (allInScene.length) {
+          const seen = new Set(inSelected.map((i) => i.w.toLowerCase()));
+          const merged = inSelected.slice();
+          for (const item of allInScene) {
+            const k = item.w.toLowerCase();
+            if (!seen.has(k)) { seen.add(k); merged.push(item); }
+          }
+          return merged;
+        }
+      }
+      return basePool;
     }
 
     pickDistractors(target, count) {
       const bank = window.BLOX_VOCAB_BANK || [];
       const custom = (this.cb.getCustomWords && this.cb.getCustomWords()) || [];
+      const resolveScene = (item) => (window.resolveSceneForWord ? window.resolveSceneForWord(item) : (item.scene || 'campus'));
+      const targetScene = resolveScene(target);
       const chosen = [];
       const addUnique = (arr) => {
         for (const item of arr.slice().sort(() => Math.random() - 0.5)) {
@@ -1079,11 +1186,16 @@
         for (const item of bank) {
           if (bookSet.has(item.book)) activePool.push(item);
         }
+        // First prefer distractors from the SAME lesson scene within the chosen books to reinforce category memory!
+        const sameSceneInBooks = activePool.filter((i) => i.w !== target.w && resolveScene(i) === targetScene);
+        if (sameSceneInBooks.length) addUnique(sameSceneInBooks);
         if (activePool.length > 1) addUnique(activePool.filter((i) => i.w !== target.w));
       }
       if (this.config.grade === 'custom' && custom.length > 1) {
         addUnique(custom.filter((i) => i.w !== target.w));
       }
+      const sameSceneBank = bank.filter((i) => i.w !== target.w && resolveScene(i) === targetScene);
+      if (sameSceneBank.length) addUnique(sameSceneBank);
       if (target.book) {
         const sameBook = bank.filter((i) => i.w !== target.w && i.book === target.book);
         if (sameBook.length) addUnique(sameBook);
@@ -1098,11 +1210,23 @@
 
     spawnWave() {
       const pool = this.getCandidatePool();
-      const recentSlice = this.state.stageWords.slice(-Math.min(pool.length - 1, 20));
-      const used = new Set(recentSlice.map((w) => w.w));
-      let fresh = pool.filter((i) => !used.has(i.w));
-      if (!fresh.length) fresh = pool;
-      const target = fresh[Math.floor(Math.random() * fresh.length)];
+      let target = null;
+      if (Array.isArray(this.stageQueue) && this.stageQueue.length > 0) {
+        target = this.stageQueue.shift();
+      }
+      if (!target) {
+        const recentSlice = this.state.stageWords.slice(-Math.min(pool.length - 1, 20));
+        const used = new Set(recentSlice.map((w) => w.w));
+        let fresh = pool.filter((i) => !used.has(i.w));
+        if (!fresh.length) fresh = pool;
+        target = fresh[Math.floor(Math.random() * fresh.length)];
+      }
+
+      // Morph 3D arena to the target word's Lesson Scene so visuals continuously anchor curriculum memory!
+      const targetSceneId = (this.config.scene && this.config.scene !== 'auto')
+        ? this.config.scene
+        : (window.resolveSceneForWord ? window.resolveSceneForWord(target) : (target.scene || 'campus'));
+      this.setScene(targetSceneId, this.state.wordIndex === 0);
 
       const waveNum = this.state.wordIndex + 1;
       const isBoss = this.state.isEndless
@@ -2141,33 +2265,52 @@
       ctx.save();
       ctx.translate(shakeX, shakeY);
 
-      // 1. Bright Daytime Voxel Skybox
+      const sc = this.activeScene || {
+        sky: ['#0284c7', '#38bdf8', '#e0f2fe'],
+        celestial: { type: 'sun', color: '#fef08a', glow: 'rgba(254,240,138,0.32)' },
+        ground: ['#65a30d', '#4d7c0f', '#365314'],
+        tiles: { centerA: '#cbd5e1', centerB: '#b8c4d4', outerA: '#65b84b', outerB: '#58a840', grid: 'rgba(15,23,42,0.14)' }
+      };
+
+      // 1. Dynamic Lesson Scene Voxel Skybox
       const horizonY = h * 0.5 + Math.tan(cam.pitch) * fov;
       const skyGrad = ctx.createLinearGradient(0, 0, 0, Math.max(120, horizonY));
-      skyGrad.addColorStop(0, '#0284c7');
-      skyGrad.addColorStop(0.58, '#38bdf8');
-      skyGrad.addColorStop(1, '#e0f2fe');
+      skyGrad.addColorStop(0, sc.sky[0]);
+      skyGrad.addColorStop(0.58, sc.sky[1]);
+      skyGrad.addColorStop(1, sc.sky[2]);
       ctx.fillStyle = skyGrad;
       ctx.fillRect(-12, -12, w + 24, h + 24);
 
+      if (sc.celestial && sc.celestial.type === 'stars' && Array.isArray(this.stars)) {
+        const skyH = Math.max(80, horizonY);
+        for (const st of this.stars) {
+          const alpha = 0.45 + 0.55 * Math.abs(Math.sin(tNow * 2.2 + st.phase));
+          ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(2)})`;
+          ctx.fillRect(st.rx * w, st.ry * skyH, st.size, st.size);
+        }
+      }
+
       const sunProj = this.project(cam.x + 26, 32, cam.z + 52, cam, fov);
       if (sunProj) {
-        ctx.fillStyle = '#fef08a';
+        const celColor = (sc.celestial && sc.celestial.color) || '#fef08a';
+        const celGlow = (sc.celestial && sc.celestial.glow) || 'rgba(254,240,138,0.32)';
+        ctx.fillStyle = celColor;
         ctx.fillRect(sunProj.x - 24, sunProj.y - 24, 48, 48);
-        ctx.fillStyle = 'rgba(254,240,138,0.32)';
+        ctx.fillStyle = celGlow;
         ctx.fillRect(sunProj.x - 38, sunProj.y - 38, 76, 76);
       }
 
-      // 2. Original Voxel Baseplate Ground with Tactile Grid
+      // 2. Dynamic Lesson Scene Voxel Baseplate Ground
       const groundTop = Math.max(0, Math.min(h, horizonY));
       const grassGrad = ctx.createLinearGradient(0, groundTop, 0, h);
-      grassGrad.addColorStop(0, '#65a30d');
-      grassGrad.addColorStop(0.28, '#4d7c0f');
-      grassGrad.addColorStop(1, '#365314');
+      grassGrad.addColorStop(0, sc.ground[0]);
+      grassGrad.addColorStop(0.28, sc.ground[1]);
+      grassGrad.addColorStop(1, sc.ground[2]);
       ctx.fillStyle = grassGrad;
       ctx.fillRect(-12, groundTop, w + 24, h - groundTop + 24);
 
       const tileSize = 4, half = this.arenaSize;
+      const tCfg = sc.tiles || { centerA: '#cbd5e1', centerB: '#b8c4d4', outerA: '#65b84b', outerB: '#58a840', grid: 'rgba(15,23,42,0.14)' };
       for (let gx = -half; gx < half; gx += tileSize) {
         for (let gz = -half; gz < half; gz += tileSize) {
           const p0 = this.project(gx, 0, gz, cam, fov);
@@ -2180,10 +2323,14 @@
           ctx.beginPath();
           ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y);
           ctx.closePath();
-          ctx.fillStyle = inCenter ? (checker ? '#cbd5e1' : '#b8c4d4') : (checker ? '#65b84b' : '#58a840');
+          if (tCfg.crosswalk && inCenter && gz === 4) {
+            ctx.fillStyle = checker ? '#f8fafc' : '#334155';
+          } else {
+            ctx.fillStyle = inCenter ? (checker ? tCfg.centerA : tCfg.centerB) : (checker ? tCfg.outerA : tCfg.outerB);
+          }
           ctx.fill();
-          ctx.strokeStyle = 'rgba(15,23,42,0.14)';
-          ctx.lineWidth = 1;
+          ctx.strokeStyle = tCfg.grid || 'rgba(15,23,42,0.14)';
+          ctx.lineWidth = tCfg.techGrid ? 1.4 : 1;
           ctx.stroke();
 
           // Original Baseplate raised voxel dots
@@ -2191,7 +2338,7 @@
           if (avgZ < 20) {
             const rad = Math.max(1.3, Math.min(4.6, 20 / avgZ));
             const cx = (p0.x + p2.x) * 0.5, cy = (p0.y + p2.y) * 0.5;
-            ctx.fillStyle = 'rgba(255,255,255,0.25)';
+            ctx.fillStyle = tCfg.techGrid ? 'rgba(56,189,248,0.35)' : 'rgba(255,255,255,0.25)';
             ctx.beginPath(); ctx.ellipse(cx, cy, rad * 1.45, rad * 0.72, 0, 0, Math.PI * 2); ctx.fill();
             ctx.strokeStyle = 'rgba(15,23,42,0.12)';
             ctx.lineWidth = 0.8;
