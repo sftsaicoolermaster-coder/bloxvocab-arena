@@ -1841,7 +1841,59 @@
     }
   }
 
+  function renderChangelogModal() {
+    const curVer = window.CUBEVOCAB_VERSION || '2.4.0';
+    const relDate = window.CUBEVOCAB_RELEASE_DATE || '';
+    const logs = Array.isArray(window.CUBEVOCAB_CHANGELOG) ? window.CUBEVOCAB_CHANGELOG : [];
+
+    const headerHtml = `
+      <div class="rounded-2xl border-2 border-sky-400/60 bg-slate-950/90 p-3.5 mb-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-sm sm:text-base font-black text-white">
+              目前版本：<span class="text-amber-300">v${escapeHtml(curVer)}</span>
+              ${relDate ? `<span class="text-xs text-slate-400 font-bold ml-1">（${escapeHtml(relDate)}）</span>` : ''}
+            </div>
+            <div class="text-xs text-emerald-300 font-bold mt-0.5">
+              固定網址不變：所有積分、武器、錯題與家長習題皆自動保留
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-xl bg-sky-500/20 border border-sky-400/50 text-sky-200 text-[11px] font-black whitespace-nowrap">
+            SemVer 語意化進版
+          </span>
+        </div>
+        <div class="text-[11px] text-slate-400 font-bold mt-2 pt-2 border-t border-slate-800">
+          進版規則：大改版 <code class="text-slate-200">vX.0.0</code>｜新功能 <code class="text-slate-200">v2.X.0</code>｜微調修正 <code class="text-slate-200">v2.4.X</code>
+        </div>
+      </div>`;
+
+    const entriesHtml = logs.map((entry, idx) => {
+      const isLatest = idx === 0;
+      const itemsHtml = (Array.isArray(entry.items) ? entry.items : [])
+        .map((txt) => `<li>${escapeHtml(txt)}</li>`)
+        .join('');
+      return `
+        <div class="rounded-2xl border-2 ${isLatest ? 'border-emerald-400/70 bg-emerald-950/20' : 'border-slate-700 bg-slate-950/75'} p-3.5 mb-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2 py-0.5 rounded-lg ${isLatest ? 'bg-emerald-400 text-slate-950' : 'bg-slate-800 text-sky-300 border border-slate-600'} text-xs font-black">v${escapeHtml(entry.version)}</span>
+              <span class="text-sm font-black text-white">${escapeHtml(entry.title)}</span>
+              ${isLatest ? '<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">目前版本</span>' : ''}
+            </div>
+            <span class="text-[11px] text-slate-400 font-bold">${escapeHtml(entry.date || '')}</span>
+          </div>
+          <ul class="space-y-1 text-xs sm:text-sm text-slate-200 font-bold leading-relaxed list-disc pl-5">
+            ${itemsHtml}
+          </ul>
+        </div>`;
+    }).join('');
+
+    modalBody.innerHTML = headerHtml + entriesHtml;
+  }
+
   function renderComplianceModal() {
+    const curVer = window.CUBEVOCAB_VERSION || '2.4.0';
+    const relDate = window.CUBEVOCAB_RELEASE_DATE || '';
     const vInfo = (window.getUsVoiceInfo && window.getUsVoiceInfo()) || { supported: false, activeName: '', activeURI: '', voices: [] };
     const voiceOptionsHtml = vInfo.voices.length
       ? vInfo.voices.map((v) =>
@@ -1851,6 +1903,13 @@
 
     modalBody.innerHTML = `
       <div class="space-y-3.5 text-xs sm:text-sm">
+        <div class="rounded-2xl border-2 border-amber-400/50 bg-slate-950/90 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs sm:text-sm font-black text-white">
+            目前版本：<span class="text-amber-300">v${escapeHtml(curVer)}</span>${relDate ? `（${escapeHtml(relDate)}）` : ''} · <span class="text-emerald-300">固定網址持續進版</span>
+          </div>
+          <button id="complianceChangelogBtn" type="button" class="rbx-3d px-3 py-1.5 rounded-xl bg-sky-400 border-b-4 border-sky-600 text-slate-950 text-xs font-black cursor-pointer">📋 查看完整更新紀錄</button>
+        </div>
+
         <div class="rounded-2xl border-2 border-emerald-400/50 bg-slate-950/85 p-3.5">
           <h3 class="text-sm sm:text-base font-black text-emerald-300 mb-1.5">📜 原創版權與非關聯聲明（學校推廣安心版）</h3>
           <ul class="space-y-1 text-slate-200 font-bold leading-relaxed list-disc pl-5">
@@ -1892,6 +1951,12 @@
         </div>
       </div>`;
 
+    const changelogBtn = $('complianceChangelogBtn');
+    if (changelogBtn) {
+      changelogBtn.addEventListener('click', () => {
+        openModal('📋 版本更新紀錄（固定網址持續進版）', renderChangelogModal);
+      });
+    }
     const voiceSelect = $('usVoiceSelect');
     if (voiceSelect) {
       voiceSelect.addEventListener('change', () => {
@@ -1916,7 +1981,7 @@
           return;
         }
         try {
-          [STORAGE_KEY, ...LEGACY_KEYS, 'cubevocab_us_voice_uri', 'bloxvocab_playtime_guard_v1'].forEach((k) => localStorage.removeItem(k));
+          [STORAGE_KEY, ...LEGACY_KEYS, 'cubevocab_us_voice_uri', 'cubevocab_seen_version', 'bloxvocab_playtime_guard_v1'].forEach((k) => localStorage.removeItem(k));
         } catch {}
         save = normalizeSave(defaultSave());
         selectedBooks = getWorldPresetBooks('elem');
@@ -1941,6 +2006,11 @@
   $('openMistakesBtn').addEventListener('click', () => openModal('🧠 艾賓浩斯記憶曲線錯題本', renderMistakesModal));
   if ($('openComplianceBtn')) {
     $('openComplianceBtn').addEventListener('click', () => openModal('🛡️ 資安隱私、原創版權與美式發音設定', renderComplianceModal));
+  }
+  const versionBadgeBtn = $('versionBadgeBtn');
+  if (versionBadgeBtn) {
+    versionBadgeBtn.textContent = `v${window.CUBEVOCAB_VERSION || '2.4.0'}`;
+    versionBadgeBtn.addEventListener('click', () => openModal('📋 版本更新紀錄（固定網址持續進版）', renderChangelogModal));
   }
 
   // ---------- Eye-Care Soft Light Mode (Default ON) ----------
@@ -2155,4 +2225,14 @@
   applyDualHandMode();
   syncPlaytimeUI();
   setInterval(updateLobbyStats, 60000);
+
+  // Subtle toast when a returning user loads a newer release on the same fixed URL
+  try {
+    const curVer = window.CUBEVOCAB_VERSION || '2.4.0';
+    const seenVer = localStorage.getItem('cubevocab_seen_version');
+    if (seenVer && seenVer !== curVer) {
+      showFeedback(true, `✨ 遊戲已自動進版至 v${curVer}（原網址不變，存檔完整保留）！`);
+    }
+    localStorage.setItem('cubevocab_seen_version', curVer);
+  } catch {}
 })();

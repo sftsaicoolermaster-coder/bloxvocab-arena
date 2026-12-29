@@ -8,10 +8,11 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#0ea5e9" />
   <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; worker-src 'self' blob: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>CubeVocab Arena｜積木英文特攻隊</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%232563eb'/><text x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' font-size='34' font-weight='900' fill='%23facc15'>C</text></svg>" />
-  <link rel="stylesheet" href="./tailwind.css" />
+  <link rel="stylesheet" href="./tailwind.css?v=2.4.0" />
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -145,8 +146,9 @@
       <div class="flex-1 flex items-center justify-center overflow-y-auto py-0.5">
         <div id="lobbyCard" class="w-full max-w-3xl rounded-3xl bg-slate-950/86 border-4 border-white/25 p-3.5 sm:p-4 backdrop-blur-md shadow-2xl">
           <div class="text-center mb-2">
-            <h1 class="text-lg sm:text-2xl font-black tracking-wide text-white drop-shadow">
-              🧱 積木英文特攻隊 <span class="text-amber-300">CUBEVOCAB</span>
+            <h1 class="text-lg sm:text-2xl font-black tracking-wide text-white drop-shadow flex items-center justify-center gap-1.5 flex-wrap">
+              <span>🧱 積木英文特攻隊 <span class="text-amber-300">CUBEVOCAB</span></span>
+              <button id="versionBadgeBtn" type="button" class="px-2 py-0.5 rounded-full bg-sky-500/25 border border-sky-400/60 text-sky-200 hover:bg-sky-500/40 text-[10px] sm:text-xs font-black tracking-normal cursor-pointer align-middle" title="檢視版本更新紀錄">v2.4.0</button>
             </h1>
             <p id="lobbySubtitle" class="text-xs text-sky-200 font-bold mt-0.5">教育部 108 課綱國小／國中／高中通用核心字彙＋原創分級讀本 658 單字！</p>
           </div>
@@ -414,13 +416,14 @@
     </div>
   </div>
 
-  <script src="./vocab.js"></script>
-  <script src="./vocab_curriculum.js"></script>
-  <script src="./weapons.js"></script>
-  <script src="./engine.js"></script>
-  <script src="./parent.js"></script>
-  <script src="./ebbinghaus.js"></script>
-  <script src="./playtime.js"></script>
-  <script src="./app.js"></script>
+  <script src="./version.js?v=2.4.0"></script>
+  <script src="./vocab.js?v=2.4.0"></script>
+  <script src="./vocab_curriculum.js?v=2.4.0"></script>
+  <script src="./weapons.js?v=2.4.0"></script>
+  <script src="./engine.js?v=2.4.0"></script>
+  <script src="./parent.js?v=2.4.0"></script>
+  <script src="./ebbinghaus.js?v=2.4.0"></script>
+  <script src="./playtime.js?v=2.4.0"></script>
+  <script src="./app.js?v=2.4.0"></script>
 </body>
 </html>
