@@ -2,10 +2,20 @@
   'use strict';
 
   // Single source of truth for CubeVocab Arena semantic versioning (fixed URL, in-place upgrades)
-  window.CUBEVOCAB_VERSION = '2.6.1';
+  window.CUBEVOCAB_VERSION = '2.7.0';
   window.CUBEVOCAB_RELEASE_DATE = '2026-12-29';
 
   window.CUBEVOCAB_CHANGELOG = [
+    {
+      version: '2.7.0',
+      date: '2026-12-29',
+      title: '完整 108 課綱分課字庫大擴充（2,660 字・70 課）',
+      items: [
+        '全面擴充至 2,660 個 100% 不重複原創例句單字：國小 715 字（小一～小六 20 課＋讀本 8 單元）、國中 833 字（國七～國九 18 課＋讀本 6 單元，合國小達 1,548 字完整涵蓋 108 課綱 1,200 字）、高中 1,112 字（高一～高三 18 課學測核心字彙）',
+        '全新「☑️ 複選分課」介面：支援依國小／國中／高中／分級讀本分頁切換，可一鍵全選整年級或自由單獨勾選任意課次（如國七 L1＋L2、高一 L4）混搭出題',
+        '3D 戰鬥干擾選項升級為優先取自同課單字，並與 8 大課程主題 3D 場景完整聯動；單字圖鑑同步新增「分課篩選」與流暢分頁載入'
+      ]
+    },
     {
       version: '2.6.1',
       date: '2026-12-29',

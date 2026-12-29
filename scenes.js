@@ -429,6 +429,9 @@
     if (Object.prototype.hasOwnProperty.call(WORD_SCENE_OVERRIDES, w)) {
       return WORD_SCENE_OVERRIDES[w];
     }
+    if (item.sceneHint && Object.prototype.hasOwnProperty.call(SCENE_MAP, item.sceneHint)) {
+      return item.sceneHint;
+    }
     if (item.topic && Object.prototype.hasOwnProperty.call(TOPIC_TO_SCENE, item.topic)) {
       return TOPIC_TO_SCENE[item.topic];
     }

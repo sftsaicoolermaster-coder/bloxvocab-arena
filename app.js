@@ -427,6 +427,20 @@
       eb.classList.toggle('hidden', bestWave <= 0);
     }
 
+    const bankAll = window.BLOX_VOCAB_BANK || [];
+    const lessonsAll = window.BLOX_VOCAB_LESSONS || {};
+    const elemCnt = bankAll.filter((w) => w.grade === 'elem').length;
+    const jhCnt = bankAll.filter((w) => w.grade === 'jh').length;
+    const hsCnt = bankAll.filter((w) => w.grade === 'hs').length;
+    const lessonTotal = Object.keys(lessonsAll).length;
+    if ($('elemWorldCount')) $('elemWorldCount').textContent = `${elemCnt}字・20課＋讀本`;
+    if ($('jhWorldCount')) $('jhWorldCount').textContent = `${jhCnt}字・18課＋讀本`;
+    if ($('hsWorldCount')) $('hsWorldCount').textContent = `${hsCnt}字・18課學測`;
+    if ($('allWorldCount')) $('allWorldCount').textContent = `${bankAll.length}字・${lessonTotal}課挑戰`;
+    if ($('lobbySubtitle')) {
+      $('lobbySubtitle').textContent = `完整 108 課綱國小／國中／高中分課字彙＋分級讀本 ${bankAll.length.toLocaleString()} 單字（${lessonTotal} 課）！`;
+    }
+
     const customLen = (save.customWords || []).length;
     const customBadge = $('customWorldCount');
     if (customBadge) {
@@ -652,6 +666,10 @@
     return Object.entries(books).filter(([, m]) => m.grade === worldId).map(([id]) => id);
   }
 
+  function matchesScopeSet(item, scopeSet) {
+    return scopeSet.has(item.book) || (item.lesson && scopeSet.has(item.lesson));
+  }
+
   function countWordsForBooks(bookIds) {
     const bank = window.BLOX_VOCAB_BANK || [];
     const custom = save.customWords || [];
@@ -661,9 +679,16 @@
       for (const c of custom) seen.add(c.w.toLowerCase());
     }
     for (const item of bank) {
-      if (set.has(item.book)) seen.add(item.w.toLowerCase());
+      if (matchesScopeSet(item, set)) seen.add(item.w.toLowerCase());
     }
     return seen.size;
+  }
+
+  function formatScopeItemName(id) {
+    if (BOOK_SHORT_NAMES[id]) return BOOK_SHORT_NAMES[id];
+    const lessons = window.BLOX_VOCAB_LESSONS || {};
+    if (lessons[id]) return lessons[id].shortLabel || lessons[id].label;
+    return id;
   }
 
   function sameBookSet(a, b) {
@@ -695,18 +720,18 @@
     if (!lobbyScopeSummary) return;
     const total = countWordsForBooks(selectedBooks);
     if (selectedWorld === 'elem') {
-      lobbyScopeSummary.textContent = `國小108課綱＋兒童美語讀本（${total} 字）`;
+      lobbyScopeSummary.textContent = `國小108課綱20課＋讀本（${total} 字）`;
     } else if (selectedWorld === 'jh') {
-      lobbyScopeSummary.textContent = `國中108課綱＋進階讀本（${total} 字）`;
+      lobbyScopeSummary.textContent = `國中108課綱18課＋讀本（${total} 字）`;
     } else if (selectedWorld === 'hs') {
-      lobbyScopeSummary.textContent = `高中108課綱 高一～高三（${total} 字）`;
+      lobbyScopeSummary.textContent = `高中108課綱18課學測核心（${total} 字）`;
     } else if (selectedWorld === 'all') {
-      lobbyScopeSummary.textContent = `國小～高中全課綱＋分級讀本（${total} 字）`;
+      lobbyScopeSummary.textContent = `國小～高中全課綱70課（${total} 字）`;
     } else if (selectedWorld === 'custom') {
       lobbyScopeSummary.textContent = `📸 家長拍照匯入習題（${total} 字）`;
     } else {
-      const names = selectedBooks.map((id) => BOOK_SHORT_NAMES[id] || id);
-      const preview = names.length <= 2 ? names.join(' ＋ ') : `${names.slice(0, 2).join('、')} 等 ${names.length} 範圍`;
+      const names = selectedBooks.map(formatScopeItemName);
+      const preview = names.length <= 2 ? names.join(' ＋ ') : `${names.slice(0, 2).join('、')} 等 ${names.length} 課／範圍`;
       lobbyScopeSummary.textContent = `${preview}（共 ${total} 字）`;
     }
   }
@@ -725,52 +750,154 @@
   function renderBookPickerModal() {
     const bank = window.BLOX_VOCAB_BANK || [];
     const books = window.BLOX_VOCAB_BOOKS || {};
+    const lessonsMap = window.BLOX_VOCAB_LESSONS || {};
+    const bookToLessons = window.BLOX_BOOK_TO_LESSONS || {};
     const customLen = (save.customWords || []).length;
     const draft = new Set(selectedBooks);
+    let activeTab = selectedWorld === 'jh' ? 'ty_jh' : selectedWorld === 'hs' ? 'ty_hs' : 'all';
+
+    // Precompute counts per book and per lesson once per modal open
+    const bookCounts = Object.create(null);
+    const lessonCounts = Object.create(null);
+    for (const item of bank) {
+      bookCounts[item.book] = (bookCounts[item.book] || 0) + 1;
+      if (item.lesson) lessonCounts[item.lesson] = (lessonCounts[item.lesson] || 0) + 1;
+    }
+
+    const isLessonSelected = (bid, lid) => draft.has(bid) || draft.has(lid);
+    const getBookSelectedLessonCount = (bid) => {
+      const lids = bookToLessons[bid] || [];
+      if (!lids.length) return draft.has(bid) ? 1 : 0;
+      if (draft.has(bid)) return lids.length;
+      return lids.filter((id) => draft.has(id)).length;
+    };
+    const isBookFullySelected = (bid) => {
+      const lids = bookToLessons[bid] || [];
+      if (draft.has(bid)) return true;
+      return lids.length > 0 && lids.every((id) => draft.has(id));
+    };
+
+    const toggleBook = (bid) => {
+      const lids = bookToLessons[bid] || [];
+      const full = isBookFullySelected(bid);
+      draft.delete(bid);
+      for (const lid of lids) draft.delete(lid);
+      if (!full) draft.add(bid);
+    };
+
+    const toggleLesson = (bid, lid) => {
+      const lids = bookToLessons[bid] || [];
+      if (draft.has(bid)) {
+        // Expand whole book into individual lessons minus the unchecked one
+        draft.delete(bid);
+        for (const id of lids) {
+          if (id !== lid) draft.add(id);
+        }
+      } else if (draft.has(lid)) {
+        draft.delete(lid);
+      } else {
+        draft.add(lid);
+        // Collapse cleanly back to whole book ID if all lessons in this book are now checked
+        if (lids.length > 0 && lids.every((id) => draft.has(id))) {
+          for (const id of lids) draft.delete(id);
+          draft.add(bid);
+        }
+      }
+    };
+
+    const PICKER_TABS = [
+      { id: 'all', label: '🌟 全部年級' },
+      { id: 'ty_elem', label: '🌳 國小(20課)' },
+      { id: 'ty_jh', label: '🏙️ 國中(18課)' },
+      { id: 'ty_hs', label: '🎓 高中(18課)' },
+      { id: 'readers', label: '📖 分級讀本(14課)' }
+    ];
 
     const drawPicker = () => {
       const draftArr = Array.from(draft);
       const totalWords = countWordsForBooks(draftArr);
 
       const topBar = `
-        <div class="sticky top-0 z-10 -mx-1 px-1 pb-3 mb-3 bg-slate-900/95 border-b border-slate-700 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div class="text-sm sm:text-base font-black text-white">
-              已複選 <span class="text-amber-300">${draft.size}</span> 個範圍 · 共 <span class="text-emerald-300">${totalWords}</span> 個單字
+        <div class="sticky top-0 z-10 -mx-1 px-1 pb-2.5 mb-3 bg-slate-900/95 border-b border-slate-700 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-sm sm:text-base font-black text-white">
+                已選 <span class="text-amber-300">${draft.size}</span> 項範圍 · 共 <span class="text-emerald-300">${totalWords}</span> 個單字
+              </div>
+              <div class="text-[11px] text-slate-400 font-bold">國小、國中、高中皆已依 108 課綱分課！可直接勾選整年級或單獨挑課練習</div>
             </div>
-            <div class="text-[11px] text-slate-400 font-bold">可跨年級自由混搭（例如：國小 4 年級 ＋ 兒童美語讀本 3–4 冊）</div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button id="pickerClearBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-300 text-xs font-black cursor-pointer">清空</button>
+              <button id="pickerSelectAllBtn" class="px-2.5 py-1.5 rounded-xl bg-sky-500/25 border border-sky-400/60 text-sky-200 text-xs font-black cursor-pointer">全選全部</button>
+              <button id="pickerApplyBtn" class="rbx-3d px-4 py-1.5 rounded-xl bg-gradient-to-b from-lime-400 to-emerald-500 border-b-4 border-emerald-700 text-slate-950 text-xs sm:text-sm font-black cursor-pointer shadow-lg">✅ 套用此出題範圍</button>
+            </div>
           </div>
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <button id="pickerClearBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-300 text-xs font-black cursor-pointer">清空</button>
-            <button id="pickerSelectAllBtn" class="px-2.5 py-1.5 rounded-xl bg-sky-500/25 border border-sky-400/60 text-sky-200 text-xs font-black cursor-pointer">全選全部</button>
-            <button id="pickerApplyBtn" class="rbx-3d px-4 py-1.5 rounded-xl bg-gradient-to-b from-lime-400 to-emerald-500 border-b-4 border-emerald-700 text-slate-950 text-xs sm:text-sm font-black cursor-pointer shadow-lg">✅ 套用此出題範圍</button>
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            ${PICKER_TABS.map((t) => `
+              <button data-picker-tab="${t.id}" class="shrink-0 px-2.5 py-1 rounded-lg text-xs font-black cursor-pointer border ${
+                activeTab === t.id
+                  ? 'bg-sky-400 text-slate-950 border-sky-300'
+                  : 'bg-slate-800 text-slate-300 border-slate-700 hover:border-slate-500'
+              }">${t.label}</button>
+            `).join('')}
           </div>
         </div>`;
 
-      const groupsHtml = BOOK_GROUPS.map((grp) => {
-        const allInGroup = grp.ids.every((id) => draft.has(id));
-        const chips = grp.ids.map((bid) => {
+      const visibleGroups = BOOK_GROUPS.filter((grp) => {
+        if (activeTab === 'all') return true;
+        if (activeTab === 'readers') return grp.id === 'hess_elem' || grp.id === 'hess_jh';
+        return grp.id === activeTab;
+      });
+
+      const groupsHtml = visibleGroups.map((grp) => {
+        const allInGroup = grp.ids.every((bid) => isBookFullySelected(bid));
+        const booksHtml = grp.ids.map((bid) => {
           const meta = books[bid];
           if (!meta) return '';
-          const cnt = bank.filter((w) => w.book === bid).length;
-          const checked = draft.has(bid);
+          const lids = bookToLessons[bid] || [];
+          const fullChecked = isBookFullySelected(bid);
+          const selCount = getBookSelectedLessonCount(bid);
+          const partial = !fullChecked && selCount > 0;
+          const bTotal = bookCounts[bid] || 0;
+
+          const lessonChipsHtml = lids.map((lid) => {
+            const lmeta = lessonsMap[lid];
+            if (!lmeta) return '';
+            const lChecked = isLessonSelected(bid, lid);
+            const lCnt = lessonCounts[lid] || 0;
+            return `
+              <label class="flex items-center gap-1.5 rounded-lg border px-2 py-1.5 cursor-pointer transition-all ${
+                lChecked
+                  ? 'border-amber-400/90 bg-amber-500/15 text-white'
+                  : 'border-slate-700/90 bg-slate-900/75 text-slate-300 hover:border-slate-500'
+              }">
+                <input type="checkbox" data-lesson-cb="${escapeHtml(lid)}" data-lesson-book="${escapeHtml(bid)}" ${lChecked ? 'checked' : ''} class="accent-amber-400 w-3.5 h-3.5 shrink-0 cursor-pointer" />
+                <span class="min-w-0 flex-1 text-[11px] font-bold leading-tight truncate">${escapeHtml(lmeta.label)}</span>
+                <span class="shrink-0 text-[10px] font-black text-slate-400">${lCnt}字</span>
+              </label>`;
+          }).join('');
+
           return `
-            <label data-book-chip="${escapeHtml(bid)}" class="flex items-center gap-2 rounded-xl border-2 px-3 py-2 cursor-pointer transition-all ${
-              checked
-                ? 'border-amber-400 bg-amber-500/15 text-white shadow-[0_0_12px_rgba(250,204,21,0.2)]'
-                : 'border-slate-700 bg-slate-950/75 text-slate-300 hover:border-slate-500'
-            }">
-              <input type="checkbox" data-book-cb="${escapeHtml(bid)}" ${checked ? 'checked' : ''} class="accent-amber-400 w-4 h-4 shrink-0 cursor-pointer" />
-              <div class="min-w-0 flex-1">
-                <div class="text-xs sm:text-sm font-black leading-tight truncate">${escapeHtml(BOOK_SHORT_NAMES[bid] || meta.label)}</div>
-                <div class="text-[10px] text-slate-400 font-bold truncate">${cnt} 個單字</div>
+            <div class="rounded-xl border ${
+              fullChecked ? 'border-amber-400/80 bg-amber-950/15' : partial ? 'border-sky-400/70 bg-sky-950/15' : 'border-slate-800 bg-slate-950/80'
+            } p-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" data-book-cb="${escapeHtml(bid)}" ${fullChecked ? 'checked' : ''} class="accent-amber-400 w-4 h-4 shrink-0 cursor-pointer" />
+                  <span class="text-xs sm:text-sm font-black text-white">${escapeHtml(BOOK_SHORT_NAMES[bid] || meta.label)}</span>
+                  <span class="text-[11px] font-bold text-slate-400">${bTotal} 字 · ${lids.length} 課</span>
+                </label>
+                <span class="text-[10px] font-black px-2 py-0.5 rounded-full ${
+                  fullChecked ? 'bg-amber-400/20 text-amber-300' : partial ? 'bg-sky-400/20 text-sky-300' : 'bg-slate-800 text-slate-400'
+                }">${fullChecked ? '✓ 全選' : partial ? `已選 ${selCount}/${lids.length} 課` : '未選'}</span>
               </div>
-            </label>`;
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">${lessonChipsHtml}</div>
+            </div>`;
         }).join('');
 
         return `
           <div class="rounded-2xl border border-slate-700 bg-slate-950/60 p-3 mb-3">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
               <div>
                 <div class="text-xs sm:text-sm font-black text-white">${escapeHtml(grp.title)}</div>
                 <div class="text-[11px] text-slate-400 font-bold">${escapeHtml(grp.subtitle)}</div>
@@ -779,7 +906,7 @@
                 allInGroup ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-sky-300 border border-slate-600'
               } text-[11px] font-black cursor-pointer">${allInGroup ? '✓ 已全選本區' : '全選本區'}</button>
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">${chips}</div>
+            <div class="space-y-2.5">${booksHtml}</div>
           </div>`;
       }).join('');
 
@@ -788,10 +915,10 @@
           <div class="rounded-2xl border border-amber-500/50 bg-amber-950/15 p-3">
             <label class="flex items-center justify-between gap-2 cursor-pointer">
               <div class="flex items-center gap-2">
-                <input type="checkbox" data-book-cb="custom" ${draft.has('custom') ? 'checked' : ''} class="accent-amber-400 w-4 h-4 cursor-pointer" />
+                <input type="checkbox" data-custom-cb="1" ${draft.has('custom') ? 'checked' : ''} class="accent-amber-400 w-4 h-4 cursor-pointer" />
                 <div>
                   <div class="text-xs sm:text-sm font-black text-amber-300">📸 加入「家長拍照匯入習題」一起出題</div>
-                  <div class="text-[11px] text-slate-300 font-bold">目前習題庫共有 ${customLen} 個單字，可與校內年級或分級讀本混合練習！</div>
+                  <div class="text-[11px] text-slate-300 font-bold">目前習題庫共有 ${customLen} 個單字，可與任何年級或分課混合練習！</div>
                 </div>
               </div>
             </label>
@@ -800,24 +927,47 @@
 
       modalBody.innerHTML = topBar + groupsHtml + customHtml;
 
-      modalBody.querySelectorAll('[data-book-cb]').forEach((cb) => {
-        cb.addEventListener('change', () => {
-          const bid = cb.getAttribute('data-book-cb');
-          if (cb.checked) draft.add(bid);
-          else draft.delete(bid);
+      modalBody.querySelectorAll('[data-picker-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeTab = btn.getAttribute('data-picker-tab');
           drawPicker();
         });
       });
+
+      modalBody.querySelectorAll('[data-book-cb]').forEach((cb) => {
+        cb.addEventListener('change', () => {
+          toggleBook(cb.getAttribute('data-book-cb'));
+          drawPicker();
+        });
+      });
+
+      modalBody.querySelectorAll('[data-lesson-cb]').forEach((cb) => {
+        cb.addEventListener('change', () => {
+          toggleLesson(cb.getAttribute('data-lesson-book'), cb.getAttribute('data-lesson-cb'));
+          drawPicker();
+        });
+      });
+
+      const customCb = modalBody.querySelector('[data-custom-cb]');
+      if (customCb) {
+        customCb.addEventListener('change', () => {
+          if (customCb.checked) draft.add('custom');
+          else draft.delete('custom');
+          drawPicker();
+        });
+      }
 
       modalBody.querySelectorAll('[data-group-toggle]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const gid = btn.getAttribute('data-group-toggle');
           const grp = BOOK_GROUPS.find((g) => g.id === gid);
           if (!grp) return;
-          const allSelected = grp.ids.every((id) => draft.has(id));
-          for (const id of grp.ids) {
-            if (allSelected) draft.delete(id);
-            else draft.add(id);
+          const allSelected = grp.ids.every((bid) => isBookFullySelected(bid));
+          for (const bid of grp.ids) {
+            const lids = bookToLessons[bid] || [];
+            draft.delete(bid);
+            for (const lid of lids) draft.delete(lid);
+            if (!allSelected) draft.add(bid);
           }
           drawPicker();
         });
@@ -829,6 +979,7 @@
       });
 
       $('pickerSelectAllBtn').addEventListener('click', () => {
+        draft.clear();
         for (const id of Object.keys(books)) draft.add(id);
         if (customLen > 0) draft.add('custom');
         drawPicker();
@@ -836,7 +987,7 @@
 
       $('pickerApplyBtn').addEventListener('click', () => {
         if (draft.size === 0) {
-          showFeedback(false, '請至少勾選 1 個年級或讀本分級喔！');
+          showFeedback(false, '請至少勾選 1 個年級或分課喔！');
           return;
         }
         applySelectedBooks(Array.from(draft));
@@ -850,7 +1001,7 @@
 
   if (openBookPickerBtn) {
     openBookPickerBtn.addEventListener('click', () => {
-      openModal('☑️ 複選單字範圍（108 課綱年級 ＋ 分級讀本）', renderBookPickerModal);
+      openModal('☑️ 複選 108 課綱年級與分課（國小／國中／高中）', renderBookPickerModal);
     });
   }
 
@@ -873,7 +1024,7 @@
       }
     }
     for (const item of bank) {
-      if (set.has(item.book)) {
+      if (matchesScopeSet(item, set)) {
         const k = item.w.toLowerCase();
         if (!seen.has(k)) { seen.add(k); out.push(item); }
       }
@@ -1459,18 +1610,32 @@
     });
   }
 
-  function renderDexModal(filterGrade = 'all', query = '', filterBook = 'all', filterScene = 'all') {
+  function renderDexModal(filterGrade = 'all', query = '', filterBook = 'all', filterScene = 'all', filterLesson = 'all', limit = 120) {
     const q = query.trim().toLowerCase();
     const bank = window.BLOX_VOCAB_BANK || [];
     const books = window.BLOX_VOCAB_BOOKS || {};
+    const lessonsMap = window.BLOX_VOCAB_LESSONS || {};
+    const bookToLessons = window.BLOX_BOOK_TO_LESSONS || {};
     const coreScenes = window.CUBEVOCAB_CORE_SCENES || [];
     const resolveScene = (item) => (window.resolveSceneForWord ? window.resolveSceneForWord(item) : (item.scene || 'campus'));
     const bookEntries = Object.entries(books).filter(([, m]) => filterGrade === 'all' ? true : m.grade === filterGrade);
     const activeBook = filterBook !== 'all' && bookEntries.some(([id]) => id === filterBook) ? filterBook : 'all';
 
+    // Available lessons for current book (or grade)
+    let lessonIds = [];
+    if (activeBook !== 'all') {
+      lessonIds = bookToLessons[activeBook] || [];
+    } else if (filterGrade !== 'all') {
+      for (const [bid] of bookEntries) {
+        lessonIds.push(...(bookToLessons[bid] || []));
+      }
+    }
+    const activeLesson = filterLesson !== 'all' && lessonIds.includes(filterLesson) ? filterLesson : 'all';
+
     const list = bank.filter((item) => {
       if (filterGrade !== 'all' && item.grade !== filterGrade) return false;
       if (activeBook !== 'all' && item.book !== activeBook) return false;
+      if (activeLesson !== 'all' && item.lesson !== activeLesson) return false;
       if (filterScene !== 'all' && resolveScene(item) !== filterScene) return false;
       if (q && !item.w.toLowerCase().includes(q) && !item.zh.includes(q)) return false;
       return true;
@@ -1488,40 +1653,56 @@
       return '<span class="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 text-[10px] font-black">國小</span>';
     };
 
+    const visibleList = list.slice(0, limit);
+    const remaining = Math.max(0, list.length - visibleList.length);
+
     modalBody.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div class="flex flex-wrap items-center gap-1.5 text-xs font-black">
           <span class="px-2.5 py-1 rounded-xl bg-emerald-500/20 text-emerald-300">🌳 國小 ${elemMastered}/${elemTotal}</span>
           <span class="px-2.5 py-1 rounded-xl bg-violet-500/20 text-violet-300">🏙️ 國中 ${jhMastered}/${jhTotal}</span>
           <span class="px-2.5 py-1 rounded-xl bg-rose-500/20 text-rose-300">🎓 高中 ${hsMastered}/${hsTotal}</span>
+          <span class="px-2 py-1 rounded-xl bg-slate-800 text-slate-300">符合 ${list.length} 字</span>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
-          <input id="modalDexSearch" type="search" value="${escapeAttr(query)}" placeholder="找單字..." class="w-28 sm:w-36 rounded-xl bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white" />
+          <input id="modalDexSearch" type="search" value="${escapeAttr(query)}" placeholder="找單字／中文..." class="w-28 sm:w-36 rounded-xl bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white" />
           <select id="modalDexGrade" class="rounded-xl bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs text-white">
             <option value="all" ${filterGrade === 'all' ? 'selected' : ''}>全部(${bank.length})</option>
             <option value="elem" ${filterGrade === 'elem' ? 'selected' : ''}>國小(${elemTotal})</option>
             <option value="jh" ${filterGrade === 'jh' ? 'selected' : ''}>國中(${jhTotal})</option>
             <option value="hs" ${filterGrade === 'hs' ? 'selected' : ''}>高中(${hsTotal})</option>
           </select>
-          <select id="modalDexScene" class="max-w-[165px] rounded-xl bg-slate-950 border border-emerald-500/60 px-2 py-1.5 text-xs text-emerald-200 font-bold">
-            <option value="all" ${filterScene === 'all' ? 'selected' : ''}>🗺️ 全部課程場景</option>
+          <select id="modalDexBook" class="max-w-[165px] rounded-xl bg-slate-950 border border-sky-500/60 px-2 py-1.5 text-xs text-sky-200 font-bold">
+            <option value="all" ${activeBook === 'all' ? 'selected' : ''}>全部年級／讀本</option>
+            ${bookEntries.map(([bid, bmeta]) => {
+              const cnt = bank.filter((w) => w.book === bid).length;
+              return `<option value="${escapeHtml(bid)}" ${activeBook === bid ? 'selected' : ''}>${escapeHtml(BOOK_SHORT_NAMES[bid] || bmeta.label)} (${cnt})</option>`;
+            }).join('')}
+          </select>
+          ${lessonIds.length ? `
+          <select id="modalDexLesson" class="max-w-[180px] rounded-xl bg-slate-950 border border-amber-400/60 px-2 py-1.5 text-xs text-amber-200 font-bold">
+            <option value="all" ${activeLesson === 'all' ? 'selected' : ''}>📘 全部分課 (${lessonIds.length}課)</option>
+            ${lessonIds.map((lid) => {
+              const lm = lessonsMap[lid];
+              if (!lm) return '';
+              const cnt = bank.filter((w) => w.lesson === lid).length;
+              const txt = activeBook !== 'all' ? lm.label : lm.shortLabel;
+              return `<option value="${escapeHtml(lid)}" ${activeLesson === lid ? 'selected' : ''}>${escapeHtml(txt)} (${cnt})</option>`;
+            }).join('')}
+          </select>` : ''}
+          <select id="modalDexScene" class="max-w-[155px] rounded-xl bg-slate-950 border border-emerald-500/60 px-2 py-1.5 text-xs text-emerald-200 font-bold">
+            <option value="all" ${filterScene === 'all' ? 'selected' : ''}>🗺️ 全部場景</option>
             ${coreScenes.map((sc) => {
               const cnt = bank.filter((w) => resolveScene(w) === sc.id).length;
               return `<option value="${escapeHtml(sc.id)}" ${filterScene === sc.id ? 'selected' : ''}>${sc.icon} ${escapeHtml(sc.name)} (${cnt})</option>`;
             }).join('')}
           </select>
-          <select id="modalDexBook" class="max-w-[180px] rounded-xl bg-slate-950 border border-sky-500/60 px-2 py-1.5 text-xs text-sky-200 font-bold">
-            <option value="all" ${activeBook === 'all' ? 'selected' : ''}>全部年級／分級讀本</option>
-            ${bookEntries.map(([bid, bmeta]) => {
-              const cnt = bank.filter((w) => w.book === bid).length;
-              return `<option value="${escapeHtml(bid)}" ${activeBook === bid ? 'selected' : ''}>${escapeHtml(bmeta.label)} (${cnt})</option>`;
-            }).join('')}
-          </select>
         </div>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-        ${list.map((item) => {
-          const bookLabel = books[item.book] ? books[item.book].label : '';
+        ${visibleList.map((item) => {
+          const lmeta = item.lesson && lessonsMap[item.lesson] ? lessonsMap[item.lesson] : null;
+          const unitLabel = lmeta ? lmeta.shortLabel : (books[item.book] ? (BOOK_SHORT_NAMES[item.book] || books[item.book].label) : '');
           const safeEx = escapeHtml(item.ex).replace('___', `<strong class="text-amber-300">${escapeHtml(item.w)}</strong>`);
           const fam = getWordFamiliarity(item.w);
           const sc = window.getSceneById ? window.getSceneById(resolveScene(item)) : null;
@@ -1536,16 +1717,29 @@
               </div>
               <button data-speak="${escapeHtml(item.w)}" class="rbx-3d shrink-0 px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊</button>
             </div>
-            <div class="text-[11px] text-slate-400 flex flex-wrap items-center gap-1">${escapeHtml(item.ipa)} · ${escapeHtml(item.pos)}${bookLabel ? ` · <span class="text-sky-300/90">${escapeHtml(bookLabel)}</span>` : ''} · <span class="px-1.5 py-0.5 rounded-full text-[10px] font-black ${escapeHtml(fam.pillClass)}">${escapeHtml(fam.badge)}</span></div>
+            <div class="text-[11px] text-slate-400 flex flex-wrap items-center gap-1">${item.ipa ? `${escapeHtml(item.ipa)} · ` : ''}${escapeHtml(item.pos)}${unitLabel ? ` · <span class="text-amber-200/90 font-bold">${escapeHtml(unitLabel)}</span>` : ''} · <span class="px-1.5 py-0.5 rounded-full text-[10px] font-black ${escapeHtml(fam.pillClass)}">${escapeHtml(fam.badge)}</span></div>
             <div class="text-xs text-slate-300">${safeEx}</div>
           </div>`;
         }).join('')}
-      </div>`;
+      </div>
+      ${remaining > 0 ? `
+        <div class="mt-3 text-center">
+          <button id="modalDexMoreBtn" class="rbx-3d px-5 py-2 rounded-xl bg-sky-500 border-b-4 border-sky-700 text-slate-950 text-xs sm:text-sm font-black cursor-pointer">
+            ⬇ 載入更多單字（尚餘 ${remaining} 字）
+          </button>
+        </div>` : ''}`;
 
-    $('modalDexSearch').addEventListener('input', (e) => renderDexModal($('modalDexGrade').value, e.target.value, $('modalDexBook').value, $('modalDexScene').value));
-    $('modalDexGrade').addEventListener('change', (e) => renderDexModal(e.target.value, $('modalDexSearch').value, 'all', $('modalDexScene').value));
-    $('modalDexScene').addEventListener('change', (e) => renderDexModal($('modalDexGrade').value, $('modalDexSearch').value, $('modalDexBook').value, e.target.value));
-    $('modalDexBook').addEventListener('change', (e) => renderDexModal($('modalDexGrade').value, $('modalDexSearch').value, e.target.value, $('modalDexScene').value));
+    const curLessonVal = () => ($('modalDexLesson') ? $('modalDexLesson').value : 'all');
+    $('modalDexSearch').addEventListener('input', (e) => renderDexModal($('modalDexGrade').value, e.target.value, $('modalDexBook').value, $('modalDexScene').value, curLessonVal()));
+    $('modalDexGrade').addEventListener('change', (e) => renderDexModal(e.target.value, $('modalDexSearch').value, 'all', $('modalDexScene').value, 'all'));
+    $('modalDexScene').addEventListener('change', (e) => renderDexModal($('modalDexGrade').value, $('modalDexSearch').value, $('modalDexBook').value, e.target.value, curLessonVal()));
+    $('modalDexBook').addEventListener('change', (e) => renderDexModal($('modalDexGrade').value, $('modalDexSearch').value, e.target.value, $('modalDexScene').value, 'all'));
+    if ($('modalDexLesson')) {
+      $('modalDexLesson').addEventListener('change', (e) => renderDexModal($('modalDexGrade').value, $('modalDexSearch').value, $('modalDexBook').value, $('modalDexScene').value, e.target.value));
+    }
+    if ($('modalDexMoreBtn')) {
+      $('modalDexMoreBtn').addEventListener('click', () => renderDexModal(filterGrade, query, activeBook, filterScene, activeLesson, limit + 150));
+    }
     modalBody.querySelectorAll('[data-speak]').forEach((btn) => {
       btn.addEventListener('click', () => {
         engine.unlockAudio();
@@ -2165,7 +2359,7 @@
           <h3 class="text-sm sm:text-base font-black text-emerald-300 mb-1.5">📜 原創版權與非關聯聲明（學校推廣安心版）</h3>
           <ul class="space-y-1 text-slate-200 font-bold leading-relaxed list-disc pl-5">
             <li><strong>100% 原創美術與程式</strong>：所有 3D 方塊積木場景、角色、音效、武器名稱與介面均為原創設計，<strong>與任何商業遊戲平台、槍枝廠商、教科書出版社或美語補教機構均無隸屬、授權或合作關係</strong>。</li>
-            <li><strong>課綱核心字彙與原創例句</strong>：內建 658 個單字係依據教育部 108 課綱中小學常用字彙與分級閱讀詞表獨立編整，搭配 <strong>100% 原創生活化例句</strong>，絕無複製任何出版社課文或考題。</li>
+            <li><strong>課綱核心字彙與原創例句</strong>：內建 ${(window.BLOX_VOCAB_BANK || []).length.toLocaleString()} 個分課單字（共 ${Object.keys(window.BLOX_VOCAB_LESSONS || {}).length} 課）係依據教育部 108 課綱國小／國中／高中常用字彙與分級閱讀詞表獨立編整，搭配 <strong>100% 原創生活化例句</strong>，絕無複製任何出版社課文或考題。</li>
             <li><strong>無第三方版權音檔熱連結</strong>：發音全面改用裝置瀏覽器原生標準美式英語（<code class="text-amber-300">en-US</code>）語音介面，無未授權字典音檔盜連爭議。</li>
           </ul>
         </div>
@@ -2254,7 +2448,11 @@
     returnToLobby();
     openModal('🔫 積木武器庫（槍枝欄 ＋ 小刀欄）', () => renderShopModal('all'));
   });
-  $('openDexBtn').addEventListener('click', () => openModal('📖 108 課綱國小～高中 ＆ 分級讀本 658 單字圖鑑', () => renderDexModal('all', '', 'all')));
+  $('openDexBtn').addEventListener('click', () => {
+    const totalW = (window.BLOX_VOCAB_BANK || []).length.toLocaleString();
+    const totalL = Object.keys(window.BLOX_VOCAB_LESSONS || {}).length;
+    openModal(`📖 完整 108 課綱國小～高中分課字庫（${totalW} 字・${totalL} 課）`, () => renderDexModal('all', '', 'all'));
+  });
   $('openMistakesBtn').addEventListener('click', () => openModal('🧠 艾賓浩斯記憶曲線錯題本', renderMistakesModal));
   if ($('openComplianceBtn')) {
     $('openComplianceBtn').addEventListener('click', () => openModal('🛡️ 資安隱私、原創版權與美式發音設定', renderComplianceModal));

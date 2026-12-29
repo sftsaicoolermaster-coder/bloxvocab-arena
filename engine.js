@@ -1130,7 +1130,7 @@
           }
         }
         for (const item of bank) {
-          if (bookSet.has(item.book)) {
+          if (bookSet.has(item.book) || (item.lesson && bookSet.has(item.lesson))) {
             const k = item.w.toLowerCase();
             if (!seenW.has(k)) { seenW.add(k); matched.push(item); }
           }
@@ -1140,7 +1140,7 @@
       if (!basePool) {
         let pool = bank.slice();
         if (this.config.book && this.config.book !== 'all') {
-          const byBook = pool.filter((i) => i.book === this.config.book);
+          const byBook = pool.filter((i) => i.book === this.config.book || i.lesson === this.config.book);
           if (byBook.length) pool = byBook;
         } else if (this.config.grade === 'elem') pool = pool.filter((i) => i.grade === 'elem');
         else if (this.config.grade === 'jh') pool = pool.filter((i) => i.grade === 'jh');
@@ -1184,15 +1184,23 @@
         const activePool = [];
         if (bookSet.has('custom')) activePool.push(...custom);
         for (const item of bank) {
-          if (bookSet.has(item.book)) activePool.push(item);
+          if (bookSet.has(item.book) || (item.lesson && bookSet.has(item.lesson))) activePool.push(item);
         }
-        // First prefer distractors from the SAME lesson scene within the chosen books to reinforce category memory!
+        // First prefer distractors from the SAME curriculum lesson, then same 3D lesson scene!
+        if (target.lesson) {
+          const sameLessonInBooks = activePool.filter((i) => i.w !== target.w && i.lesson === target.lesson);
+          if (sameLessonInBooks.length) addUnique(sameLessonInBooks);
+        }
         const sameSceneInBooks = activePool.filter((i) => i.w !== target.w && resolveScene(i) === targetScene);
         if (sameSceneInBooks.length) addUnique(sameSceneInBooks);
         if (activePool.length > 1) addUnique(activePool.filter((i) => i.w !== target.w));
       }
       if (this.config.grade === 'custom' && custom.length > 1) {
         addUnique(custom.filter((i) => i.w !== target.w));
+      }
+      if (target.lesson) {
+        const sameLessonBank = bank.filter((i) => i.w !== target.w && i.lesson === target.lesson);
+        if (sameLessonBank.length) addUnique(sameLessonBank);
       }
       const sameSceneBank = bank.filter((i) => i.w !== target.w && resolveScene(i) === targetScene);
       if (sameSceneBank.length) addUnique(sameSceneBank);
