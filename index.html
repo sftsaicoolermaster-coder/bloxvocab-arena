@@ -212,11 +212,12 @@
               </button>
               <span id="endlessBestBadge" class="hidden px-2 py-0.5 rounded-lg bg-rose-500/20 border border-rose-400/50 text-rose-200 text-[11px] font-black">🔥 無盡紀錄 0 波</span>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <button id="openComplianceBtn" type="button" class="px-2 py-0.5 rounded-lg bg-slate-800/90 border border-slate-600 text-slate-200 hover:text-white text-[11px] font-black cursor-pointer">🛡️ 資安版權＆美式語音</button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button id="hapticToggleBtn" type="button" class="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-400/60 text-amber-200 hover:text-white text-[11px] font-black cursor-pointer" title="開關射擊與命中手機觸覺震動">📳 震動開</button>
+              <button id="openComplianceBtn" type="button" class="px-2 py-0.5 rounded-lg bg-slate-800/90 border border-slate-600 text-slate-200 hover:text-white text-[11px] font-black cursor-pointer">🛡️ 資安版權</button>
               <label class="inline-flex items-center gap-1.5 text-sky-300 cursor-pointer shrink-0 text-[11px] sm:text-xs">
                 <input id="dualHandPrefToggle" type="checkbox" class="accent-amber-400 w-4 h-4" />
-                顯示雙手搖桿鍵
+                雙手搖桿
               </label>
             </div>
           </div>
@@ -315,6 +316,7 @@
         <h3 class="text-2xl font-black text-white mb-4">⏸ 暫停一下</h3>
         <div class="flex flex-col gap-2.5">
           <button id="resumeBtn" class="rbx-3d w-full py-3 rounded-2xl bg-lime-400 border-b-4 border-emerald-600 text-slate-950 font-black text-base cursor-pointer">▶ 繼續玩</button>
+          <button id="pauseHapticBtn" class="rbx-3d w-full py-2.5 rounded-2xl bg-amber-400/20 border-2 border-amber-400/70 text-amber-200 font-black text-sm cursor-pointer">📳 觸覺震動：開</button>
           <button id="restartStageBtn" class="rbx-3d w-full py-2.5 rounded-2xl bg-sky-500 border-b-4 border-sky-700 text-slate-950 font-black text-sm cursor-pointer">🔄 重玩這一關</button>
           <button id="quitMatchBtn" class="rbx-3d w-full py-2.5 rounded-2xl bg-slate-700 border-b-4 border-slate-900 text-white font-bold text-sm cursor-pointer">🏠 回遊戲大廳</button>
         </div>

@@ -620,6 +620,8 @@
       this.hitmarker = 0;
       this.hitmarkerColor = '#22c55e';
       this.screenShake = 0;
+      this.hapticsEnabled = true;
+      this.lastFireHapticAt = 0;
 
       this.arenaSize = 20;
       this.obstacles = [
@@ -878,6 +880,48 @@
     }
 
     setMuted(m) { this.sfx.muted = !!m; }
+
+    setHapticsEnabled(enabled) {
+      this.hapticsEnabled = !!enabled;
+      if (!this.hapticsEnabled && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try { navigator.vibrate(0); } catch {}
+      }
+    }
+
+    triggerHaptic(kind, weaponType = '') {
+      if (!this.hapticsEnabled) return;
+      if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+      const now = performance.now();
+      let pattern = null;
+      if (kind === 'fire') {
+        if (now - this.lastFireHapticAt < 85) return;
+        this.lastFireHapticAt = now;
+        const heavy = ['sniper', 'm24', 'barrett', 'shotgun', 'autoshotgun', 'railgun', 'plasma_cannon', 'laser_cannon', 'deagle', 'revolver'];
+        const medium = ['rifle', 'ak', 'scar', 'aug', 'lmg', 'minigun'];
+        pattern = heavy.includes(weaponType) ? 26 : medium.includes(weaponType) ? 16 : 11;
+      } else if (kind === 'meleeSwing') {
+        if (now - this.lastFireHapticAt < 90) return;
+        this.lastFireHapticAt = now;
+        pattern = 12;
+      } else if (kind === 'hitCorrect') {
+        pattern = [22, 28, 38];
+      } else if (kind === 'hitBossArmor') {
+        pattern = [30, 24, 24];
+      } else if (kind === 'bossDefeat') {
+        pattern = [34, 28, 34, 28, 60];
+      } else if (kind === 'hitWrong') {
+        pattern = [45, 32, 45];
+      } else if (kind === 'playerHit') {
+        pattern = [52, 36, 52];
+      } else if (kind === 'pickup') {
+        pattern = [16, 22, 24];
+      } else if (kind === 'toggleOn') {
+        pattern = 18;
+      }
+      if (pattern) {
+        try { navigator.vibrate(pattern); } catch {}
+      }
+    }
 
     togglePause() {
       if (!this.running) return;
@@ -1260,6 +1304,7 @@
           if (Math.hypot(pk.x - this.player.x, pk.z - this.player.z) < 2.35) {
             this.pickups.splice(i, 1);
             this.sfx.playVictory();
+            this.triggerHaptic('pickup');
             if (pk.kind === 'heal') {
               this.state.hp = Math.min(this.state.maxHp, this.state.hp + 1);
             } else if (pk.kind === 'double') {
@@ -1499,6 +1544,7 @@
       this.damageFlash = 0.85;
       this.screenShake = 9;
       this.sfx.playPlayerHurt();
+      this.triggerHaptic('playerHit');
       this.floatTexts.push({
         x: this.width * 0.5,
         y: this.height * 0.42,
@@ -1641,7 +1687,10 @@
         }
       }
 
-      if (!hit) return;
+      if (!hit) {
+        this.triggerHaptic(this.weapon.isMelee ? 'meleeSwing' : 'fire', this.weapon.type);
+        return;
+      }
       this.state.shotCount += 1;
 
       if (hit.isCorrect) {
@@ -1661,6 +1710,7 @@
           hit.x = Math.max(-15, Math.min(15, hit.x + (kdx / kd) * 0.85));
           hit.z = Math.max(-13, Math.min(15.5, hit.z + (kdz / kd) * 0.85));
           this.sfx.playCorrect(this.state.combo + 1);
+          this.triggerHaptic('hitBossArmor', this.weapon.type);
           this.spawnShatter(hit.x, 1.8 * hit.scale, hit.z, '#ef4444', 12);
           const label = hit.isMiniBoss ? '菁英小魔王' : hit.isBoss ? '隱藏魔王' : '裝甲目標';
           this.floatTexts.push({
@@ -1694,6 +1744,7 @@
 
         this.sfx.playCorrect(this.state.combo);
         this.sfx.playShatter();
+        this.triggerHaptic(hit.isBoss ? 'bossDefeat' : 'hitCorrect', this.weapon.type);
         this.spawnShatter(hit.x, 1.6 * hit.scale, hit.z, hit.avatar.torso, hit.isBoss ? 28 : 16);
         this.spawnShatter(hit.x, 2.4 * hit.scale, hit.z, hit.avatar.head, 10);
         const tag = doubleMult > 1 ? '⚡2x ' : feverMult > 1 ? '🔥FEVER ' : '';
@@ -1757,6 +1808,7 @@
         hit.hitFlash = 1.0;
         hit.dimmed = true;
         this.sfx.playWrong();
+        this.triggerHaptic('hitWrong', this.weapon.type);
         this.floatTexts.push({ x: endX, y: endY - 18, text: `${hit.word.w} = ${hit.word.zh}`, color: '#fde047', life: 1.4 });
 
         if (this.cb.onWordResult) {

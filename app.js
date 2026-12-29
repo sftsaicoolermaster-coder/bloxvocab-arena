@@ -36,6 +36,7 @@
     xp: 0,
     stageNumber: 1,
     eyeCare: true,
+    haptics: true,
     unlockedWeapons: ['glock_tactical', 'starter_knife'],
     equippedGun: 'glock_tactical',
     equippedKnife: 'starter_knife',
@@ -1922,6 +1923,7 @@
         updateLobbyStats();
         syncEquippedSlots();
         applyEyeCareMode();
+        if (typeof applyHapticMode === 'function') applyHapticMode();
         modalOverlay.classList.add('hidden');
         showFeedback(true, '✅ 已清除本機所有遊戲與學習紀錄！');
       });
@@ -1963,6 +1965,42 @@
     });
   }
   applyEyeCareMode();
+
+  // ---------- Tactile Haptic Vibration Mode (Default ON, Toggleable Anytime) ----------
+  const hapticToggleBtn = $('hapticToggleBtn');
+  const pauseHapticBtn = $('pauseHapticBtn');
+  function applyHapticMode() {
+    const on = save.haptics !== false;
+    engine.setHapticsEnabled(on);
+    if (hapticToggleBtn) {
+      hapticToggleBtn.textContent = on ? '📳 震動開' : '📴 震動關';
+      hapticToggleBtn.className = 'px-2 py-0.5 rounded-lg text-[11px] font-black cursor-pointer ' +
+        (on
+          ? 'bg-amber-400/20 border border-amber-400/60 text-amber-200 hover:text-white'
+          : 'bg-slate-800/90 border border-slate-600 text-slate-400 hover:text-white');
+    }
+    if (pauseHapticBtn) {
+      pauseHapticBtn.textContent = on ? '📳 觸覺震動：開' : '📴 觸覺震動：關';
+      pauseHapticBtn.className = 'rbx-3d w-full py-2.5 rounded-2xl font-black text-sm cursor-pointer ' +
+        (on
+          ? 'bg-amber-400/20 border-2 border-amber-400/70 text-amber-200'
+          : 'bg-slate-800 border-2 border-slate-600 text-slate-400');
+    }
+  }
+  function toggleHapticPref() {
+    save.haptics = save.haptics === false ? true : false;
+    persistSave();
+    applyHapticMode();
+    if (save.haptics) {
+      engine.triggerHaptic('toggleOn');
+      showFeedback(true, '📳 已開啟射擊與命中觸覺震動！');
+    } else {
+      showFeedback(true, '📴 已關閉觸覺震動（教室／安靜模式）');
+    }
+  }
+  if (hapticToggleBtn) hapticToggleBtn.addEventListener('click', toggleHapticPref);
+  if (pauseHapticBtn) pauseHapticBtn.addEventListener('click', toggleHapticPref);
+  applyHapticMode();
 
   // ---------- 15-Min Play / 5-Min Mandatory Rest / 30-Min Daily Cap Guard ----------
   const playtimeLockOverlay = $('playtimeLockOverlay');
