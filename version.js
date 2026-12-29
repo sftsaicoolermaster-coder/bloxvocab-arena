@@ -2,10 +2,19 @@
   'use strict';
 
   // Single source of truth for CubeVocab Arena semantic versioning (fixed URL, in-place upgrades)
-  window.CUBEVOCAB_VERSION = '2.6.0';
+  window.CUBEVOCAB_VERSION = '2.6.1';
   window.CUBEVOCAB_RELEASE_DATE = '2026-12-29';
 
   window.CUBEVOCAB_CHANGELOG = [
+    {
+      version: '2.6.1',
+      date: '2026-12-29',
+      title: '修正大廳「家長習題關」點擊立即開啟拍照／管理頁',
+      items: [
+        '修正先前已匯入過習題單字時，在大廳點擊「📸 家長習題關」只會維持選取狀態而未開啟視窗的問題',
+        '現在無論是否已有習題存檔，點擊大廳「📸 家長習題關」皆會同步切換至習題範圍並立即開啟拍照／複選照片／習題管理視窗，操作更直覺'
+      ]
+    },
     {
       version: '2.6.0',
       date: '2026-12-29',

@@ -430,7 +430,7 @@
     const customLen = (save.customWords || []).length;
     const customBadge = $('customWorldCount');
     if (customBadge) {
-      customBadge.textContent = customLen > 0 ? `已匯入 ${customLen} 單字` : '拍照匯入出題';
+      customBadge.textContent = customLen > 0 ? `已存 ${customLen} 字・點此管理` : '點此拍照匯入出題';
     }
 
     const ebbSum = window.BloxEbbinghaus.getSummary(save);
@@ -1002,7 +1002,10 @@
   document.querySelectorAll('[data-world]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const worldId = btn.getAttribute('data-world');
-      if (worldId === 'custom' && !(save.customWords && save.customWords.length)) {
+      if (worldId === 'custom') {
+        if (save.customWords && save.customWords.length) {
+          selectWorldCard('custom');
+        }
         openModal('👨‍👩‍👧 家長專區：拍照匯入習題出題', renderParentModal);
         return;
       }
