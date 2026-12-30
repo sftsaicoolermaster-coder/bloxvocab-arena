@@ -2,10 +2,20 @@
   'use strict';
 
   // Single source of truth for CubeVocab Arena semantic versioning (fixed URL, in-place upgrades)
-  window.CUBEVOCAB_VERSION = '2.7.0';
-  window.CUBEVOCAB_RELEASE_DATE = '2026-12-29';
+  window.CUBEVOCAB_VERSION = '2.8.0';
+  window.CUBEVOCAB_RELEASE_DATE = '2026-12-30';
 
   window.CUBEVOCAB_CHANGELOG = [
+    {
+      version: '2.8.0',
+      date: '2026-12-30',
+      title: '108 課綱闖關島冒險地圖（全課皆可點＋集星拿徽章）',
+      items: [
+        '全新推出 4 大視覺化冒險島嶼：🏝️ 國小啟程島（20 課）、🏙️ 國中試煉島（18 課）、🎓 高中巔峰島（18 課）與 📖 秘境讀本島（14 單元＋家長習題特訓島）',
+        '採彈性冒險模式 A：所有島嶼與 70 課皆可直接點選挑戰，地圖標示每課 3D 主題場景、區段王關 👑 與「🚩 推薦下一關」，支援課前預覽單字與一鍵出發闖關',
+        '新增每課 1～3 顆星（⭐～⭐⭐⭐）星等收集、首通 +25 積分、滿星 +15 積分、年級區段征服勳章（+80 積分）與全島霸主勳章（+200 積分）；過關結算可直接一鍵接續挑戰下一課或返回闖關島檢視星等進度'
+      ]
+    },
     {
       version: '2.7.0',
       date: '2026-12-29',

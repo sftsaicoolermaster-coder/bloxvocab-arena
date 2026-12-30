@@ -50,6 +50,8 @@
     customWords: [], // Parent photo-imported worksheet vocabulary
     selectedBooks: null, // Multi-selected curriculum grade & graded reader IDs
     selectedScene: 'auto', // 'auto' or specific Lesson Scene ID (campus/zoo/cafe/home/nature/city/story/academy)
+    lessonProgress: {}, // Adventure Island per-lesson stars & best accuracy
+    islandBadges: {}, // Earned Adventure Island zone & island conquest badges
     ebbinghaus: {}, // Ebbinghaus Forgetting Curve spaced repetition records
     mastered: {},
     mistakes: {},
@@ -82,6 +84,7 @@
     }
     if (parsed.activeSlot !== 'gun' && parsed.activeSlot !== 'knife') parsed.activeSlot = 'gun';
     window.BloxEbbinghaus.ensureStore(parsed);
+    if (window.CubeVocabIslands) window.CubeVocabIslands.ensureStore(parsed);
     return parsed;
   }
 
@@ -440,6 +443,10 @@
     if ($('lobbySubtitle')) {
       $('lobbySubtitle').textContent = `完整 108 課綱國小／國中／高中分課字彙＋分級讀本 ${bankAll.length.toLocaleString()} 單字（${lessonTotal} 課）！`;
     }
+    if ($('lobbyIslandStarsPill') && window.CubeVocabIslands) {
+      const adv = window.CubeVocabIslands.getTotalAdventureStats(save);
+      $('lobbyIslandStarsPill').textContent = `⭐${adv.totalStars}`;
+    }
 
     const customLen = (save.customWords || []).length;
     const customBadge = $('customWorldCount');
@@ -564,6 +571,18 @@
     }
   }
 
+  let activeIslandLessonId = null;
+  let victoryNextLessonId = null;
+
+  function detectActiveSingleLesson() {
+    if (activeIslandLessonId) return activeIslandLessonId;
+    const lessonsMap = window.BLOX_VOCAB_LESSONS || {};
+    if (Array.isArray(selectedBooks) && selectedBooks.length === 1 && lessonsMap[selectedBooks[0]]) {
+      return selectedBooks[0];
+    }
+    return null;
+  }
+
   function handleStageComplete(res) {
     resetJoystick();
     stopFire();
@@ -581,6 +600,21 @@
       save.endlessBestWave = res.wavesCleared || 0;
     }
     if (res.victory) save.stageNumber = Math.max(save.stageNumber, res.stageNumber + 1);
+
+    const clearedLessonId = detectActiveSingleLesson();
+    const lessonsMap = window.BLOX_VOCAB_LESSONS || {};
+    const clearedLessonMeta = clearedLessonId ? lessonsMap[clearedLessonId] : null;
+    let islandRec = { recorded: false, bonusPoints: 0, milestones: [] };
+    victoryNextLessonId = null;
+
+    if (clearedLessonId && res.victory && !res.isEndless && window.CubeVocabIslands) {
+      islandRec = window.CubeVocabIslands.recordLessonClear(save, clearedLessonId, res);
+      if (islandRec.bonusPoints > 0) {
+        save.points += islandRec.bonusPoints;
+      }
+      victoryNextLessonId = window.CubeVocabIslands.getNextLessonOnIsland(clearedLessonId);
+    }
+
     persistSave();
     updateLobbyStats();
 
@@ -588,11 +622,33 @@
     $('victoryTitle').textContent = res.isEndless
       ? `無盡生存共撐過 ${res.wavesCleared || 0} 波！`
       : res.victory
-        ? (selectedWorld === 'custom' ? '📸 家長習題關過關啦！' : `第 ${res.stageNumber} 關（10 題）過關啦！`)
+        ? (clearedLessonMeta
+            ? `🏝️ ${clearedLessonMeta.shortLabel} 過關！`
+            : (selectedWorld === 'custom' ? '📸 家長習題關過關啦！' : `第 ${res.stageNumber} 關（10 題）過關啦！`))
         : '差一點點就過關囉！';
+    const totalPtsThisRun = (res.pointsEarned || 0) + (islandRec.bonusPoints || 0);
     $('victorySubtitle').textContent =
-      `本局獲得 🏆 +${res.pointsEarned.toLocaleString()} 積分（目前共 ${save.points.toLocaleString()} 積分）· 最高連擊 ${res.maxCombo || 0} · 命中率 ${res.accuracy}%`;
-    $('nextStageBtn').textContent = res.isEndless ? '🔥 再挑戰無盡紀錄！' : res.victory ? `▶ 挑戰下一關！` : `🔄 再挑戰一次！`;
+      `本局獲得 🏆 +${totalPtsThisRun.toLocaleString()} 積分（目前共 ${save.points.toLocaleString()} 積分）· 最高連擊 ${res.maxCombo || 0} · 命中率 ${res.accuracy}%`;
+
+    const msBox = $('victoryMilestones');
+    if (msBox) {
+      if (islandRec.milestones && islandRec.milestones.length) {
+        msBox.innerHTML = islandRec.milestones.map((m) =>
+          `<span class="px-2.5 py-1 rounded-full bg-amber-400/20 border border-amber-400/70 text-amber-200 text-xs font-black">${escapeHtml(m)}</span>`
+        ).join('');
+        msBox.classList.remove('hidden');
+      } else {
+        msBox.innerHTML = '';
+        msBox.classList.add('hidden');
+      }
+    }
+
+    const nextLessonMeta = victoryNextLessonId ? lessonsMap[victoryNextLessonId] : null;
+    $('nextStageBtn').textContent = res.isEndless
+      ? '🔥 再挑戰無盡紀錄！'
+      : res.victory
+        ? (nextLessonMeta ? `▶ 下一課：${nextLessonMeta.shortLabel}！` : `▶ 挑戰下一關！`)
+        : `🔄 再挑戰一次！`;
 
     $('victoryWordChips').innerHTML = res.stageWords.length
       ? res.stageWords.map((w) => `
@@ -1402,8 +1458,280 @@
     syncEquippedSlots();
   }
 
-  $('startGameBtn').addEventListener('click', () => launchStage(save.stageNumber));
-  $('nextStageBtn').addEventListener('click', () => launchStage(save.stageNumber));
+  function launchIslandLesson(lessonId) {
+    const lessonsMap = window.BLOX_VOCAB_LESSONS || {};
+    if (!lessonId || !lessonsMap[lessonId]) return;
+    activeIslandLessonId = lessonId;
+    applySelectedBooks([lessonId]);
+    applySelectedScene('auto');
+    if (selectedMode === 'endless' || selectedMode === 'mistakes') {
+      selectedMode = 'arena';
+      document.querySelectorAll('[data-mode]').forEach((b) => {
+        b.setAttribute('data-selected', b.getAttribute('data-mode') === 'arena' ? 'true' : 'false');
+      });
+    }
+    launchStage(save.stageNumber, selectedMode);
+  }
+
+  function renderIslandMapModal(initialIslandId) {
+    const islandApi = window.CubeVocabIslands;
+    if (!islandApi) return;
+    const bank = window.BLOX_VOCAB_BANK || [];
+    const lessonsMap = window.BLOX_VOCAB_LESSONS || {};
+    const lessonCounts = Object.create(null);
+    for (const item of bank) {
+      if (item.lesson) lessonCounts[item.lesson] = (lessonCounts[item.lesson] || 0) + 1;
+    }
+
+    let currentIslandId = initialIslandId || islandApi.getIslandIdForWorld(selectedWorld);
+    if (!islandApi.ISLANDS.some((i) => i.id === currentIslandId)) currentIslandId = 'elem';
+    let focusedLessonId = null;
+
+    const drawIsland = () => {
+      const adv = islandApi.getTotalAdventureStats(save);
+      const st = islandApi.getIslandStats(save, currentIslandId);
+      const isl = st.island;
+      const allLids = islandApi.getIslandLessonIds(currentIslandId);
+      if (!focusedLessonId || !allLids.includes(focusedLessonId)) {
+        focusedLessonId = st.nextLessonId || allLids[0] || null;
+      }
+
+      const tabsHtml = islandApi.ISLANDS.map((tabIsl) => {
+        const tst = islandApi.getIslandStats(save, tabIsl.id);
+        const active = tabIsl.id === currentIslandId;
+        return `
+          <button data-island-tab="${escapeHtml(tabIsl.id)}" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer border-2 transition-all flex items-center gap-1.5 ${
+            active
+              ? 'bg-amber-400 text-slate-950 border-white shadow-lg'
+              : 'bg-slate-800/90 text-slate-200 border-slate-700 hover:border-slate-500'
+          }">
+            <span>${escapeHtml(tabIsl.shortName)}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] ${active ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-950/70 text-amber-300'}">${tst.cleared}/${tst.total}</span>
+          </button>`;
+      }).join('');
+
+      const nextMeta = st.nextLessonId ? lessonsMap[st.nextLessonId] : null;
+      const earnedInIsland = st.zones.filter((z) => z.completed).map((z) => z.zone.badge);
+      if (st.completed) earnedInIsland.push(isl.badgeName);
+
+      const heroHtml = `
+        <div class="rounded-2xl bg-gradient-to-r ${escapeHtml(isl.gradient)} border-2 ${escapeHtml(isl.borderClass)} p-3.5 mb-3 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-2xl">${isl.icon}</span>
+                <h3 class="text-base sm:text-xl font-black text-white drop-shadow">${escapeHtml(isl.name)}</h3>
+                <span class="px-2 py-0.5 rounded-full bg-slate-950/45 text-amber-300 text-xs font-black">⭐ ${st.stars}/${st.maxStars}</span>
+                <span class="px-2 py-0.5 rounded-full bg-slate-950/45 text-white text-xs font-black">🚩 ${st.cleared}/${st.total} 課 (${st.pct}%)</span>
+              </div>
+              <p class="text-xs text-white/90 font-bold mt-1">${escapeHtml(isl.motto)}</p>
+              <div class="w-full h-2 rounded-full bg-slate-950/50 overflow-hidden mt-2">
+                <div class="h-full bg-gradient-to-r from-amber-300 via-yellow-300 to-lime-300 transition-all duration-300" style="width:${Math.max(4, st.pct)}%"></div>
+              </div>
+              ${earnedInIsland.length ? `
+                <div class="flex flex-wrap items-center gap-1 mt-2">
+                  ${earnedInIsland.map((b) => `<span class="px-2 py-0.5 rounded-full bg-amber-300/25 border border-amber-200/70 text-amber-100 text-[10px] font-black">${escapeHtml(b)}</span>`).join('')}
+                </div>` : ''}
+            </div>
+            ${nextMeta ? `
+              <button id="islandQuickPlayBtn" data-launch-lesson="${escapeHtml(st.nextLessonId)}" class="rbx-3d shrink-0 px-3.5 py-2.5 rounded-2xl bg-gradient-to-b from-lime-300 to-emerald-400 border-b-4 border-emerald-700 text-slate-950 font-black text-xs sm:text-sm cursor-pointer shadow-lg">
+                🚩 挑戰下一關：${escapeHtml(nextMeta.shortLabel)}
+              </button>` : ''}
+          </div>
+        </div>`;
+
+      const zonesHtml = st.zones.map((zs) => {
+        const z = zs.zone;
+        const nodesHtml = zs.lessonIds.map((lid, idx) => {
+          const lm = lessonsMap[lid];
+          if (!lm) return '';
+          const prog = islandApi.getLessonProgress(save, lid);
+          const isNext = lid === st.nextLessonId;
+          const isFocused = lid === focusedLessonId;
+          const isBossNode = idx === zs.lessonIds.length - 1;
+          const sc = window.getSceneById ? window.getSceneById(lm.scene) : null;
+          const cnt = lessonCounts[lid] || 0;
+          const starsTxt = '⭐'.repeat(prog.stars) + '☆'.repeat(3 - prog.stars);
+          const shortTopic = lm.label.replace(/^L\d+\s*/, '');
+
+          return `
+            <div class="flex items-stretch gap-1.5 min-w-0">
+              <div data-island-node="${escapeHtml(lid)}" class="flex-1 min-w-0 rounded-2xl border-2 p-2.5 cursor-pointer transition-all relative ${
+                isFocused
+                  ? 'border-amber-300 bg-amber-500/20 shadow-[0_0_16px_rgba(250,204,21,0.35)] scale-[1.01]'
+                  : prog.stars > 0
+                    ? 'border-emerald-400/70 bg-emerald-950/35 hover:border-emerald-300'
+                    : isNext
+                      ? 'border-sky-400 bg-sky-950/40 hover:border-sky-300'
+                      : 'border-slate-700 bg-slate-950/80 hover:border-slate-500'
+              }">
+                <div class="flex items-center justify-between gap-1 mb-1">
+                  <span class="px-1.5 py-0.5 rounded-lg text-[10px] font-black ${
+                    isBossNode
+                      ? 'bg-rose-500/30 border border-rose-400/60 text-rose-200'
+                      : prog.stars > 0
+                        ? 'bg-emerald-500/25 text-emerald-200'
+                        : 'bg-slate-800 text-sky-200'
+                  }">${isBossNode ? `👑 L${lm.num} 區段王關` : `L${lm.num}`}</span>
+                  <div class="flex items-center gap-1">
+                    ${isNext ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black animate-pulse">🚩推薦</span>' : ''}
+                    <span class="text-sm" title="${sc ? escapeHtml(sc.name) : ''}">${sc ? sc.icon : '🏫'}</span>
+                  </div>
+                </div>
+                <div class="text-xs font-black text-white leading-snug truncate" title="${escapeHtml(lm.label)}">${escapeHtml(shortTopic)}</div>
+                <div class="mt-1.5 flex items-center justify-between gap-1">
+                  <span class="text-xs tracking-tight ${prog.stars > 0 ? 'text-amber-300' : 'text-slate-600'}">${starsTxt}</span>
+                  <div class="flex items-center gap-1">
+                    <span class="text-[10px] font-bold text-slate-400">${cnt}字</span>
+                    <button type="button" data-launch-lesson="${escapeHtml(lid)}" class="rbx-3d px-2 py-0.5 rounded-lg bg-lime-400 border-b-2 border-emerald-700 text-slate-950 text-[10px] font-black cursor-pointer" title="直接進入本課 3D 闖關">▶</button>
+                  </div>
+                </div>
+              </div>
+              ${idx < zs.lessonIds.length - 1 ? `<div class="hidden sm:flex items-center text-xs font-black ${prog.stars > 0 ? 'text-amber-300' : 'text-slate-600'} select-none">➔</div>` : ''}
+            </div>`;
+        }).join('');
+
+        return `
+          <div class="rounded-2xl border ${zs.completed ? 'border-amber-400/75 bg-amber-950/15' : 'border-slate-700/90 bg-slate-950/65'} p-3 mb-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <div class="flex items-center gap-2">
+                <span class="text-xl">${z.icon}</span>
+                <div>
+                  <div class="text-xs sm:text-sm font-black text-white">${escapeHtml(z.title)}</div>
+                  <div class="text-[10px] text-slate-400 font-bold">全課皆可自由挑戰 · 全部通關解鎖「${escapeHtml(z.badge)}」(+80 積分)</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${zs.completed ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'}">
+                  ${zs.completed ? `✓ ${z.badge}` : `${zs.cleared}/${zs.total} 課 · ⭐${zs.stars}/${zs.maxStars}`}
+                </span>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-2">${nodesHtml}</div>
+          </div>`;
+      }).join('');
+
+      const parentPortalHtml = currentIslandId === 'bonus'
+        ? `
+          <div class="rounded-2xl border-2 border-amber-400/70 bg-gradient-to-r from-amber-950/45 to-orange-950/45 p-3 mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-sm font-black text-amber-300">📸 家長習題特訓島（目前 ${(save.customWords || []).length} 個自訂單字／片語）</div>
+              <div class="text-xs text-slate-300 font-bold">拍課本或複選多張考卷照片，立刻變成專屬 3D 射擊考前衝刺關！</div>
+            </div>
+            <button id="islandOpenParentBtn" class="rbx-3d px-3.5 py-2 rounded-xl bg-amber-400 border-b-4 border-amber-600 text-slate-950 text-xs font-black cursor-pointer">📸 前往拍照／管理習題</button>
+          </div>`
+        : '';
+
+      const fMeta = focusedLessonId ? lessonsMap[focusedLessonId] : null;
+      const fProg = focusedLessonId ? islandApi.getLessonProgress(save, focusedLessonId) : null;
+      const fScene = fMeta && window.getSceneById ? window.getSceneById(fMeta.scene) : null;
+      const fCount = focusedLessonId ? (lessonCounts[focusedLessonId] || 0) : 0;
+
+      const footerBarHtml = fMeta ? `
+        <div class="sticky bottom-0 z-20 -mx-3 sm:-mx-4 -mb-3 sm:-mb-4 px-3 sm:px-4 py-2.5 mt-2 bg-slate-950 border-t-2 border-amber-400/80 shadow-2xl flex flex-wrap items-center justify-between gap-2">
+          <div class="min-w-0 flex items-center gap-2">
+            <span class="text-2xl shrink-0">${fScene ? fScene.icon : '🏝️'}</span>
+            <div class="min-w-0">
+              <div class="text-xs sm:text-sm font-black text-white truncate">
+                ${escapeHtml(fMeta.shortLabel)}
+                <span class="ml-1 text-amber-300">${'⭐'.repeat(fProg.stars) + '☆'.repeat(3 - fProg.stars)}</span>
+              </div>
+              <div class="text-[11px] text-sky-200 font-bold truncate">
+                ${fCount} 個單字 · 場景：${fScene ? escapeHtml(fScene.name) : '自動'} ${fProg.clears > 0 ? `· 最高命中 ${fProg.bestAcc}%` : '· 首通 +25 積分'}
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="islandPreviewWordsBtn" class="rbx-3d px-2.5 py-2 rounded-xl bg-sky-500 border-b-4 border-sky-700 text-slate-950 text-xs font-black cursor-pointer">📖 預覽單字</button>
+            <button id="islandLaunchFocusedBtn" data-launch-lesson="${escapeHtml(focusedLessonId)}" class="rbx-3d px-4 py-2 rounded-xl bg-gradient-to-b from-lime-400 to-emerald-500 border-b-4 border-emerald-700 text-slate-950 text-xs sm:text-sm font-black cursor-pointer shadow-lg">🚀 出發挑戰這課！</button>
+          </div>
+        </div>` : '';
+
+      modalBody.innerHTML = `
+        <div class="sticky top-0 z-20 -mx-3 sm:-mx-4 -mt-3 sm:-mt-4 px-3 sm:px-4 pt-3 pb-2.5 mb-3 bg-slate-900 border-b border-slate-700 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">${tabsHtml}</div>
+          <div class="flex items-center gap-1.5 text-xs font-black shrink-0">
+            <span class="px-2.5 py-1 rounded-xl bg-amber-400/20 border border-amber-400/60 text-amber-300">⭐ 總星數 ${adv.totalStars}/${adv.maxStars}</span>
+            <span class="px-2 py-1 rounded-xl bg-emerald-500/20 border border-emerald-400/60 text-emerald-300">🏅 ${adv.earnedBadges.length} 徽章</span>
+          </div>
+        </div>
+        ${heroHtml}
+        ${zonesHtml}
+        ${parentPortalHtml}
+        ${footerBarHtml}`;
+
+      modalBody.querySelectorAll('[data-island-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentIslandId = btn.getAttribute('data-island-tab');
+          focusedLessonId = null;
+          modalBody.scrollTop = 0;
+          drawIsland();
+        });
+      });
+
+      modalBody.querySelectorAll('[data-island-node]').forEach((card) => {
+        card.addEventListener('click', (e) => {
+          if (e.target && e.target.closest && e.target.closest('[data-launch-lesson]')) return;
+          focusedLessonId = card.getAttribute('data-island-node');
+          drawIsland();
+        });
+      });
+
+      modalBody.querySelectorAll('[data-launch-lesson]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const lid = btn.getAttribute('data-launch-lesson');
+          if (lid) launchIslandLesson(lid);
+        });
+      });
+
+      if ($('islandPreviewWordsBtn') && fMeta) {
+        $('islandPreviewWordsBtn').addEventListener('click', () => {
+          openModal(`📖 預覽單字：${fMeta.shortLabel}`, () => renderDexModal(fMeta.grade, '', fMeta.book, 'all', fMeta.id));
+        });
+      }
+
+      if ($('islandOpenParentBtn')) {
+        $('islandOpenParentBtn').addEventListener('click', () => {
+          openModal('👨‍👩‍👧 家長專區：拍照匯入習題出題', renderParentModal);
+        });
+      }
+    };
+
+    drawIsland();
+  }
+
+  function openIslandMap(islandId) {
+    openModal('🏝️ 108 課綱闖關島冒險地圖（全課皆可點・集星拿徽章）', () => renderIslandMapModal(islandId));
+  }
+
+  if ($('openIslandMapBtn')) {
+    $('openIslandMapBtn').addEventListener('click', () => openIslandMap());
+  }
+
+  $('startGameBtn').addEventListener('click', () => {
+    activeIslandLessonId = null;
+    launchStage(save.stageNumber);
+  });
+  $('nextStageBtn').addEventListener('click', () => {
+    if (victoryNextLessonId) {
+      const nextId = victoryNextLessonId;
+      victoryNextLessonId = null;
+      launchIslandLesson(nextId);
+      return;
+    }
+    launchStage(save.stageNumber);
+  });
+  if ($('victoryIslandBtn')) {
+    $('victoryIslandBtn').addEventListener('click', () => {
+      const curLesson = detectActiveSingleLesson();
+      const islId = curLesson && window.CubeVocabIslands
+        ? window.CubeVocabIslands.getIslandIdForLesson(curLesson)
+        : undefined;
+      returnToLobby();
+      openIslandMap(islId);
+    });
+  }
   $('restartStageBtn').addEventListener('click', () => launchStage(engine.state.stageNumber));
   $('resumeBtn').addEventListener('click', () => engine.togglePause());
   $('quitMatchBtn').addEventListener('click', returnToLobby);
