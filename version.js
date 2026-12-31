@@ -2,10 +2,20 @@
   'use strict';
 
   // Single source of truth for CubeVocab Arena semantic versioning (fixed URL, in-place upgrades)
-  window.CUBEVOCAB_VERSION = '2.8.0';
-  window.CUBEVOCAB_RELEASE_DATE = '2026-12-30';
+  window.CUBEVOCAB_VERSION = '2.9.0';
+  window.CUBEVOCAB_RELEASE_DATE = '2026-12-31';
 
   window.CUBEVOCAB_CHANGELOG = [
+    {
+      version: '2.9.0',
+      date: '2026-12-30',
+      title: '100% 離線本機積分排行榜（結束選填暱稱）',
+      items: [
+        '新增「🏆 本機積分排行榜」功能：每局結束於結算畫面可自由選擇是否輸入暱稱登錄積分（留空即可直接略過繼續玩，免註冊、免登入）',
+        '提供「🏆 累積總積分榜（名人堂）」與「⚡ 單局最高分榜」雙榜檢視，並支援依國小／國中／高中／家長習題篩選排名、🥇🥈🥉 獎牌與單筆／清空管理',
+        '維持 100% 校園資安零雲端規格：所有暱稱與積分僅儲存於本機瀏覽器內、自動過濾特殊字元防 XSS，並整合至「🛡️ 資安版權」一鍵清除教室共用平板紀錄'
+      ]
+    },
     {
       version: '2.8.0',
       date: '2026-12-30',

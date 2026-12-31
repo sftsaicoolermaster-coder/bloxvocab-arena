@@ -573,6 +573,7 @@
 
   let activeIslandLessonId = null;
   let victoryNextLessonId = null;
+  let pendingLeaderboardRun = null;
 
   function detectActiveSingleLesson() {
     if (activeIslandLessonId) return activeIslandLessonId;
@@ -640,6 +641,44 @@
       } else {
         msBox.innerHTML = '';
         msBox.classList.add('hidden');
+      }
+    }
+
+    // Prepare optional post-game offline leaderboard nickname entry
+    const stageLabel = res.isEndless
+      ? `🔥 無盡 ${res.wavesCleared || 0} 波`
+      : clearedLessonMeta
+        ? clearedLessonMeta.shortLabel
+        : selectedWorld === 'custom'
+          ? '📸 家長習題關'
+          : `第 ${res.stageNumber} 關`;
+    const runGrade = clearedLessonMeta ? clearedLessonMeta.grade : selectedWorld;
+    const canRecord = totalPtsThisRun > 0 || res.victory || (res.isEndless && (res.wavesCleared || 0) > 0);
+    pendingLeaderboardRun = canRecord ? {
+      points: totalPtsThisRun,
+      score: res.score || totalPtsThisRun,
+      stars: res.victory && !res.isEndless ? (res.stars || 1) : 0,
+      accuracy: res.accuracy || 0,
+      maxCombo: res.maxCombo || 0,
+      isEndless: Boolean(res.isEndless),
+      wavesCleared: res.wavesCleared || 0,
+      grade: runGrade,
+      stageLabel
+    } : null;
+
+    const rankBox = $('victoryRankBox');
+    const rankForm = $('victoryRankForm');
+    const rankStatus = $('victoryRankStatus');
+    const nickInput = $('victoryNickInput');
+    if (rankBox && rankForm && rankStatus && nickInput) {
+      if (pendingLeaderboardRun && window.CubeVocabLeaderboard) {
+        rankBox.classList.remove('hidden');
+        rankForm.classList.remove('hidden');
+        rankStatus.classList.add('hidden');
+        rankStatus.innerHTML = '';
+        nickInput.value = window.CubeVocabLeaderboard.getLastNickname();
+      } else {
+        rankBox.classList.add('hidden');
       }
     }
 
@@ -1705,6 +1744,244 @@
     openModal('🏝️ 108 課綱闖關島冒險地圖（全課皆可點・集星拿徽章）', () => renderIslandMapModal(islandId));
   }
 
+  function renderLeaderboardModal(initialTab = 'hall', initialGrade = 'all') {
+    const lb = window.CubeVocabLeaderboard;
+    if (!lb) return;
+    let activeTab = initialTab;
+    let gradeFilter = initialGrade;
+
+    const GRADE_LABELS = {
+      all: '🌟 全部',
+      elem: '🌳 國小',
+      jh: '🏙️ 國中',
+      hs: '🎓 高中',
+      custom: '📸 家長習題'
+    };
+
+    const gradePillHtml = (g) => {
+      if (g === 'hs') return '<span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 text-[10px] font-black">高中</span>';
+      if (g === 'jh') return '<span class="px-1.5 py-0.5 rounded bg-violet-500/25 text-violet-300 text-[10px] font-black">國中</span>';
+      if (g === 'custom') return '<span class="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 text-[10px] font-black">習題</span>';
+      return '<span class="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 text-[10px] font-black">國小</span>';
+    };
+
+    const medalIcon = (idx) => (idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`);
+    const formatDate = (ts) => {
+      try {
+        const d = new Date(ts);
+        return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      } catch (_) {
+        return '';
+      }
+    };
+
+    const drawBoard = () => {
+      const stats = lb.getStats();
+      const hall = lb.getHallOfFame(gradeFilter);
+      const runs = lb.getTopRuns(gradeFilter);
+
+      const tabsHtml = `
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-1.5">
+            <button data-lb-tab="hall" class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer border-2 ${
+              activeTab === 'hall' ? 'bg-amber-400 text-slate-950 border-white' : 'bg-slate-800 text-slate-200 border-slate-700'
+            }">🏆 累積總積分榜（名人堂）</button>
+            <button data-lb-tab="runs" class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer border-2 ${
+              activeTab === 'runs' ? 'bg-sky-400 text-slate-950 border-white' : 'bg-slate-800 text-slate-200 border-slate-700'
+            }">⚡ 單局最高分榜</button>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs font-black">
+            <span class="px-2.5 py-1 rounded-xl bg-amber-400/20 border border-amber-400/60 text-amber-300">👥 ${stats.totalPlayers} 位玩家</span>
+            <span class="px-2.5 py-1 rounded-xl bg-slate-800 border border-slate-700 text-slate-200">🎮 ${stats.totalRuns} 場紀錄</span>
+            ${stats.totalRuns > 0 ? '<button id="lbClearAllBtn" type="button" class="px-2.5 py-1 rounded-xl bg-slate-800 border border-rose-500/60 text-rose-300 text-xs font-black cursor-pointer">🗑️ 清空</button>' : ''}
+          </div>
+        </div>`;
+
+      const filtersHtml = `
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1 mb-3">
+          ${Object.entries(GRADE_LABELS).map(([gid, label]) => `
+            <button data-lb-grade="${gid}" class="shrink-0 px-2.5 py-1 rounded-lg text-xs font-black cursor-pointer border ${
+              gradeFilter === gid
+                ? 'bg-emerald-400 text-slate-950 border-emerald-300'
+                : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-slate-500'
+            }">${label}</button>
+          `).join('')}
+        </div>`;
+
+      let rowsHtml = '';
+      if (activeTab === 'hall') {
+        rowsHtml = hall.length
+          ? `<div class="space-y-2">
+              ${hall.map((p, idx) => `
+                <div class="rounded-2xl border-2 px-3 py-2.5 flex items-center justify-between gap-2 ${
+                  idx === 0 ? 'border-amber-400 bg-amber-500/15' : idx === 1 ? 'border-slate-400/80 bg-slate-800/70' : idx === 2 ? 'border-orange-400/70 bg-orange-950/30' : 'border-slate-800 bg-slate-950/80'
+                }">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-8 text-center text-base sm:text-lg font-black shrink-0 ${idx < 3 ? '' : 'text-slate-400 text-xs'}">${medalIcon(idx)}</span>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-sm sm:text-base font-black text-white truncate">${escapeHtml(p.nick)}</span>
+                        ${gradePillHtml(p.lastGrade)}
+                      </div>
+                      <div class="text-[11px] text-slate-300 font-bold">
+                        累積 ${p.games} 場 · ⭐ ${p.totalStars} 顆星 · 最高命中 ${p.bestAcc}%${p.bestEndlessWave > 0 ? ` · 🔥 無盡 ${p.bestEndlessWave} 波` : ''}
+                      </div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <div class="text-right">
+                      <div class="text-sm sm:text-base font-black text-amber-300">🏆 ${p.totalPoints.toLocaleString()}</div>
+                      <div class="text-[10px] text-slate-400 font-bold">累積積分</div>
+                    </div>
+                    <button type="button" data-lb-del-player="${escapeAttr(p.nick)}" class="w-7 h-7 rounded-lg bg-slate-900 border border-slate-700 text-rose-300 text-xs font-black cursor-pointer" title="移除此玩家紀錄">✕</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>`
+          : `<div class="rounded-2xl border-2 border-dashed border-slate-700 bg-slate-950/60 p-6 text-center">
+              <div class="text-3xl mb-1.5">🏆</div>
+              <div class="text-sm font-black text-white">目前還沒有排行榜紀錄喔！</div>
+              <div class="text-xs text-slate-400 font-bold mt-1">打完任一關卡後，在結算畫面輸入暱稱點「🏆 登錄上榜」就能搶下第一名！</div>
+            </div>`;
+      } else {
+        rowsHtml = runs.length
+          ? `<div class="space-y-2">
+              ${runs.map((r, idx) => `
+                <div class="rounded-2xl border px-3 py-2 flex items-center justify-between gap-2 ${
+                  idx < 3 ? 'border-sky-400/70 bg-sky-950/25' : 'border-slate-800 bg-slate-950/80'
+                }">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-8 text-center text-sm sm:text-base font-black shrink-0 ${idx < 3 ? '' : 'text-slate-400 text-xs'}">${medalIcon(idx)}</span>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-xs sm:text-sm font-black text-white truncate">${escapeHtml(r.nick)}</span>
+                        ${gradePillHtml(r.grade)}
+                        <span class="px-1.5 py-0.5 rounded bg-slate-800 text-sky-200 text-[10px] font-bold truncate">${escapeHtml(r.stageLabel)}</span>
+                      </div>
+                      <div class="text-[11px] text-slate-400 font-bold">
+                        ${r.isEndless ? `🔥 撐過 ${r.wavesCleared} 波` : `${'⭐'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}`} · 命中 ${r.accuracy}% · 連擊 ${r.maxCombo} · ${formatDate(r.ts)}
+                      </div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-sm font-black text-amber-300">🏆 +${r.points.toLocaleString()}</span>
+                    <button type="button" data-lb-del-run="${escapeAttr(r.id)}" class="w-7 h-7 rounded-lg bg-slate-900 border border-slate-700 text-rose-300 text-xs font-black cursor-pointer" title="刪除本筆戰績">✕</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>`
+          : `<div class="rounded-2xl border-2 border-dashed border-slate-700 bg-slate-950/60 p-6 text-center text-xs text-slate-400 font-bold">此分類目前尚無單局戰績紀錄。</div>`;
+      }
+
+      const privacyBanner = `
+        <div class="rounded-xl border border-emerald-500/40 bg-emerald-950/25 px-3 py-2 mb-3 text-[11px] text-emerald-200 font-bold">
+          🛡️ <strong>100% 純本機離線排行榜</strong>：所有暱稱與積分只保存在這台裝置中，絕不上傳雲端、無須註冊帳號！適合家庭多人或教室平板同樂。
+        </div>`;
+
+      modalBody.innerHTML = privacyBanner + tabsHtml + filtersHtml + rowsHtml;
+
+      modalBody.querySelectorAll('[data-lb-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeTab = btn.getAttribute('data-lb-tab');
+          drawBoard();
+        });
+      });
+      modalBody.querySelectorAll('[data-lb-grade]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          gradeFilter = btn.getAttribute('data-lb-grade');
+          drawBoard();
+        });
+      });
+      modalBody.querySelectorAll('[data-lb-del-player]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          lb.deletePlayer(btn.getAttribute('data-lb-del-player'));
+          drawBoard();
+        });
+      });
+      modalBody.querySelectorAll('[data-lb-del-run]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          lb.deleteRun(btn.getAttribute('data-lb-del-run'));
+          drawBoard();
+        });
+      });
+      const clearBtn = $('lbClearAllBtn');
+      if (clearBtn) {
+        let armed = false;
+        clearBtn.addEventListener('click', () => {
+          if (!armed) {
+            armed = true;
+            clearBtn.textContent = '⚠️ 再點確認清空';
+            return;
+          }
+          lb.clearAll();
+          drawBoard();
+        });
+      }
+    };
+
+    drawBoard();
+  }
+
+  function openLeaderboardModal(tab = 'hall') {
+    openModal('🏆 本機積分排行榜（100% 離線・結束選填暱稱）', () => renderLeaderboardModal(tab, 'all'));
+  }
+
+  function submitVictoryNickname() {
+    const lb = window.CubeVocabLeaderboard;
+    const nickInput = $('victoryNickInput');
+    const rankForm = $('victoryRankForm');
+    const rankStatus = $('victoryRankStatus');
+    if (!lb || !pendingLeaderboardRun || !nickInput || !rankForm || !rankStatus) return;
+
+    const cleanNick = lb.sanitizeNickname(nickInput.value);
+    if (!cleanNick) {
+      rankStatus.className = 'mt-1.5 text-xs font-black text-amber-300';
+      rankStatus.textContent = '💡 請輸入暱稱再按登錄（不想登錄可直接點下方按鈕繼續玩！）';
+      rankStatus.classList.remove('hidden');
+      nickInput.focus();
+      return;
+    }
+
+    const res = lb.recordRun(Object.assign({}, pendingLeaderboardRun, { nick: cleanNick }));
+    pendingLeaderboardRun = null;
+    if (!res) return;
+
+    rankForm.classList.add('hidden');
+    rankStatus.className = 'mt-1 flex flex-wrap items-center justify-between gap-2 text-xs font-black text-emerald-300';
+    rankStatus.innerHTML = `
+      <span>🎉 已登錄「${escapeHtml(res.entry.nick)}」＋${res.entry.points.toLocaleString()} 分！（名人堂第 ${res.hallRank} 名 · 單局第 ${res.runRank} 名）</span>
+      <button id="victoryInlineOpenLbBtn" type="button" class="px-2.5 py-1 rounded-lg bg-yellow-300 text-slate-950 text-[11px] font-black cursor-pointer">📊 看排行榜</button>`;
+    rankStatus.classList.remove('hidden');
+    const inlineBtn = $('victoryInlineOpenLbBtn');
+    if (inlineBtn) {
+      inlineBtn.addEventListener('click', () => {
+        returnToLobby();
+        openLeaderboardModal('hall');
+      });
+    }
+  }
+
+  if ($('openLeaderboardBtn')) {
+    $('openLeaderboardBtn').addEventListener('click', () => openLeaderboardModal('hall'));
+  }
+  if ($('victorySaveScoreBtn')) {
+    $('victorySaveScoreBtn').addEventListener('click', submitVictoryNickname);
+  }
+  if ($('victoryNickInput')) {
+    $('victoryNickInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submitVictoryNickname();
+      }
+    });
+  }
+  if ($('victoryLeaderboardBtn')) {
+    $('victoryLeaderboardBtn').addEventListener('click', () => {
+      returnToLobby();
+      openLeaderboardModal('hall');
+    });
+  }
+
   if ($('openIslandMapBtn')) {
     $('openIslandMapBtn').addEventListener('click', () => openIslandMap());
   }
@@ -2755,6 +3032,7 @@
         }
         try {
           [STORAGE_KEY, ...LEGACY_KEYS, 'cubevocab_us_voice_uri', 'cubevocab_seen_version', 'bloxvocab_playtime_guard_v1'].forEach((k) => localStorage.removeItem(k));
+          if (window.CubeVocabLeaderboard) window.CubeVocabLeaderboard.clearAll();
         } catch {}
         save = normalizeSave(defaultSave());
         selectedBooks = getWorldPresetBooks('elem');
