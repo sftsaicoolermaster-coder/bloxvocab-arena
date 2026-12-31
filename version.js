@@ -2,10 +2,20 @@
   'use strict';
 
   // Single source of truth for CubeVocab Arena semantic versioning (fixed URL, in-place upgrades)
-  window.CUBEVOCAB_VERSION = '2.9.1';
+  window.CUBEVOCAB_VERSION = '2.10.0';
   window.CUBEVOCAB_RELEASE_DATE = '2026-12-31';
 
   window.CUBEVOCAB_CHANGELOG = [
+    {
+      version: '2.10.0',
+      date: '2026-12-31',
+      title: '自然母語級美式發音引擎升級＋舊網址自動導向',
+      items: [
+        '重寫美式英語（en-US）聲線品質評分引擎：改為神經網路母語聲線優先（Microsoft Ava/Andrew/Aria/Jenny Natural、Apple Ava/Zoe/Siri Premium/Enhanced、Google US English 與 Android 高畫質網路神經聲線），徹底修正舊版誤選機械感本機語音與提早中斷神經語音的問題',
+        '新增「🎙️ 美式發音」獨立快捷設定：提供「母語自然 1.0x／教學標準 0.92x／慢速拼讀 0.80x」三段語速切換、聲線品質分級標章、縮寫正確讀法（MRT/PE/TV/GPS）與「戰鬥中連點兩次 🔊 自動慢速重唸」功能',
+        '建立官方根網域自動轉址，點選舊網址也能無縫自動導向至新版 CubeVocab Arena 固定網址'
+      ]
+    },
     {
       version: '2.9.1',
       date: '2026-12-31',

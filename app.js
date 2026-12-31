@@ -2916,15 +2916,113 @@
     modalBody.innerHTML = headerHtml + entriesHtml;
   }
 
+  function buildVoicePanelHtml(vInfo) {
+    const voiceOptionsHtml = vInfo.voices.length
+      ? vInfo.voices.map((v) =>
+          `<option value="${escapeHtml(v.voiceURI)}" ${v.voiceURI === vInfo.activeURI ? 'selected' : ''}>${escapeHtml(v.badge)} · ${escapeHtml(v.name)} (${escapeHtml(v.lang)})</option>`
+        ).join('')
+      : '<option value="">系統預設美式英語（en-US）</option>';
+
+    const curStyle = vInfo.style || 'natural';
+    const styles = [
+      { id: 'natural', label: '🎙️ 母語自然 (1.0x)', desc: '最貼近美國母語老師語調' },
+      { id: 'clear',   label: '📘 教學標準 (0.92x)', desc: '清晰流暢適合跟讀' },
+      { id: 'slow',    label: '🐢 慢速拼讀 (0.80x)', desc: '放慢拆解音節好辨識' }
+    ];
+
+    const tierColor = vInfo.activeTier === 'neural'
+      ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-200'
+      : vInfo.activeTier === 'hd'
+        ? 'bg-sky-500/20 border-sky-400/70 text-sky-200'
+        : 'bg-amber-500/20 border-amber-400/70 text-amber-200';
+
+    return `
+      <div class="rounded-2xl border-2 border-amber-400/50 bg-slate-950/85 p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm sm:text-base font-black text-amber-300">🇺🇸 自然母語美式英語（en-US）發音設定</h3>
+          <span id="activeVoiceTierBadge" class="px-2.5 py-0.5 rounded-full border text-[11px] font-black ${tierColor}">
+            ${escapeHtml(vInfo.activeBadge || '🔊 系統預設美式')}${vInfo.activeName ? ` · ${escapeHtml(vInfo.activeName)}` : ''}
+          </span>
+        </div>
+        <p class="text-xs text-slate-300 font-bold">
+          系統會自動優先挑選本機／瀏覽器最自然的神經網路母語聲線（如 Microsoft Natural、Apple Premium／Enhanced、Google US English），並支援<strong>戰鬥中連點兩次 🔊 自動慢速重唸</strong>！
+        </p>
+
+        <div class="grid grid-cols-3 gap-1.5">
+          ${styles.map((s) => `
+            <button type="button" data-voice-style="${s.id}" class="cube-3d rounded-xl border-2 px-2 py-2 text-left cursor-pointer transition-all ${
+              curStyle === s.id
+                ? 'border-amber-400 bg-amber-400/20 text-white'
+                : 'border-slate-700 bg-slate-900/80 text-slate-300 hover:border-slate-500'
+            }">
+              <div class="text-xs font-black leading-tight">${s.label}</div>
+              <div class="text-[10px] text-slate-400 font-bold mt-0.5">${s.desc}</div>
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="usVoiceSelect" class="flex-1 min-w-[200px] rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white font-bold">
+            ${voiceOptionsHtml}
+          </select>
+          <button id="testUsVoiceBtn" type="button" class="cube-3d px-3 py-2 rounded-xl bg-sky-400 border-b-4 border-sky-600 text-slate-950 text-xs font-black cursor-pointer">🔊 試聽自然母語</button>
+          <button id="testUsSlowBtn" type="button" class="cube-3d px-3 py-2 rounded-xl bg-emerald-400 border-b-4 border-emerald-600 text-slate-950 text-xs font-black cursor-pointer">🐢 試聽慢速重唸</button>
+        </div>
+
+        <div class="rounded-xl bg-slate-900/85 border border-slate-700/80 p-2.5 text-[11px] text-slate-300 font-bold space-y-1">
+          <div class="text-sky-300 font-black">💡 讓手機／電腦發音更像真實美國母語老師的小秘訣：</div>
+          <div>• <strong>iPhone / iPad</strong>：到「設定 → 輔助使用 → 語音內容 → 聲音 → 英文(美國)」免費下載 <strong>Ava (進階/Premium)</strong> 或 <strong>Zoe (Premium)</strong>，重新整理即自動套用！</div>
+          <div>• <strong>Android 手機</strong>：建議使用 Chrome 並於「系統設定 → 文字轉語音」選用 <strong>Google 語音服務</strong>（美式英語高音質）。</div>
+          <div>• <strong>電腦瀏覽器</strong>：使用 <strong>Microsoft Edge</strong> 或 <strong>Chrome</strong> 可自動啟用 <strong>Natural / Google US English</strong> 神經網路母語聲線。</div>
+        </div>
+      </div>`;
+  }
+
+  function bindVoicePanelEvents(rerenderFn) {
+    const voiceSelect = $('usVoiceSelect');
+    if (voiceSelect) {
+      voiceSelect.addEventListener('change', () => {
+        if (window.setPreferredUsVoice) window.setPreferredUsVoice(voiceSelect.value);
+        engine.unlockAudio();
+        window.speakEnglishWord('Welcome back! Let us practice dining room, butterfly, and schedule.');
+        if (typeof rerenderFn === 'function') rerenderFn();
+      });
+    }
+    modalBody.querySelectorAll('[data-voice-style]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const st = btn.getAttribute('data-voice-style');
+        if (window.setUsVoiceStyle) window.setUsVoiceStyle(st);
+        engine.unlockAudio();
+        window.speakEnglishWord('Good job! Dining room, butterfly, schedule.');
+        if (typeof rerenderFn === 'function') rerenderFn();
+      });
+    });
+    const testBtn = $('testUsVoiceBtn');
+    if (testBtn) {
+      testBtn.addEventListener('click', () => {
+        engine.unlockAudio();
+        window.speakEnglishWord('Welcome to CubeVocab Arena! Water, tomato, dining room, and schedule.');
+      });
+    }
+    const testSlowBtn = $('testUsSlowBtn');
+    if (testSlowBtn) {
+      testSlowBtn.addEventListener('click', () => {
+        engine.unlockAudio();
+        window.speakEnglishWord('dining room, butterfly, schedule', undefined, { slow: true });
+      });
+    }
+  }
+
+  function renderVoiceModal() {
+    const vInfo = (window.getUsVoiceInfo && window.getUsVoiceInfo()) || { supported: false, activeName: '', activeURI: '', activeTier: 'basic', activeBadge: '🔊 系統預設美式', style: 'natural', voices: [] };
+    modalBody.innerHTML = buildVoicePanelHtml(vInfo);
+    bindVoicePanelEvents(renderVoiceModal);
+  }
+
   function renderComplianceModal() {
     const curVer = window.CUBEVOCAB_VERSION || '2.4.0';
     const relDate = window.CUBEVOCAB_RELEASE_DATE || '';
-    const vInfo = (window.getUsVoiceInfo && window.getUsVoiceInfo()) || { supported: false, activeName: '', activeURI: '', voices: [] };
-    const voiceOptionsHtml = vInfo.voices.length
-      ? vInfo.voices.map((v) =>
-          `<option value="${escapeHtml(v.voiceURI)}" ${v.voiceURI === vInfo.activeURI ? 'selected' : ''}>${escapeHtml(v.name)} (${escapeHtml(v.lang)})${v.local ? ' · 本機' : ''}</option>`
-        ).join('')
-      : '<option value="">系統預設美式英語（en-US）</option>';
+    const vInfo = (window.getUsVoiceInfo && window.getUsVoiceInfo()) || { supported: false, activeName: '', activeURI: '', activeTier: 'basic', activeBadge: '🔊 系統預設美式', style: 'natural', voices: [] };
 
     modalBody.innerHTML = `
       <div class="space-y-3.5 text-xs sm:text-sm">
@@ -2953,19 +3051,7 @@
           </ul>
         </div>
 
-        <div class="rounded-2xl border-2 border-amber-400/50 bg-slate-950/85 p-3.5">
-          <h3 class="text-sm sm:text-base font-black text-amber-300 mb-1.5">🇺🇸 標準美式英語（en-US）本機發音設定</h3>
-          <p class="text-xs text-slate-300 font-bold mb-2">
-            系統已嚴格鎖定單一美式英語（en-US）聲線並排除英式／澳式／中式語音。您可在此試聽或切換本機可用的美式語音：
-          </p>
-          <div class="flex flex-wrap items-center gap-2">
-            <select id="usVoiceSelect" class="flex-1 min-w-[200px] rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white font-bold">
-              ${voiceOptionsHtml}
-            </select>
-            <button id="testUsVoiceBtn" type="button" class="cube-3d px-3.5 py-2 rounded-xl bg-sky-400 border-b-4 border-sky-600 text-slate-950 text-xs font-black cursor-pointer">🔊 試聽美式發音</button>
-          </div>
-          ${vInfo.voices.length === 0 ? '<p class="text-[11px] text-amber-300 font-bold mt-2">💡 若本裝置尚未安裝美式英文語音包，請至手機「設定 → 輔助使用／語言 → 文字轉語音」下載「英文（美國 en-US）」即可獲得最道地美式發音！</p>' : ''}
-        </div>
+        ${buildVoicePanelHtml(vInfo)}
 
         <div class="rounded-2xl border border-rose-500/40 bg-rose-950/15 p-3.5 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -2982,20 +3068,7 @@
         openModal('📋 版本更新紀錄（固定網址持續進版）', renderChangelogModal);
       });
     }
-    const voiceSelect = $('usVoiceSelect');
-    if (voiceSelect) {
-      voiceSelect.addEventListener('change', () => {
-        if (window.setPreferredUsVoice) window.setPreferredUsVoice(voiceSelect.value);
-        window.speakEnglishWord('schedule', 0.92);
-      });
-    }
-    const testBtn = $('testUsVoiceBtn');
-    if (testBtn) {
-      testBtn.addEventListener('click', () => {
-        engine.unlockAudio();
-        window.speakEnglishWord('Welcome to CubeVocab Arena! Water, tomato, schedule.', 0.92);
-      });
-    }
+    bindVoicePanelEvents(renderComplianceModal);
     const resetAllBtn = $('resetAllLocalDataBtn');
     if (resetAllBtn) {
       let armed = false;
@@ -3006,7 +3079,7 @@
           return;
         }
         try {
-          [STORAGE_KEY, 'cubevocab_us_voice_uri', 'cubevocab_seen_version', 'cubevocab_playtime_guard_v1'].forEach((k) => localStorage.removeItem(k));
+          [STORAGE_KEY, 'cubevocab_us_voice_uri', 'cubevocab_voice_style', 'cubevocab_seen_version', 'cubevocab_playtime_guard_v1'].forEach((k) => localStorage.removeItem(k));
           if (window.CubeVocabLeaderboard) window.CubeVocabLeaderboard.clearAll();
         } catch {}
         save = normalizeSave(defaultSave());
@@ -3035,6 +3108,9 @@
     openModal(`📖 完整 108 課綱國小～高中分課字庫（${totalW} 字・${totalL} 課）`, () => renderDexModal('all', '', 'all'));
   });
   $('openMistakesBtn').addEventListener('click', () => openModal('🧠 艾賓浩斯記憶曲線錯題本', renderMistakesModal));
+  if ($('openVoiceBtn')) {
+    $('openVoiceBtn').addEventListener('click', () => openModal('🎙️ 自然母語美式英語（en-US）發音設定', renderVoiceModal));
+  }
   if ($('openComplianceBtn')) {
     $('openComplianceBtn').addEventListener('click', () => openModal('🛡️ 資安隱私、原創版權與美式發音設定', renderComplianceModal));
   }

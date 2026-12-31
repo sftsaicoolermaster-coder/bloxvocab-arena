@@ -5,6 +5,11 @@ https://sftsaicoolermaster-coder.github.io/cubevocab-arena/
 
 ---
 
+## v2.10.0（2026-12-31）— 自然母語級美式發音引擎升級＋舊網址自動導向
+- 重寫美式英語（`en-US`）聲線品質評分引擎，改為**神經網路母語聲線優先**（Microsoft Ava/Andrew/Aria/Jenny Online Natural、Apple Ava/Zoe/Siri Premium/Enhanced、Google US English、Android Network Neural），並修復 `voiceschanged` 非同步載入與逾時判定，避免誤鎖定機械音。
+- 大廳新增「🎙️ 美式發音」快捷設定：支援「🎙️ 母語自然 (1.0x)／📘 教學標準 (0.92x)／🐢 慢速拼讀 (0.80x)」三段語速、聲線品質徽章、常見縮寫讀音優化（MRT/PE/TV/GPS）、裝置高音質語音啟用小秘訣，以及「戰鬥中連點兩次 🔊 自動慢速重唸」。
+- 透過個人主網域 GitHub Pages 建立舊網址自動轉址，點選舊連結也能無縫跳轉至 `https://sftsaicoolermaster-coder.github.io/cubevocab-arena/`。
+
 ## v2.9.1（2026-12-31）— 全專案與 GitHub 倉庫全面統一命名為 CubeVocab Arena
 - 將 GitHub 倉庫名稱、倉庫說明與 GitHub Pages 網址正式統一為 `cubevocab-arena`（`https://sftsaicoolermaster-coder.github.io/cubevocab-arena/`），徹底移除舊稱與任何第三方平台字樣。
 - 同步將全部程式碼內部全域物件、樣式名稱（`cube-3d`）、本機儲存鍵值與建置腳本統一改為 `CubeVocab` 命名。

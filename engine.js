@@ -1,23 +1,125 @@
 (function () {
   'use strict';
 
-  // ---------- Royalty-Free Single-Speaker Standard American English (en-US) Voice Engine ----------
-  // Uses 100% browser-native Web Speech API locked to Standard American English (en-US):
+  // ---------- Royalty-Free Natural Native American English (en-US) Voice Engine ----------
+  // Uses 100% browser-native Web Speech API strictly locked to Standard American English (en-US):
   // - Zero third-party audio hotlinks (no dictionary MP3 copyright risk)
-  // - Zero external network requests (works offline and on Taiwan TANet school Wi-Fi)
-  // - Strictly blocks non-US accents (UK/AU/IE/IN/ZA/Chinese/novelty voices)
+  // - Neural / Natural / Premium en-US voices always ranked ABOVE older robotic local voices
+  // - Dynamic voiceschanged auto-upgrade so asynchronously loaded neural voices take over cleanly
+  // - Supports natural native cadence (1.0x), teaching speed (0.92x), slow drill (0.80x), & tap-again slow repeat
   let cachedVoices = [];
   let lockedUsVoice = null;
   let preferredUsVoiceURI = '';
+  let voiceStyle = 'natural'; // 'natural' | 'clear' | 'slow'
   let activeUtterance = null;
   let speakSeq = 0;
+  let neuralFailCount = 0;
+  let lastSpokenWord = '';
+  let lastSpokenAt = 0;
+  let lastSpokenSlow = false;
 
   try {
     preferredUsVoiceURI = localStorage.getItem('cubevocab_us_voice_uri') || '';
+    const savedStyle = localStorage.getItem('cubevocab_voice_style');
+    if (savedStyle === 'natural' || savedStyle === 'clear' || savedStyle === 'slow') {
+      voiceStyle = savedStyle;
+    }
   } catch {}
 
-  const EXCLUDED_VOICE_RE = /zh|chinese|mandarin|cantonese|taiwan|espeak|zarvox|bells|boing|bubbles|cellos|good news|bad news|trinoids|whisper|wobble|albert|bahh|jester|organ|superstar|flo|grandma|grandpa|eddy|reed|rocko|sandy|shelley/i;
-  const NON_US_ACCENT_RE = /\b(gb|uk|au|nz|in|ie|za|british|australian|indian|scottish|irish|daniel|arthur|martha|serena|kate|oliver|stephanie|karen|lee|matilda|gordon|catherine|moira|tessa|rishi|veena|sangeeta|fiona|libby|sonia|ryan|hazel|george|susan)\b/i;
+  const EXCLUDED_VOICE_RE = /zh|chinese|mandarin|cantonese|taiwan|espeak|zarvox|bells|boing|bubbles|cellos|good news|bad news|trinoids|whisper|wobble|albert|bahh|jester|organ|superstar|flo|grandma|grandpa|eddy|reed|rocko|sandy|shelley|fred|junior|kathy|ralph|princess|agnes|bruce|vicki/i;
+  const NON_US_ACCENT_RE = /\b(gb|uk|au|nz|in|ie|za|british|australian|indian|scottish|irish|daniel|arthur|martha|serena|kate|oliver|karen|lee|matilda|gordon|catherine|moira|tessa|rishi|veena|sangeeta|fiona|libby|sonia|hazel|george|susan)\b/i;
+
+  const PRONUNCIATION_MAP = {
+    mrt: 'M R T',
+    pe: 'P E',
+    tv: 'T V',
+    cd: 'C D',
+    gps: 'G P S',
+    dna: 'D N A',
+    wifi: 'Wi-Fi',
+    'wi-fi': 'Wi-Fi'
+  };
+
+  function scoreAmericanVoice(v) {
+    if (!v) return 0;
+    const name = String(v.name || '');
+    const uri = String(v.voiceURI || '');
+    const full = `${name} ${uri}`;
+
+    // Tier 1: Ultra-natural Neural / Natural / Premium / Siri American voices (90-100)
+    if (/Microsoft (Ava|Andrew|Emma|Brian|Aria|Jenny|Guy|Ana|Steffan|Christopher|Michelle).*Natural/i.test(name)) {
+      if (/Ava|Andrew|Aria|Jenny/i.test(name)) return 100;
+      return 97;
+    }
+    if (/Microsoft .*Online.*Natural/i.test(name)) return 96;
+    if (/(Ava|Zoe|Samantha|Evan|Noelle|Nicky|Allison|Nathan|Aaron).*Premium/i.test(full)) return 99;
+    if (/\bSiri\b/i.test(name) && /Voice|United States|en[-_]US/i.test(full)) return 98;
+    if (/(Ava|Zoe|Samantha|Evan|Noelle|Nicky|Allison|Nathan|Aaron).*Enhanced/i.test(full)) return 96;
+    if (/en-us-x-(tpf|iob|iol|tpd|sfg)-network/i.test(full)) return 94;
+    if (/Google US English/i.test(name)) return 93;
+    if (/Natural|Neural|Premium|WaveNet|Studio/i.test(full)) return 91;
+
+    // Tier 2: High-definition modern local American voices (75-89)
+    if (/en-us-x-(tpf|iob|iol|tpd|sfg)-local/i.test(full)) return 87;
+    if (/Enhanced/i.test(full)) return 86;
+    if (/^(Ava|Zoe|Nicky|Allison|Evan|Noelle|Aaron)\b/i.test(name)) return 84;
+    if (/^(Samantha|Alex)\b/i.test(name)) return 80;
+    if (/Google.*English.*United States/i.test(name)) return 82;
+
+    // Tier 3: Older robotic local system voices (35-65) — strictly below neural/premium
+    if (/Microsoft (Zira|David|Mark|Eva)/i.test(name)) return 46;
+    if (/English.*United States/i.test(name)) return 55;
+    return v.localService ? 42 : 50;
+  }
+
+  function getVoiceTier(v) {
+    const sc = scoreAmericanVoice(v);
+    if (sc >= 90) return { tier: 'neural', badge: '🌟 母語級自然', score: sc };
+    if (sc >= 75) return { tier: 'hd', badge: '✨ 高清自然美式', score: sc };
+    return { tier: 'basic', badge: '🔊 系統標準美式', score: sc };
+  }
+
+  function getAmericanVoices() {
+    if (!cachedVoices.length && typeof window.speechSynthesis !== 'undefined') {
+      try {
+        const list = window.speechSynthesis.getVoices();
+        if (list && list.length) cachedVoices = list;
+      } catch {}
+    }
+    return cachedVoices
+      .filter((v) => {
+        const lang = String(v.lang || '').replace('_', '-');
+        const name = String(v.name || '');
+        if (EXCLUDED_VOICE_RE.test(name + ' ' + lang)) return false;
+        if (NON_US_ACCENT_RE.test(name) && !/^en-US\b/i.test(lang)) return false;
+        if (NON_US_ACCENT_RE.test(name) && /British|UK|Australian|Indian|Irish|Scottish/i.test(name)) return false;
+        return /^en-US\b/i.test(lang) || (/^en$/i.test(lang) && /united states|american|us english/i.test(name));
+      })
+      .sort((a, b) => scoreAmericanVoice(b) - scoreAmericanVoice(a));
+  }
+
+  function pickAmericanVoice(preferLocalOnly = false) {
+    const allUs = getAmericanVoices();
+    if (!preferLocalOnly && preferredUsVoiceURI) {
+      const pref = allUs.find((v) => v.voiceURI === preferredUsVoiceURI || v.name === preferredUsVoiceURI);
+      if (pref) {
+        lockedUsVoice = pref;
+        return pref;
+      }
+    }
+    const pool = preferLocalOnly ? allUs.filter((v) => v.localService) : allUs;
+    if (!pool.length) return null;
+
+    const best = pool[0]; // Already sorted highest native quality -> lowest
+    if (!preferLocalOnly) {
+      // Auto-upgrade lockedUsVoice whenever a higher-quality voice (e.g. Neural/Premium) becomes available!
+      if (!lockedUsVoice || scoreAmericanVoice(best) > scoreAmericanVoice(lockedUsVoice)) {
+        lockedUsVoice = best;
+      }
+      return lockedUsVoice;
+    }
+    return best;
+  }
 
   function refreshSpeechVoices() {
     if (typeof window.speechSynthesis === 'undefined') return;
@@ -25,7 +127,7 @@
       const list = window.speechSynthesis.getVoices();
       if (list && list.length) {
         cachedVoices = list;
-        if (!lockedUsVoice) pickAmericanVoice(false);
+        pickAmericanVoice(false);
       }
     } catch {}
   }
@@ -38,85 +140,46 @@
     }
   }
 
-  function getAmericanVoices() {
-    if (!cachedVoices.length && typeof window.speechSynthesis !== 'undefined') {
-      try {
-        const list = window.speechSynthesis.getVoices();
-        if (list && list.length) cachedVoices = list;
-      } catch {}
-    }
-    return cachedVoices.filter((v) => {
-      const lang = String(v.lang || '').replace('_', '-');
-      const name = String(v.name || '');
-      if (EXCLUDED_VOICE_RE.test(name + ' ' + lang)) return false;
-      if (NON_US_ACCENT_RE.test(name)) return false;
-      return /^en-US\b/i.test(lang) || (/^en$/i.test(lang) && /united states|american|us english/i.test(name));
-    });
-  }
-
-  function pickAmericanVoice(preferLocalOnly = false) {
-    const allUs = getAmericanVoices();
-    if (!preferLocalOnly && preferredUsVoiceURI) {
-      const pref = allUs.find((v) => v.voiceURI === preferredUsVoiceURI || v.name === preferredUsVoiceURI);
-      if (pref) {
-        lockedUsVoice = pref;
-        return pref;
-      }
-    }
-    if (!preferLocalOnly && lockedUsVoice) return lockedUsVoice;
-    const pool = preferLocalOnly ? allUs.filter((v) => v.localService) : allUs;
-    if (!pool.length) return null;
-
-    // Prefer crisp, natural single-speaker Standard American English (en-US) voices
-    const orderedPatterns = [
-      /(Samantha|Ava|Nicky|Allison|Alex|Aaron).*(Enhanced|Premium)/i,
-      /^Samantha\b/i,
-      /^Ava\b/i,
-      /^Nicky\b/i,
-      /^Allison\b/i,
-      /^Alex\b/i,
-      /^Aaron\b/i,
-      /Microsoft (Aria|Jenny|Guy|Ana).*Natural/i,
-      /Microsoft (Zira|David)/i,
-      /Google US English/i,
-      /English.*United States/i
-    ];
-    for (const pat of orderedPatterns) {
-      const localHit = pool.find((v) => v.localService && pat.test(v.name));
-      if (localHit) {
-        if (!preferLocalOnly) lockedUsVoice = localHit;
-        return localHit;
-      }
-    }
-    for (const pat of orderedPatterns) {
-      const hit = pool.find((v) => pat.test(v.name));
-      if (hit) {
-        if (!preferLocalOnly) lockedUsVoice = hit;
-        return hit;
-      }
-    }
-    const chosen = pool.find((v) => v.localService) || pool[0];
-    if (!preferLocalOnly) lockedUsVoice = chosen;
-    return chosen;
-  }
-
   window.getUsVoiceInfo = function () {
     refreshSpeechVoices();
     const list = getAmericanVoices();
     const active = pickAmericanVoice(false);
+    const activeMeta = active ? getVoiceTier(active) : { tier: 'basic', badge: '🔊 系統預設美式', score: 0 };
     return {
       supported: typeof window.speechSynthesis !== 'undefined',
       activeName: active ? active.name : '',
       activeURI: active ? active.voiceURI : '',
-      voices: list.map((v) => ({ name: v.name, lang: v.lang, voiceURI: v.voiceURI, local: !!v.localService }))
+      activeTier: activeMeta.tier,
+      activeBadge: activeMeta.badge,
+      style: voiceStyle,
+      voices: list.map((v) => {
+        const meta = getVoiceTier(v);
+        return {
+          name: v.name,
+          lang: v.lang,
+          voiceURI: v.voiceURI,
+          local: !!v.localService,
+          tier: meta.tier,
+          badge: meta.badge,
+          score: meta.score
+        };
+      })
     };
   };
 
   window.setPreferredUsVoice = function (voiceURI) {
     preferredUsVoiceURI = String(voiceURI || '');
     lockedUsVoice = null;
+    neuralFailCount = 0;
     try { localStorage.setItem('cubevocab_us_voice_uri', preferredUsVoiceURI); } catch {}
     return pickAmericanVoice(false);
+  };
+
+  window.setUsVoiceStyle = function (style) {
+    if (style !== 'natural' && style !== 'clear' && style !== 'slow') return voiceStyle;
+    voiceStyle = style;
+    try { localStorage.setItem('cubevocab_voice_style', voiceStyle); } catch {}
+    return voiceStyle;
   };
 
   window.unlockVoiceAudio = function () {
@@ -128,15 +191,47 @@
     }
   };
 
-  // Synchronous strict Standard American English (en-US) speech with automatic stuck-TTS recovery
-  window.speakEnglishWord = function (text, rate = 0.92) {
+  function normalizeSpokenText(raw) {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) return '';
+    const lower = trimmed.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(PRONUNCIATION_MAP, lower)) {
+      return PRONUNCIATION_MAP[lower];
+    }
+    return trimmed;
+  }
+
+  function resolveNativeRate(requestedRate, voiceObj, forceSlow) {
+    if (forceSlow) return 0.78;
+    const isNeural = voiceObj ? scoreAmericanVoice(voiceObj) >= 90 : false;
+    if (voiceStyle === 'slow') return isNeural ? 0.82 : 0.80;
+    if (voiceStyle === 'clear') return isNeural ? 0.93 : 0.89;
+    // 'natural' native American cadence: neural voices sound most human at 0.98-1.00x!
+    if (typeof requestedRate === 'number' && requestedRate < 0.85) return requestedRate;
+    return isNeural ? 0.99 : 0.94;
+  }
+
+  // Synchronous natural Standard American English (en-US) speech with neural-friendly warm-up & smart tap-again slow repeat
+  window.speakEnglishWord = function (text, rate, opts) {
     if (!text) return;
-    const clean = String(text).trim();
+    const clean = normalizeSpokenText(text);
     if (!clean) return;
     if (typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return;
 
+    const options = opts && typeof opts === 'object' ? opts : {};
+    const now = Date.now();
+    let forceSlow = Boolean(options.slow);
+    // Tap-again slow repeat: tapping speaker on the SAME word within 3s repeats slowly like a native teacher!
+    if (options.toggleSlowOnRepeat) {
+      if (lastSpokenWord === clean.toLowerCase() && (now - lastSpokenAt) < 3200 && !lastSpokenSlow) {
+        forceSlow = true;
+      }
+      lastSpokenWord = clean.toLowerCase();
+      lastSpokenAt = now;
+      lastSpokenSlow = forceSlow;
+    }
+
     const mySeq = ++speakSeq;
-    const safeRate = Math.max(0.8, Math.min(1.04, rate));
 
     const speakAttempt = (voiceObj, allowRecovery) => {
       if (mySeq !== speakSeq) return;
@@ -149,13 +244,19 @@
         settled = true;
         clearTimeout(watchdog);
         if (!allowRecovery) return;
+        if (voiceObj && !voiceObj.localService) {
+          neuralFailCount++;
+        }
         try {
           window.speechSynthesis.cancel();
           if (window.speechSynthesis.paused) window.speechSynthesis.resume();
         } catch {}
         const localUs = pickAmericanVoice(true);
         if (localUs && localUs !== voiceObj) {
-          lockedUsVoice = localUs;
+          // Only permanently downgrade after 2 consecutive online neural failures (don't kill on 1st cold start!)
+          if (neuralFailCount >= 2 && !preferredUsVoiceURI) {
+            lockedUsVoice = localUs;
+          }
           speakAttempt(localUs, false);
         } else if (voiceObj) {
           speakAttempt(null, false);
@@ -165,7 +266,7 @@
       try {
         const utter = new SpeechSynthesisUtterance(clean);
         utter.lang = 'en-US';
-        utter.rate = safeRate;
+        utter.rate = resolveNativeRate(rate, voiceObj, forceSlow);
         utter.pitch = 1.0;
         utter.volume = 1.0;
         if (voiceObj) utter.voice = voiceObj;
@@ -173,6 +274,7 @@
 
         utter.onstart = () => {
           started = true;
+          neuralFailCount = 0;
           clearTimeout(watchdog);
         };
         utter.onend = () => {
@@ -198,11 +300,13 @@
         }
         window.speechSynthesis.speak(utter);
 
+        // Generous 1850ms warm-up for online neural voices (Edge Natural / Google US English / Android network)
+        const timeoutMs = (voiceObj && !voiceObj.localService) ? 1850 : 950;
         watchdog = setTimeout(() => {
           if (!started && !settled && mySeq === speakSeq) {
             triggerRecovery();
           }
-        }, 750);
+        }, timeoutMs);
       } catch {
         triggerRecovery();
       }
@@ -951,7 +1055,7 @@
 
     replayTargetAudio() {
       if (this.state.targetWord) {
-        window.speakEnglishWord(this.state.targetWord.w, this.state.targetWord.grade === 'elem' ? 0.9 : 0.94);
+        window.speakEnglishWord(this.state.targetWord.w, undefined, { toggleSlowOnRepeat: true });
       }
     }
 
