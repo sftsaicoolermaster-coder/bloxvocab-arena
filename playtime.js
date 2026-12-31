@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'bloxvocab_playtime_guard_v1';
+  const STORAGE_KEY = 'cubevocab_playtime_guard_v1';
   const SESSION_LIMIT_SEC = 15 * 60; // 15 minutes continuous play before mandatory rest
   const REST_DURATION_SEC = 5 * 60;  // 5 minutes mandatory eye-care rest
   const DAILY_LIMIT_SEC = 30 * 60;   // 30 minutes maximum total play per calendar day
@@ -173,7 +173,7 @@
     return getStatus(now);
   }
 
-  window.BloxPlaytimeGuard = {
+  window.CubePlaytimeGuard = {
     SESSION_LIMIT_SEC,
     REST_DURATION_SEC,
     DAILY_LIMIT_SEC,

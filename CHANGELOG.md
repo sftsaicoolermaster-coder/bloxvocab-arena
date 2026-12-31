@@ -1,9 +1,13 @@
 # 更新紀錄（CHANGELOG）
 
 固定遊玩網址（所有版本皆於原網址原地更新，玩家存檔自動保留）：  
-https://sftsaicoolermaster-coder.github.io/bloxvocab-arena/
+https://sftsaicoolermaster-coder.github.io/cubevocab-arena/
 
 ---
+
+## v2.9.1（2026-12-31）— 全專案與 GitHub 倉庫全面統一命名為 CubeVocab Arena
+- 將 GitHub 倉庫名稱、倉庫說明與 GitHub Pages 網址正式統一為 `cubevocab-arena`（`https://sftsaicoolermaster-coder.github.io/cubevocab-arena/`），徹底移除舊稱與任何第三方平台字樣。
+- 同步將全部程式碼內部全域物件、樣式名稱（`cube-3d`）、本機儲存鍵值與建置腳本統一改為 `CubeVocab` 命名。
 
 ## v2.9.0（2026-12-30）— 100% 離線本機積分排行榜（結束選填暱稱）
 - 新增「🏆 本機積分排行榜」：每局結束時於結算畫面自由選擇是否輸入暱稱登錄戰績（留空可直接跳過繼續玩，免註冊、免登入、不上傳雲端）。

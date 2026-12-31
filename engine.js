@@ -544,7 +544,7 @@
       accessory: 'headphones', accColor: '#22d3ee', face: 'chill', emblem: '🎮'
     },
     {
-      style: 'ninja_blox',
+      style: 'ninja_cube',
       head: '#fef08a', torso: '#0f172a', arms: '#1e293b', sleeves: '#0f172a', legs: '#0f172a', shoes: '#b91c1c',
       accessory: 'headband', accColor: '#ef4444', face: 'determined', emblem: '⚔'
     },
@@ -561,7 +561,7 @@
     accessory: 'dominus', accColor: '#facc15', face: 'boss', emblem: '👑'
   };
 
-  class BloxArenaEngine {
+  class CubeArenaEngine {
     constructor(canvas, callbacks) {
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d');
@@ -603,7 +603,7 @@
       this.lookStartY = 0;
       this.lookStartTime = 0;
 
-      this.weapon = (window.BLOX_WEAPONS && window.BLOX_WEAPONS[0]) || {
+      this.weapon = (window.CUBE_WEAPONS && window.CUBE_WEAPONS[0]) || {
         id: 'glock_tactical', name: '戰術九號手槍', type: 'pistol', isMelee: false,
         damage: 1, fireRate: 210, moveBoost: 1.0, pellets: 1, scopeStyle: 'iron',
         soundProfile: 'pistol', bodyColor: '#334155', secondaryColor: '#1e293b',
@@ -1103,7 +1103,7 @@
     }
 
     getCandidatePool() {
-      const bank = window.BLOX_VOCAB_BANK || [];
+      const bank = window.CUBE_VOCAB_BANK || [];
       const custom = (this.cb.getCustomWords && this.cb.getCustomWords()) || [];
       const combined = [...custom, ...bank];
       const resolveScene = (item) => (window.resolveSceneForWord ? window.resolveSceneForWord(item) : (item.scene || 'campus'));
@@ -1168,7 +1168,7 @@
     }
 
     pickDistractors(target, count) {
-      const bank = window.BLOX_VOCAB_BANK || [];
+      const bank = window.CUBE_VOCAB_BANK || [];
       const custom = (this.cb.getCustomWords && this.cb.getCustomWords()) || [];
       const resolveScene = (item) => (window.resolveSceneForWord ? window.resolveSceneForWord(item) : (item.scene || 'campus'));
       const targetScene = resolveScene(target);
@@ -3229,5 +3229,5 @@
     }
   }
 
-  window.BloxArenaEngine = BloxArenaEngine;
+  window.CubeArenaEngine = CubeArenaEngine;
 })();

@@ -2,10 +2,19 @@
   'use strict';
 
   // Single source of truth for CubeVocab Arena semantic versioning (fixed URL, in-place upgrades)
-  window.CUBEVOCAB_VERSION = '2.9.0';
+  window.CUBEVOCAB_VERSION = '2.9.1';
   window.CUBEVOCAB_RELEASE_DATE = '2026-12-31';
 
   window.CUBEVOCAB_CHANGELOG = [
+    {
+      version: '2.9.1',
+      date: '2026-12-31',
+      title: '全專案與 GitHub 倉庫全面統一命名為 CubeVocab Arena',
+      items: [
+        '將 GitHub 倉庫名稱、簡介與網址正式統一更名為 cubevocab-arena（原網址自動導向），徹底清除所有舊稱與非原創字樣',
+        '全面統一全站程式變數、樣式類別（cube-3d）、本機儲存鍵名與說明文件為 CubeVocab 命名規範'
+      ]
+    },
     {
       version: '2.9.0',
       date: '2026-12-30',

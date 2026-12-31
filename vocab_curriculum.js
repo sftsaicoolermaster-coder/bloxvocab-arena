@@ -2,7 +2,7 @@
   'use strict';
 
   // 108 Curriculum Elementary / Junior High / Senior High & Graded Reader Vocabulary Metadata (100% original sentences)
-  window.BLOX_VOCAB_BOOKS = {
+  window.CUBE_VOCAB_BOOKS = {
     // 國小 1–6 年級（教育部 108 課綱通用核心字彙）
     ty_e12: { label: '國小 1–2 年級（108 課綱低年級核心字）', grade: 'elem' },
     ty_e3:  { label: '國小 3 年級（108 課綱通用核心字）', grade: 'elem' },
@@ -52,8 +52,8 @@
     adj_adv_hs: 'ty_h3'
   };
 
-  if (Array.isArray(window.BLOX_VOCAB_BANK)) {
-    for (const item of window.BLOX_VOCAB_BANK) {
+  if (Array.isArray(window.CUBE_VOCAB_BANK)) {
+    for (const item of window.CUBE_VOCAB_BANK) {
       if (!item.book) item.book = TOPIC_TO_DEFAULT_BOOK[item.topic] || (item.grade === 'elem' ? 'ty_e4' : item.grade === 'jh' ? 'ty_j8' : 'ty_h2');
     }
   }
@@ -461,13 +461,13 @@
     { w: 'viability', zh: '可行性；生存能力', pos: 'n.', ipa: '/ˌvaɪ.əˈbɪl.ə.t̬i/', grade: 'hs', book: 'ty_h3', ex: 'Engineers tested the ___ of offshore wind farms.' }
   ];
 
-  if (Array.isArray(window.BLOX_VOCAB_BANK)) {
-    const seen = new Set(window.BLOX_VOCAB_BANK.map((x) => x.w.toLowerCase()));
+  if (Array.isArray(window.CUBE_VOCAB_BANK)) {
+    const seen = new Set(window.CUBE_VOCAB_BANK.map((x) => x.w.toLowerCase()));
     for (const item of EXTRA_WORDS) {
       const key = item.w.toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
-      window.BLOX_VOCAB_BANK.push(Object.assign({ topic: item.book }, item));
+      window.CUBE_VOCAB_BANK.push(Object.assign({ topic: item.book }, item));
     }
   }
 })();

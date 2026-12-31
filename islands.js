@@ -104,7 +104,7 @@
   }
 
   function getZoneLessonIds(bookId) {
-    const map = window.BLOX_BOOK_TO_LESSONS || {};
+    const map = window.CUBE_BOOK_TO_LESSONS || {};
     return Array.isArray(map[bookId]) ? map[bookId].slice() : [];
   }
 
@@ -226,7 +226,7 @@
       milestones: []
     };
     if (!lessonId || !res || !res.victory || res.isEndless) return result;
-    const lessonsMap = window.BLOX_VOCAB_LESSONS || {};
+    const lessonsMap = window.CUBE_VOCAB_LESSONS || {};
     if (!lessonsMap[lessonId]) return result;
 
     const prev = getLessonProgress(save, lessonId);

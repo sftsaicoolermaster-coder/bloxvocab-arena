@@ -441,8 +441,8 @@
   }
 
   // Enrich every built-in word with its exact lesson scene ID
-  if (Array.isArray(window.BLOX_VOCAB_BANK)) {
-    for (const item of window.BLOX_VOCAB_BANK) {
+  if (Array.isArray(window.CUBE_VOCAB_BANK)) {
+    for (const item of window.CUBE_VOCAB_BANK) {
       item.scene = resolveSceneForWord(item);
     }
   }

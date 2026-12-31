@@ -1,4 +1,4 @@
-window.BLOX_VOCAB_TOPICS = {
+window.CUBE_VOCAB_TOPICS = {
   // Elementary (國小 3~6 年級核心單字)
   animals: { label: '動物樂園', grade: 'elem' },
   food: { label: '美味食物', grade: 'elem' },
@@ -24,7 +24,7 @@ window.BLOX_VOCAB_TOPICS = {
   adj_adv_hs: { label: '學測形副', grade: 'hs' }
 };
 
-window.BLOX_VOCAB_BANK = [
+window.CUBE_VOCAB_BANK = [
   // ===== ELEMENTARY: ANIMALS (15) =====
   { w: 'elephant', zh: '大象', pos: 'n.', ipa: '/ˈel.ɪ.fənt/', grade: 'elem', topic: 'animals', ex: 'An ___ has big ears and a long trunk.' },
   { w: 'giraffe', zh: '長頸鹿', pos: 'n.', ipa: '/dʒəˈræf/', grade: 'elem', topic: 'animals', ex: 'The tall ___ can eat leaves from high trees.' },

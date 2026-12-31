@@ -211,7 +211,7 @@
       </svg>`;
   }
 
-  window.BloxEbbinghaus = {
+  window.CubeEbbinghaus = {
     STAGES,
     MAX_STAGE,
     ensureStore,

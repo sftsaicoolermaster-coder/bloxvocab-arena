@@ -337,7 +337,7 @@
   function lookupLocalEntry(word) {
     const clean = String(word || '').trim().toLowerCase().replace(/\s+/g, ' ');
     if (!clean) return null;
-    const bank = window.BLOX_VOCAB_BANK || [];
+    const bank = window.CUBE_VOCAB_BANK || [];
     const exact = bank.find((b) => b.w.toLowerCase() === clean);
     if (exact) {
       return { w: exact.w, zh: exact.zh, pos: exact.pos, ipa: exact.ipa, ex: exact.ex };
@@ -897,7 +897,7 @@
     return c.toDataURL('image/png');
   }
 
-  window.BloxParentOCR = {
+  window.CubeParentOCR = {
     recognizeWorksheetPhoto,
     recognizeWorksheetPhotos,
     extractAndEnrichWords,

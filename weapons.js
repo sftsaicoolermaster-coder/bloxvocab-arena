@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  window.BLOX_WEAPON_CATEGORIES = [
+  window.CUBE_WEAPON_CATEGORIES = [
     { id: 'all', label: '全部武器' },
     { id: 'melee', label: '🔪 小刀欄位' },
     { id: 'sidearm', label: '🔫 手槍衝鋒' },
@@ -10,7 +10,7 @@
   ];
 
   // 32 original voxel tactical weapons (22 blasters/rifles + 10 melee blades)
-  window.BLOX_WEAPONS = [
+  window.CUBE_WEAPONS = [
     {
       id: 'glock_tactical',
       name: '戰術九號手槍',
@@ -814,7 +814,7 @@
   ];
 
   // Keep Armory sorted by cost ascending (free starter gun & knife always first!)
-  window.BLOX_WEAPONS.sort((a, b) => a.cost - b.cost);
+  window.CUBE_WEAPONS.sort((a, b) => a.cost - b.cost);
 
   // High-detail realistic SVG illustrations for the Shop Armory cards
   window.renderWeaponSVG = function (wp) {

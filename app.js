@@ -2,7 +2,6 @@
   'use strict';
 
   const STORAGE_KEY = 'cubevocab_arena_v5';
-  const LEGACY_KEYS = ['bloxvocab_arena_kids_v4', 'bloxvocab_arena_kids_v3', 'bloxvocab_arena_kids_v2'];
   const RANKS = ['新手積木兵', '單字見習生', '積木神射手', '英文突擊隊長', '黃金單字王', '傳說積木大師'];
 
   function escapeHtml(str) {
@@ -62,7 +61,7 @@
   });
 
   function getWeaponById(id) {
-    return window.BLOX_WEAPONS.find((w) => w.id === id) || null;
+    return window.CUBE_WEAPONS.find((w) => w.id === id) || null;
   }
 
   function normalizeSave(rawObj) {
@@ -83,7 +82,7 @@
       parsed.equippedKnife = 'starter_knife';
     }
     if (parsed.activeSlot !== 'gun' && parsed.activeSlot !== 'knife') parsed.activeSlot = 'gun';
-    window.BloxEbbinghaus.ensureStore(parsed);
+    window.CubeEbbinghaus.ensureStore(parsed);
     if (window.CubeVocabIslands) window.CubeVocabIslands.ensureStore(parsed);
     return parsed;
   }
@@ -92,30 +91,6 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) return normalizeSave(JSON.parse(raw));
-      for (const oldKey of LEGACY_KEYS) {
-        const oldRaw = localStorage.getItem(oldKey);
-        if (oldRaw) {
-          const old = JSON.parse(oldRaw);
-          if (oldKey === 'bloxvocab_arena_kids_v4') {
-            return normalizeSave(old);
-          }
-          const migrated = defaultSave();
-          migrated.points = typeof old.points === 'number' ? old.points : Math.max(200, (old.coins || 0) * 5);
-          migrated.xp = old.xp || 0;
-          migrated.stageNumber = old.stageNumber || 1;
-          migrated.mastered = old.mastered || {};
-          migrated.mistakes = old.mistakes || {};
-          migrated.bestScore = old.bestScore || 0;
-          if (Array.isArray(old.unlockedWeapons)) {
-            for (const wid of old.unlockedWeapons) {
-              if (getWeaponById(wid) && !migrated.unlockedWeapons.includes(wid)) {
-                migrated.unlockedWeapons.push(wid);
-              }
-            }
-          }
-          return normalizeSave(migrated);
-        }
-      }
       return normalizeSave(defaultSave());
     } catch {
       return normalizeSave(defaultSave());
@@ -195,7 +170,7 @@
     const key = String(wordStr || '').trim().toLowerCase();
     const masteredCount = (save.mastered && (save.mastered[wordStr] || save.mastered[key])) || 0;
     const ebbRec = (save.ebbinghaus && (save.ebbinghaus[key] || save.ebbinghaus[wordStr])) || null;
-    const inActiveMistake = ebbRec && (ebbRec.stage || 0) < window.BloxEbbinghaus.MAX_STAGE;
+    const inActiveMistake = ebbRec && (ebbRec.stage || 0) < window.CubeEbbinghaus.MAX_STAGE;
 
     if (inActiveMistake && (ebbRec.stage || 0) <= 1) {
       return {
@@ -233,7 +208,7 @@
         masteredCount
       };
     }
-    if (masteredCount <= 4 && !(ebbRec && (ebbRec.stage || 0) >= window.BloxEbbinghaus.MAX_STAGE)) {
+    if (masteredCount <= 4 && !(ebbRec && (ebbRec.stage || 0) >= window.CubeEbbinghaus.MAX_STAGE)) {
       return {
         key: 'familiar',
         badge: '⚡熟字加速 1.2x',
@@ -258,8 +233,8 @@
   }
   window.getWordFamiliarity = getWordFamiliarity;
 
-  const engine = new window.BloxArenaEngine(canvas, {
-    getMistakeWords: () => window.BloxEbbinghaus.getDrillWords(save, drillIncludeScheduled),
+  const engine = new window.CubeArenaEngine(canvas, {
+    getMistakeWords: () => window.CubeEbbinghaus.getDrillWords(save, drillIncludeScheduled),
     getCustomWords: () => save.customWords || [],
     getWordFamiliarity: (w) => getWordFamiliarity(w),
     onSceneChange: (sc) => {
@@ -298,7 +273,7 @@
         save.totalCorrect += 1;
         save.points += res.points;
         save.mastered[res.target.w] = (save.mastered[res.target.w] || 0) + 1;
-        const ebb = window.BloxEbbinghaus.recordCorrect(save, res.target.w, selectedMode === 'mistakes');
+        const ebb = window.CubeEbbinghaus.recordCorrect(save, res.target.w, selectedMode === 'mistakes');
         if (ebb && ebb.graduated) {
           showFeedback(true, `🏆 艾賓浩斯曲線永久記住「${res.target.w}」！(+${res.points} 積分)`);
         } else if (ebb && ebb.advanced) {
@@ -307,7 +282,7 @@
           showFeedback(true, `🎉 答對了！${res.target.w} = ${res.target.zh}  (+${res.points} 積分 🏆)`);
         }
       } else {
-        window.BloxEbbinghaus.recordWrong(save, res.target.w);
+        window.CubeEbbinghaus.recordWrong(save, res.target.w);
         showFeedback(false, `🧠 「${res.target.w}」已排入艾賓浩斯記憶曲線！剛才射到 ${res.shot.w}（${res.shot.zh}）喔～`);
       }
       persistSave();
@@ -317,8 +292,8 @@
   });
 
   function syncEquippedSlots() {
-    const gun = getWeaponById(save.equippedGun) || window.BLOX_WEAPONS.find((w) => w.slot === 'gun') || window.BLOX_WEAPONS[0];
-    const knife = getWeaponById(save.equippedKnife) || window.BLOX_WEAPONS.find((w) => w.slot === 'knife') || window.BLOX_WEAPONS[1];
+    const gun = getWeaponById(save.equippedGun) || window.CUBE_WEAPONS.find((w) => w.slot === 'gun') || window.CUBE_WEAPONS[0];
+    const knife = getWeaponById(save.equippedKnife) || window.CUBE_WEAPONS.find((w) => w.slot === 'knife') || window.CUBE_WEAPONS[1];
     const activeWp = save.activeSlot === 'knife' ? knife : gun;
 
     engine.setWeapon(activeWp);
@@ -373,8 +348,8 @@
     if (playSfx && (changed || forceNotify)) {
       engine.unlockAudio();
       const wp = slot === 'knife'
-        ? (getWeaponById(save.equippedKnife) || window.BLOX_WEAPONS.find((w) => w.slot === 'knife'))
-        : (getWeaponById(save.equippedGun) || window.BLOX_WEAPONS.find((w) => w.slot === 'gun'));
+        ? (getWeaponById(save.equippedKnife) || window.CUBE_WEAPONS.find((w) => w.slot === 'knife'))
+        : (getWeaponById(save.equippedGun) || window.CUBE_WEAPONS.find((w) => w.slot === 'gun'));
       if (wp) {
         engine.sfx.playWeapon(wp.isMelee ? wp.soundProfile : 'pistol');
         showFeedback(true, slot === 'knife' ? `🔪 已切換手持小刀：${wp.name}（走近按 ⚔️ 貼身斬擊！）` : `🔫 已切換手持槍枝：${wp.name}`);
@@ -430,8 +405,8 @@
       eb.classList.toggle('hidden', bestWave <= 0);
     }
 
-    const bankAll = window.BLOX_VOCAB_BANK || [];
-    const lessonsAll = window.BLOX_VOCAB_LESSONS || {};
+    const bankAll = window.CUBE_VOCAB_BANK || [];
+    const lessonsAll = window.CUBE_VOCAB_LESSONS || {};
     const elemCnt = bankAll.filter((w) => w.grade === 'elem').length;
     const jhCnt = bankAll.filter((w) => w.grade === 'jh').length;
     const hsCnt = bankAll.filter((w) => w.grade === 'hs').length;
@@ -454,7 +429,7 @@
       customBadge.textContent = customLen > 0 ? `已存 ${customLen} 字・點此管理` : '點此拍照匯入出題';
     }
 
-    const ebbSum = window.BloxEbbinghaus.getSummary(save);
+    const ebbSum = window.CubeEbbinghaus.getSummary(save);
     const badgeCount = ebbSum.due.length > 0 ? ebbSum.due.length : ebbSum.active.length;
     $('mistakeBadge').textContent = String(badgeCount);
     $('mistakeBadge').classList.toggle('hidden', badgeCount === 0);
@@ -577,7 +552,7 @@
 
   function detectActiveSingleLesson() {
     if (activeIslandLessonId) return activeIslandLessonId;
-    const lessonsMap = window.BLOX_VOCAB_LESSONS || {};
+    const lessonsMap = window.CUBE_VOCAB_LESSONS || {};
     if (Array.isArray(selectedBooks) && selectedBooks.length === 1 && lessonsMap[selectedBooks[0]]) {
       return selectedBooks[0];
     }
@@ -603,7 +578,7 @@
     if (res.victory) save.stageNumber = Math.max(save.stageNumber, res.stageNumber + 1);
 
     const clearedLessonId = detectActiveSingleLesson();
-    const lessonsMap = window.BLOX_VOCAB_LESSONS || {};
+    const lessonsMap = window.CUBE_VOCAB_LESSONS || {};
     const clearedLessonMeta = clearedLessonId ? lessonsMap[clearedLessonId] : null;
     let islandRec = { recorded: false, bonusPoints: 0, milestones: [] };
     victoryNextLessonId = null;
@@ -691,7 +666,7 @@
 
     $('victoryWordChips').innerHTML = res.stageWords.length
       ? res.stageWords.map((w) => `
-          <button data-speak="${escapeHtml(w.w)}" class="rbx-3d px-3 py-1.5 rounded-xl bg-slate-800 border-2 border-slate-600 text-xs font-black text-white hover:border-sky-400 cursor-pointer flex items-center gap-1.5">
+          <button data-speak="${escapeHtml(w.w)}" class="cube-3d px-3 py-1.5 rounded-xl bg-slate-800 border-2 border-slate-600 text-xs font-black text-white hover:border-sky-400 cursor-pointer flex items-center gap-1.5">
             <span>🔊</span><span>${escapeHtml(w.w)}</span><span class="text-sky-300">${escapeHtml(w.zh || '')}</span>
           </button>
         `).join('')
@@ -755,7 +730,7 @@
   };
 
   function getWorldPresetBooks(worldId) {
-    const books = window.BLOX_VOCAB_BOOKS || {};
+    const books = window.CUBE_VOCAB_BOOKS || {};
     if (worldId === 'custom') return ['custom'];
     if (worldId === 'all') return Object.keys(books);
     return Object.entries(books).filter(([, m]) => m.grade === worldId).map(([id]) => id);
@@ -766,7 +741,7 @@
   }
 
   function countWordsForBooks(bookIds) {
-    const bank = window.BLOX_VOCAB_BANK || [];
+    const bank = window.CUBE_VOCAB_BANK || [];
     const custom = save.customWords || [];
     const set = new Set(bookIds || []);
     const seen = new Set();
@@ -781,7 +756,7 @@
 
   function formatScopeItemName(id) {
     if (BOOK_SHORT_NAMES[id]) return BOOK_SHORT_NAMES[id];
-    const lessons = window.BLOX_VOCAB_LESSONS || {};
+    const lessons = window.CUBE_VOCAB_LESSONS || {};
     if (lessons[id]) return lessons[id].shortLabel || lessons[id].label;
     return id;
   }
@@ -843,10 +818,10 @@
   }
 
   function renderBookPickerModal() {
-    const bank = window.BLOX_VOCAB_BANK || [];
-    const books = window.BLOX_VOCAB_BOOKS || {};
-    const lessonsMap = window.BLOX_VOCAB_LESSONS || {};
-    const bookToLessons = window.BLOX_BOOK_TO_LESSONS || {};
+    const bank = window.CUBE_VOCAB_BANK || [];
+    const books = window.CUBE_VOCAB_BOOKS || {};
+    const lessonsMap = window.CUBE_VOCAB_LESSONS || {};
+    const bookToLessons = window.CUBE_BOOK_TO_LESSONS || {};
     const customLen = (save.customWords || []).length;
     const draft = new Set(selectedBooks);
     let activeTab = selectedWorld === 'jh' ? 'ty_jh' : selectedWorld === 'hs' ? 'ty_hs' : 'all';
@@ -924,7 +899,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <button id="pickerClearBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-300 text-xs font-black cursor-pointer">清空</button>
               <button id="pickerSelectAllBtn" class="px-2.5 py-1.5 rounded-xl bg-sky-500/25 border border-sky-400/60 text-sky-200 text-xs font-black cursor-pointer">全選全部</button>
-              <button id="pickerApplyBtn" class="rbx-3d px-4 py-1.5 rounded-xl bg-gradient-to-b from-lime-400 to-emerald-500 border-b-4 border-emerald-700 text-slate-950 text-xs sm:text-sm font-black cursor-pointer shadow-lg">✅ 套用此出題範圍</button>
+              <button id="pickerApplyBtn" class="cube-3d px-4 py-1.5 rounded-xl bg-gradient-to-b from-lime-400 to-emerald-500 border-b-4 border-emerald-700 text-slate-950 text-xs sm:text-sm font-black cursor-pointer shadow-lg">✅ 套用此出題範圍</button>
             </div>
           </div>
           <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
@@ -1107,7 +1082,7 @@
     : 'auto';
 
   function getActiveBookWords() {
-    const bank = window.BLOX_VOCAB_BANK || [];
+    const bank = window.CUBE_VOCAB_BANK || [];
     const custom = save.customWords || [];
     const set = new Set(selectedBooks || []);
     const out = [];
@@ -1131,11 +1106,11 @@
     if (!openScenePickerBtn) return;
     if (selectedScene === 'auto') {
       openScenePickerBtn.textContent = '🗺️ 自動場景';
-      openScenePickerBtn.className = 'rbx-3d shrink-0 px-2 py-1 rounded-lg bg-emerald-400 border-b-2 border-emerald-600 text-slate-950 text-[11px] sm:text-xs font-black cursor-pointer whitespace-nowrap';
+      openScenePickerBtn.className = 'cube-3d shrink-0 px-2 py-1 rounded-lg bg-emerald-400 border-b-2 border-emerald-600 text-slate-950 text-[11px] sm:text-xs font-black cursor-pointer whitespace-nowrap';
     } else {
       const sc = window.getSceneById ? window.getSceneById(selectedScene) : null;
       openScenePickerBtn.textContent = sc ? `${sc.icon} ${sc.name.slice(0, 4)}` : '🗺️ 課程場景';
-      openScenePickerBtn.className = 'rbx-3d shrink-0 px-2 py-1 rounded-lg bg-amber-400 border-b-2 border-amber-600 text-slate-950 text-[11px] sm:text-xs font-black cursor-pointer whitespace-nowrap';
+      openScenePickerBtn.className = 'cube-3d shrink-0 px-2 py-1 rounded-lg bg-amber-400 border-b-2 border-amber-600 text-slate-950 text-[11px] sm:text-xs font-black cursor-pointer whitespace-nowrap';
     }
   }
 
@@ -1159,7 +1134,7 @@
 
   function renderScenePickerModal() {
     const coreScenes = window.CUBEVOCAB_CORE_SCENES || [];
-    const bank = window.BLOX_VOCAB_BANK || [];
+    const bank = window.CUBE_VOCAB_BANK || [];
     const activeWords = getActiveBookWords();
     const resolveScene = (item) => (window.resolveSceneForWord ? window.resolveSceneForWord(item) : (item.scene || 'campus'));
 
@@ -1424,8 +1399,8 @@
   turnRightBtn.addEventListener('click', () => engine.nudgeCameraTowardBots(1));
 
   function launchStage(stageNum, overrideMode) {
-    if (window.BloxPlaytimeGuard) {
-      const ptStatus = window.BloxPlaytimeGuard.getStatus();
+    if (window.CubePlaytimeGuard) {
+      const ptStatus = window.CubePlaytimeGuard.getStatus();
       if (ptStatus.blockedReason) {
         syncPlaytimeUI(ptStatus);
         return;
@@ -1445,7 +1420,7 @@
     }
     let drillWords = [];
     if (mode === 'mistakes') {
-      drillWords = window.BloxEbbinghaus.getDrillWords(save, drillIncludeScheduled);
+      drillWords = window.CubeEbbinghaus.getDrillWords(save, drillIncludeScheduled);
       if (!drillWords.length) {
         showFeedback(true, '🎉 目前沒有待複習的艾賓浩斯錯題！直接開始看中文射英文！');
         selectedMode = 'arena';
@@ -1498,7 +1473,7 @@
   }
 
   function launchIslandLesson(lessonId) {
-    const lessonsMap = window.BLOX_VOCAB_LESSONS || {};
+    const lessonsMap = window.CUBE_VOCAB_LESSONS || {};
     if (!lessonId || !lessonsMap[lessonId]) return;
     activeIslandLessonId = lessonId;
     applySelectedBooks([lessonId]);
@@ -1515,8 +1490,8 @@
   function renderIslandMapModal(initialIslandId) {
     const islandApi = window.CubeVocabIslands;
     if (!islandApi) return;
-    const bank = window.BLOX_VOCAB_BANK || [];
-    const lessonsMap = window.BLOX_VOCAB_LESSONS || {};
+    const bank = window.CUBE_VOCAB_BANK || [];
+    const lessonsMap = window.CUBE_VOCAB_LESSONS || {};
     const lessonCounts = Object.create(null);
     for (const item of bank) {
       if (item.lesson) lessonCounts[item.lesson] = (lessonCounts[item.lesson] || 0) + 1;
@@ -1573,7 +1548,7 @@
                 </div>` : ''}
             </div>
             ${nextMeta ? `
-              <button id="islandQuickPlayBtn" data-launch-lesson="${escapeHtml(st.nextLessonId)}" class="rbx-3d shrink-0 px-3.5 py-2.5 rounded-2xl bg-gradient-to-b from-lime-300 to-emerald-400 border-b-4 border-emerald-700 text-slate-950 font-black text-xs sm:text-sm cursor-pointer shadow-lg">
+              <button id="islandQuickPlayBtn" data-launch-lesson="${escapeHtml(st.nextLessonId)}" class="cube-3d shrink-0 px-3.5 py-2.5 rounded-2xl bg-gradient-to-b from-lime-300 to-emerald-400 border-b-4 border-emerald-700 text-slate-950 font-black text-xs sm:text-sm cursor-pointer shadow-lg">
                 🚩 挑戰下一關：${escapeHtml(nextMeta.shortLabel)}
               </button>` : ''}
           </div>
@@ -1622,7 +1597,7 @@
                   <span class="text-xs tracking-tight ${prog.stars > 0 ? 'text-amber-300' : 'text-slate-600'}">${starsTxt}</span>
                   <div class="flex items-center gap-1">
                     <span class="text-[10px] font-bold text-slate-400">${cnt}字</span>
-                    <button type="button" data-launch-lesson="${escapeHtml(lid)}" class="rbx-3d px-2 py-0.5 rounded-lg bg-lime-400 border-b-2 border-emerald-700 text-slate-950 text-[10px] font-black cursor-pointer" title="直接進入本課 3D 闖關">▶</button>
+                    <button type="button" data-launch-lesson="${escapeHtml(lid)}" class="cube-3d px-2 py-0.5 rounded-lg bg-lime-400 border-b-2 border-emerald-700 text-slate-950 text-[10px] font-black cursor-pointer" title="直接進入本課 3D 闖關">▶</button>
                   </div>
                 </div>
               </div>
@@ -1657,7 +1632,7 @@
               <div class="text-sm font-black text-amber-300">📸 家長習題特訓島（目前 ${(save.customWords || []).length} 個自訂單字／片語）</div>
               <div class="text-xs text-slate-300 font-bold">拍課本或複選多張考卷照片，立刻變成專屬 3D 射擊考前衝刺關！</div>
             </div>
-            <button id="islandOpenParentBtn" class="rbx-3d px-3.5 py-2 rounded-xl bg-amber-400 border-b-4 border-amber-600 text-slate-950 text-xs font-black cursor-pointer">📸 前往拍照／管理習題</button>
+            <button id="islandOpenParentBtn" class="cube-3d px-3.5 py-2 rounded-xl bg-amber-400 border-b-4 border-amber-600 text-slate-950 text-xs font-black cursor-pointer">📸 前往拍照／管理習題</button>
           </div>`
         : '';
 
@@ -1681,8 +1656,8 @@
             </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button id="islandPreviewWordsBtn" class="rbx-3d px-2.5 py-2 rounded-xl bg-sky-500 border-b-4 border-sky-700 text-slate-950 text-xs font-black cursor-pointer">📖 預覽單字</button>
-            <button id="islandLaunchFocusedBtn" data-launch-lesson="${escapeHtml(focusedLessonId)}" class="rbx-3d px-4 py-2 rounded-xl bg-gradient-to-b from-lime-400 to-emerald-500 border-b-4 border-emerald-700 text-slate-950 text-xs sm:text-sm font-black cursor-pointer shadow-lg">🚀 出發挑戰這課！</button>
+            <button id="islandPreviewWordsBtn" class="cube-3d px-2.5 py-2 rounded-xl bg-sky-500 border-b-4 border-sky-700 text-slate-950 text-xs font-black cursor-pointer">📖 預覽單字</button>
+            <button id="islandLaunchFocusedBtn" data-launch-lesson="${escapeHtml(focusedLessonId)}" class="cube-3d px-4 py-2 rounded-xl bg-gradient-to-b from-lime-400 to-emerald-500 border-b-4 border-emerald-700 text-slate-950 text-xs sm:text-sm font-black cursor-pointer shadow-lg">🚀 出發挑戰這課！</button>
           </div>
         </div>` : '';
 
@@ -2068,23 +2043,23 @@
   function renderShopModal(cat = activeShopCategory) {
     activeShopCategory = cat;
     modalPoints.textContent = save.points.toLocaleString();
-    const eqGun = getWeaponById(save.equippedGun) || window.BLOX_WEAPONS.find((w) => w.slot === 'gun') || window.BLOX_WEAPONS[0];
-    const eqKnife = getWeaponById(save.equippedKnife) || window.BLOX_WEAPONS.find((w) => w.slot === 'knife') || window.BLOX_WEAPONS[1];
+    const eqGun = getWeaponById(save.equippedGun) || window.CUBE_WEAPONS.find((w) => w.slot === 'gun') || window.CUBE_WEAPONS[0];
+    const eqKnife = getWeaponById(save.equippedKnife) || window.CUBE_WEAPONS.find((w) => w.slot === 'knife') || window.CUBE_WEAPONS[1];
     const list = cat === 'all'
-      ? window.BLOX_WEAPONS
-      : window.BLOX_WEAPONS.filter((w) => w.category === cat);
+      ? window.CUBE_WEAPONS
+      : window.CUBE_WEAPONS.filter((w) => w.category === cat);
 
     const gunActive = save.activeSlot === 'gun';
     const loadoutBarHtml = `
       <div class="grid grid-cols-2 gap-2 mb-3">
-        <button data-shop-slot="gun" class="rbx-3d text-left rounded-2xl bg-slate-950/90 border-2 ${gunActive ? 'border-amber-400 shadow-[0_0_16px_rgba(250,204,21,0.3)]' : 'border-sky-400/50'} px-3 py-2 flex items-center justify-between gap-2 cursor-pointer">
+        <button data-shop-slot="gun" class="cube-3d text-left rounded-2xl bg-slate-950/90 border-2 ${gunActive ? 'border-amber-400 shadow-[0_0_16px_rgba(250,204,21,0.3)]' : 'border-sky-400/50'} px-3 py-2 flex items-center justify-between gap-2 cursor-pointer">
           <div>
             <div class="text-[11px] font-black text-sky-300">[1] 🔫 槍枝欄位</div>
             <div class="text-xs sm:text-sm font-black text-white">${eqGun.name}</div>
           </div>
           <span class="px-2 py-0.5 rounded-lg ${gunActive ? 'bg-amber-400 text-slate-950' : 'bg-sky-500/20 text-sky-300'} text-[11px] font-black">${gunActive ? '⭐ 手持中' : '點此手持'}</span>
         </button>
-        <button data-shop-slot="knife" class="rbx-3d text-left rounded-2xl bg-slate-950/90 border-2 ${!gunActive ? 'border-amber-400 shadow-[0_0_16px_rgba(250,204,21,0.3)]' : 'border-pink-400/50'} px-3 py-2 flex items-center justify-between gap-2 cursor-pointer">
+        <button data-shop-slot="knife" class="cube-3d text-left rounded-2xl bg-slate-950/90 border-2 ${!gunActive ? 'border-amber-400 shadow-[0_0_16px_rgba(250,204,21,0.3)]' : 'border-pink-400/50'} px-3 py-2 flex items-center justify-between gap-2 cursor-pointer">
           <div>
             <div class="text-[11px] font-black text-pink-300">[2] 🔪 小刀欄位</div>
             <div class="text-xs sm:text-sm font-black text-white">${eqKnife.name}</div>
@@ -2096,15 +2071,15 @@
     const tabsHtml = `
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div class="flex flex-wrap items-center gap-1.5">
-          ${window.BLOX_WEAPON_CATEGORIES.map((c) => {
-            const count = c.id === 'all' ? window.BLOX_WEAPONS.length : window.BLOX_WEAPONS.filter((w) => w.category === c.id).length;
+          ${window.CUBE_WEAPON_CATEGORIES.map((c) => {
+            const count = c.id === 'all' ? window.CUBE_WEAPONS.length : window.CUBE_WEAPONS.filter((w) => w.category === c.id).length;
             const active = c.id === cat;
-            return `<button data-cat="${c.id}" class="rbx-3d px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer border-2 ${
+            return `<button data-cat="${c.id}" class="cube-3d px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer border-2 ${
               active ? 'bg-amber-400 text-slate-950 border-white' : 'bg-slate-800 text-slate-200 border-slate-700 hover:border-slate-500'
             }">${c.label} (${count})</button>`;
           }).join('')}
         </div>
-        <span class="text-xs font-bold text-amber-300">🏆 共有 ${window.BLOX_WEAPONS.length} 把武器！每關 10 題約賺 350 積分，努力累積解鎖神武！</span>
+        <span class="text-xs font-bold text-amber-300">🏆 共有 ${window.CUBE_WEAPONS.length} 把武器！每關 10 題約賺 350 積分，努力累積解鎖神武！</span>
       </div>`;
 
     const cardsHtml = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${list.map((wp) => {
@@ -2155,7 +2130,7 @@
             <p class="text-xs text-slate-300 font-bold leading-snug">${wp.desc}</p>
           </div>
 
-          <button data-wp="${wp.id}" ${disabled ? 'disabled' : ''} class="rbx-3d w-full py-2.5 rounded-xl text-xs sm:text-sm font-black ${
+          <button data-wp="${wp.id}" ${disabled ? 'disabled' : ''} class="cube-3d w-full py-2.5 rounded-xl text-xs sm:text-sm font-black ${
             inHand ? 'bg-slate-700 text-amber-300 cursor-default'
             : unlocked ? (isKnife ? 'bg-pink-400 border-b-4 border-pink-600 text-slate-950 cursor-pointer' : 'bg-sky-400 border-b-4 border-sky-600 text-slate-950 cursor-pointer')
             : canRedeem ? 'bg-gradient-to-b from-lime-400 to-emerald-500 border-b-4 border-emerald-700 text-slate-950 cursor-pointer'
@@ -2217,10 +2192,10 @@
 
   function renderDexModal(filterGrade = 'all', query = '', filterBook = 'all', filterScene = 'all', filterLesson = 'all', limit = 120) {
     const q = query.trim().toLowerCase();
-    const bank = window.BLOX_VOCAB_BANK || [];
-    const books = window.BLOX_VOCAB_BOOKS || {};
-    const lessonsMap = window.BLOX_VOCAB_LESSONS || {};
-    const bookToLessons = window.BLOX_BOOK_TO_LESSONS || {};
+    const bank = window.CUBE_VOCAB_BANK || [];
+    const books = window.CUBE_VOCAB_BOOKS || {};
+    const lessonsMap = window.CUBE_VOCAB_LESSONS || {};
+    const bookToLessons = window.CUBE_BOOK_TO_LESSONS || {};
     const coreScenes = window.CUBEVOCAB_CORE_SCENES || [];
     const resolveScene = (item) => (window.resolveSceneForWord ? window.resolveSceneForWord(item) : (item.scene || 'campus'));
     const bookEntries = Object.entries(books).filter(([, m]) => filterGrade === 'all' ? true : m.grade === filterGrade);
@@ -2320,7 +2295,7 @@
                 <span class="text-base font-black text-white">${escapeHtml(item.w)}</span>
                 <span class="text-xs text-sky-300 font-bold">${escapeHtml(item.zh)}</span>
               </div>
-              <button data-speak="${escapeHtml(item.w)}" class="rbx-3d shrink-0 px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊</button>
+              <button data-speak="${escapeHtml(item.w)}" class="cube-3d shrink-0 px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊</button>
             </div>
             <div class="text-[11px] text-slate-400 flex flex-wrap items-center gap-1">${item.ipa ? `${escapeHtml(item.ipa)} · ` : ''}${escapeHtml(item.pos)}${unitLabel ? ` · <span class="text-amber-200/90 font-bold">${escapeHtml(unitLabel)}</span>` : ''} · <span class="px-1.5 py-0.5 rounded-full text-[10px] font-black ${escapeHtml(fam.pillClass)}">${escapeHtml(fam.badge)}</span></div>
             <div class="text-xs text-slate-300">${safeEx}</div>
@@ -2329,7 +2304,7 @@
       </div>
       ${remaining > 0 ? `
         <div class="mt-3 text-center">
-          <button id="modalDexMoreBtn" class="rbx-3d px-5 py-2 rounded-xl bg-sky-500 border-b-4 border-sky-700 text-slate-950 text-xs sm:text-sm font-black cursor-pointer">
+          <button id="modalDexMoreBtn" class="cube-3d px-5 py-2 rounded-xl bg-sky-500 border-b-4 border-sky-700 text-slate-950 text-xs sm:text-sm font-black cursor-pointer">
             ⬇ 載入更多單字（尚餘 ${remaining} 字）
           </button>
         </div>` : ''}`;
@@ -2356,13 +2331,13 @@
   function findWordMeta(wordKey) {
     const custom = (save.customWords || []).find((b) => b.w.toLowerCase() === wordKey.toLowerCase());
     if (custom) return custom;
-    const bank = (window.BLOX_VOCAB_BANK || []).find((b) => b.w.toLowerCase() === wordKey.toLowerCase());
+    const bank = (window.CUBE_VOCAB_BANK || []).find((b) => b.w.toLowerCase() === wordKey.toLowerCase());
     if (bank) return bank;
     return { w: wordKey, zh: '', ipa: '', ex: `Practice "${wordKey}" in battle!` };
   }
 
   function renderMistakesModal() {
-    const Ebb = window.BloxEbbinghaus;
+    const Ebb = window.CubeEbbinghaus;
     const now = Date.now();
     const sum = Ebb.getSummary(save, now);
     const totalTracked = sum.active.length + sum.graduated.length;
@@ -2412,8 +2387,8 @@
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <span class="text-xs text-slate-300 font-bold">依遺忘曲線緊急度排序（記憶保持率越低越優先出題）</span>
           <div class="flex flex-wrap items-center gap-2">
-            ${sum.due.length ? `<button id="drillDueBtn" class="rbx-3d px-4 py-2 rounded-xl bg-gradient-to-b from-rose-500 to-red-600 border-b-4 border-red-800 text-white text-xs sm:text-sm font-black cursor-pointer shadow-lg">🔥 開始到期特訓（${sum.due.length} 字）</button>` : ''}
-            <button id="drillAllActiveBtn" class="rbx-3d px-3.5 py-2 rounded-xl bg-amber-400 border-b-4 border-amber-600 text-slate-950 text-xs sm:text-sm font-black cursor-pointer">⚡ ${sum.due.length ? '全部一起練' : '提前複習全部'}（${sum.active.length} 字）</button>
+            ${sum.due.length ? `<button id="drillDueBtn" class="cube-3d px-4 py-2 rounded-xl bg-gradient-to-b from-rose-500 to-red-600 border-b-4 border-red-800 text-white text-xs sm:text-sm font-black cursor-pointer shadow-lg">🔥 開始到期特訓（${sum.due.length} 字）</button>` : ''}
+            <button id="drillAllActiveBtn" class="cube-3d px-3.5 py-2 rounded-xl bg-amber-400 border-b-4 border-amber-600 text-slate-950 text-xs sm:text-sm font-black cursor-pointer">⚡ ${sum.due.length ? '全部一起練' : '提前複習全部'}（${sum.active.length} 字）</button>
           </div>
         </div>`
       : '';
@@ -2460,7 +2435,7 @@
                 </div>
 
                 <div class="flex items-center justify-between gap-1.5 pt-1 border-t border-slate-800">
-                  <button data-speak="${escapeAttr(word.w)}" class="rbx-3d px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊 發音</button>
+                  <button data-speak="${escapeAttr(word.w)}" class="cube-3d px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊 發音</button>
                   <div class="flex items-center gap-1">
                     <button data-reset="${escapeAttr(word.w)}" class="px-2 py-1 rounded-lg bg-slate-800 text-amber-300 text-[11px] font-bold cursor-pointer" title="歸零重練">🔄 重練</button>
                     <button data-clear="${escapeAttr(word.w)}" class="px-2 py-1 rounded-lg bg-slate-800 text-slate-400 text-[11px] font-bold cursor-pointer" title="移除">✕</button>
@@ -2478,7 +2453,7 @@
           <div class="flex flex-wrap gap-1.5">
             ${sum.graduated.map((rec) => {
               const word = findWordMeta(rec.w);
-              return `<button data-speak="${escapeAttr(word.w)}" class="rbx-3d px-2.5 py-1 rounded-xl bg-slate-900 border border-emerald-500/50 text-xs font-black text-white cursor-pointer">🔊 ${escapeAttr(word.w)} <span class="text-emerald-300">${escapeAttr(word.zh)}</span></button>`;
+              return `<button data-speak="${escapeAttr(word.w)}" class="cube-3d px-2.5 py-1 rounded-xl bg-slate-900 border border-emerald-500/50 text-xs font-black text-white cursor-pointer">🔊 ${escapeAttr(word.w)} <span class="text-emerald-300">${escapeAttr(word.zh)}</span></button>`;
             }).join('')}
           </div>
         </div>`
@@ -2567,9 +2542,9 @@
               <div class="text-xs text-slate-300 font-bold">已自動保留片語（如 dining room）並過濾注音與陰影；確認後點右側按鈕加入出題！</div>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
-              <button id="appendMorePhotosBtn" class="rbx-3d px-2.5 py-2 rounded-xl bg-sky-500 border-b-4 border-sky-700 text-slate-950 text-xs font-black cursor-pointer">➕ 再加選照片</button>
-              <button id="savePendingAppendBtn" class="rbx-3d px-3 py-2 rounded-xl bg-emerald-400 border-b-4 border-emerald-600 text-slate-950 text-xs font-black cursor-pointer">📥 加入習題庫</button>
-              <button id="savePendingPlayBtn" class="rbx-3d px-3 py-2 rounded-xl bg-lime-400 border-b-4 border-emerald-700 text-slate-950 text-xs font-black cursor-pointer">🎮 取代並直接開玩！</button>
+              <button id="appendMorePhotosBtn" class="cube-3d px-2.5 py-2 rounded-xl bg-sky-500 border-b-4 border-sky-700 text-slate-950 text-xs font-black cursor-pointer">➕ 再加選照片</button>
+              <button id="savePendingAppendBtn" class="cube-3d px-3 py-2 rounded-xl bg-emerald-400 border-b-4 border-emerald-600 text-slate-950 text-xs font-black cursor-pointer">📥 加入習題庫</button>
+              <button id="savePendingPlayBtn" class="cube-3d px-3 py-2 rounded-xl bg-lime-400 border-b-4 border-emerald-700 text-slate-950 text-xs font-black cursor-pointer">🎮 取代並直接開玩！</button>
             </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
@@ -2578,7 +2553,7 @@
                 <input type="checkbox" data-pcheck="${idx}" ${item.checked ? 'checked' : ''} class="accent-emerald-400 w-4 h-4 shrink-0 cursor-pointer" />
                 <input type="text" data-pw="${idx}" value="${escapeAttr(item.w)}" class="w-36 sm:w-44 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs font-black text-white" placeholder="英文單字或片語" />
                 <input type="text" data-pzh="${idx}" value="${escapeAttr(item.zh)}" class="flex-1 min-w-0 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs font-bold text-sky-200" placeholder="中文意思" />
-                <button data-pspeak="${idx}" class="rbx-3d shrink-0 w-7 h-7 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊</button>
+                <button data-pspeak="${idx}" class="cube-3d shrink-0 w-7 h-7 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊</button>
               </div>
             `).join('')}
           </div>
@@ -2607,8 +2582,8 @@
                 <div class="text-xs font-bold text-sky-300 truncate">${escapeAttr(item.zh || '（聽發音作答）')}</div>
               </div>
               <div class="flex items-center gap-1 shrink-0">
-                <button data-saved-speak="${escapeAttr(item.w)}" class="rbx-3d w-7 h-7 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊</button>
-                <button data-saved-del="${idx}" class="rbx-3d w-7 h-7 rounded-lg bg-slate-800 text-rose-300 text-xs font-black cursor-pointer" title="移除">✕</button>
+                <button data-saved-speak="${escapeAttr(item.w)}" class="cube-3d w-7 h-7 rounded-lg bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">🔊</button>
+                <button data-saved-del="${idx}" class="cube-3d w-7 h-7 rounded-lg bg-slate-800 text-rose-300 text-xs font-black cursor-pointer" title="移除">✕</button>
               </div>
             </div>
           `).join('')}
@@ -2624,7 +2599,7 @@
               <h3 class="text-sm sm:text-base font-black text-emerald-300">📸 步驟 1：拍習題照或複選多張照片一起載入</h3>
               <p class="text-xs text-slate-300 font-bold">強化陰影消除＋自動保留片語（如 dining room）＋支援一次複選最多 12 張照片；全程於手機本機辨識不上傳！</p>
             </div>
-            <button id="parentSampleBtn" class="rbx-3d px-3 py-1.5 rounded-xl bg-slate-800 border-2 border-sky-400/60 text-sky-200 text-xs font-black cursor-pointer">📄 測試範例習題圖</button>
+            <button id="parentSampleBtn" class="cube-3d px-3 py-1.5 rounded-xl bg-slate-800 border-2 border-sky-400/60 text-sky-200 text-xs font-black cursor-pointer">📄 測試範例習題圖</button>
           </div>
 
           <input id="parentCameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
@@ -2632,10 +2607,10 @@
           <input id="parentAppendGalleryInput" type="file" accept="image/*" multiple class="hidden" />
 
           <div class="grid grid-cols-2 gap-2.5">
-            <button id="triggerCameraBtn" class="rbx-3d py-3 px-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-500 border-b-4 border-green-700 text-slate-950 font-black text-sm sm:text-base cursor-pointer flex items-center justify-center gap-2">
+            <button id="triggerCameraBtn" class="cube-3d py-3 px-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-500 border-b-4 border-green-700 text-slate-950 font-black text-sm sm:text-base cursor-pointer flex items-center justify-center gap-2">
               <span class="text-xl">📷</span><span>直接拍習題</span>
             </button>
-            <button id="triggerGalleryBtn" class="rbx-3d py-3 px-3 rounded-2xl bg-gradient-to-b from-sky-400 to-blue-500 border-b-4 border-blue-700 text-slate-950 font-black text-sm sm:text-base cursor-pointer flex items-center justify-center gap-2">
+            <button id="triggerGalleryBtn" class="cube-3d py-3 px-3 rounded-2xl bg-gradient-to-b from-sky-400 to-blue-500 border-b-4 border-blue-700 text-slate-950 font-black text-sm sm:text-base cursor-pointer flex items-center justify-center gap-2">
               <span class="text-xl">🖼️</span><span>複選相簿照片（可多張）</span>
             </button>
           </div>
@@ -2660,7 +2635,7 @@
           <div class="text-xs font-black text-sky-300 mb-1.5">⌨️ 純離線貼上單字／片語清單（自動對應內建字典中文，絕不外傳）：</div>
           <div class="flex flex-col sm:flex-row gap-2">
             <textarea id="parentManualInput" rows="2" placeholder="例如：dining room, living room, bathroom 或每行輸入 dining room 飯廳" class="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white font-bold resize-none"></textarea>
-            <button id="parentManualAddBtn" class="rbx-3d sm:w-36 py-2 px-3 rounded-xl bg-amber-400 border-b-4 border-amber-600 text-slate-950 text-xs font-black cursor-pointer shrink-0">✨ 解析並加入</button>
+            <button id="parentManualAddBtn" class="cube-3d sm:w-36 py-2 px-3 rounded-xl bg-amber-400 border-b-4 border-amber-600 text-slate-950 text-xs font-black cursor-pointer shrink-0">✨ 解析並加入</button>
           </div>
         </div>
 
@@ -2671,7 +2646,7 @@
             ${saved.length ? '<button id="clearCustomWordsBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 text-rose-300 text-xs font-bold cursor-pointer">🗑️ 清空習題</button>' : ''}
           </div>
           ${savedListHtml}
-          <button id="playCustomWorksheetBtn" ${saved.length ? '' : 'disabled'} class="rbx-3d w-full py-3 rounded-2xl text-base font-black ${
+          <button id="playCustomWorksheetBtn" ${saved.length ? '' : 'disabled'} class="cube-3d w-full py-3 rounded-2xl text-base font-black ${
             saved.length
               ? 'bg-gradient-to-b from-lime-400 to-emerald-500 border-b-4 border-emerald-700 text-slate-950 cursor-pointer shadow-xl'
               : 'bg-slate-800 text-slate-500 cursor-not-allowed'
@@ -2703,7 +2678,7 @@
         : '正在讀取習題照片...';
 
       try {
-        const result = await window.BloxParentOCR.recognizeWorksheetPhotos(list, (pct, msg) => {
+        const result = await window.CubeParentOCR.recognizeWorksheetPhotos(list, (pct, msg) => {
           progressBar.style.width = `${pct}%`;
           statusText.textContent = msg;
         });
@@ -2763,7 +2738,7 @@
       if (files.length) runOcrBatchFlow(files, true);
     });
     $('parentSampleBtn').addEventListener('click', () => {
-      const sampleUrl = window.BloxParentOCR.generateSampleWorksheetDataUrl();
+      const sampleUrl = window.CubeParentOCR.generateSampleWorksheetDataUrl();
       runOcrBatchFlow([sampleUrl], false);
     });
 
@@ -2786,8 +2761,8 @@
         el.addEventListener('blur', () => {
           const idx = Number(el.getAttribute('data-pw'));
           const item = parentPendingWords[idx];
-          if (item && (!item.zh || !item.zh.trim()) && window.BloxParentOCR && window.BloxParentOCR.lookupLocalEntry) {
-            const found = window.BloxParentOCR.lookupLocalEntry(item.w);
+          if (item && (!item.zh || !item.zh.trim()) && window.CubeParentOCR && window.CubeParentOCR.lookupLocalEntry) {
+            const found = window.CubeParentOCR.lookupLocalEntry(item.w);
             if (found && found.zh) {
               item.zh = found.zh;
               const zhEl = modalBody.querySelector(`[data-pzh="${idx}"]`);
@@ -2843,7 +2818,7 @@
       btn.disabled = true;
       btn.textContent = '翻譯整理中...';
       try {
-        const items = await window.BloxParentOCR.extractAndEnrichWords(txt);
+        const items = await window.CubeParentOCR.extractAndEnrichWords(txt);
         if (!items.length) {
           showFeedback(false, '沒有找到英文單字，請輸入英文單字再試試看！');
         } else {
@@ -2957,14 +2932,14 @@
           <div class="text-xs sm:text-sm font-black text-white">
             目前版本：<span class="text-amber-300">v${escapeHtml(curVer)}</span>${relDate ? `（${escapeHtml(relDate)}）` : ''} · <span class="text-emerald-300">固定網址持續進版</span>
           </div>
-          <button id="complianceChangelogBtn" type="button" class="rbx-3d px-3 py-1.5 rounded-xl bg-sky-400 border-b-4 border-sky-600 text-slate-950 text-xs font-black cursor-pointer">📋 查看完整更新紀錄</button>
+          <button id="complianceChangelogBtn" type="button" class="cube-3d px-3 py-1.5 rounded-xl bg-sky-400 border-b-4 border-sky-600 text-slate-950 text-xs font-black cursor-pointer">📋 查看完整更新紀錄</button>
         </div>
 
         <div class="rounded-2xl border-2 border-emerald-400/50 bg-slate-950/85 p-3.5">
           <h3 class="text-sm sm:text-base font-black text-emerald-300 mb-1.5">📜 原創版權與非關聯聲明（學校推廣安心版）</h3>
           <ul class="space-y-1 text-slate-200 font-bold leading-relaxed list-disc pl-5">
             <li><strong>100% 原創美術與程式</strong>：所有 3D 方塊積木場景、角色、音效、武器名稱與介面均為原創設計，<strong>與任何商業遊戲平台、槍枝廠商、教科書出版社或美語補教機構均無隸屬、授權或合作關係</strong>。</li>
-            <li><strong>課綱核心字彙與原創例句</strong>：內建 ${(window.BLOX_VOCAB_BANK || []).length.toLocaleString()} 個分課單字（共 ${Object.keys(window.BLOX_VOCAB_LESSONS || {}).length} 課）係依據教育部 108 課綱國小／國中／高中常用字彙與分級閱讀詞表獨立編整，搭配 <strong>100% 原創生活化例句</strong>，絕無複製任何出版社課文或考題。</li>
+            <li><strong>課綱核心字彙與原創例句</strong>：內建 ${(window.CUBE_VOCAB_BANK || []).length.toLocaleString()} 個分課單字（共 ${Object.keys(window.CUBE_VOCAB_LESSONS || {}).length} 課）係依據教育部 108 課綱國小／國中／高中常用字彙與分級閱讀詞表獨立編整，搭配 <strong>100% 原創生活化例句</strong>，絕無複製任何出版社課文或考題。</li>
             <li><strong>無第三方版權音檔熱連結</strong>：發音全面改用裝置瀏覽器原生標準美式英語（<code class="text-amber-300">en-US</code>）語音介面，無未授權字典音檔盜連爭議。</li>
           </ul>
         </div>
@@ -2987,7 +2962,7 @@
             <select id="usVoiceSelect" class="flex-1 min-w-[200px] rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white font-bold">
               ${voiceOptionsHtml}
             </select>
-            <button id="testUsVoiceBtn" type="button" class="rbx-3d px-3.5 py-2 rounded-xl bg-sky-400 border-b-4 border-sky-600 text-slate-950 text-xs font-black cursor-pointer">🔊 試聽美式發音</button>
+            <button id="testUsVoiceBtn" type="button" class="cube-3d px-3.5 py-2 rounded-xl bg-sky-400 border-b-4 border-sky-600 text-slate-950 text-xs font-black cursor-pointer">🔊 試聽美式發音</button>
           </div>
           ${vInfo.voices.length === 0 ? '<p class="text-[11px] text-amber-300 font-bold mt-2">💡 若本裝置尚未安裝美式英文語音包，請至手機「設定 → 輔助使用／語言 → 文字轉語音」下載「英文（美國 en-US）」即可獲得最道地美式發音！</p>' : ''}
         </div>
@@ -2997,7 +2972,7 @@
             <div class="text-xs sm:text-sm font-black text-rose-300">🗑️ 教室共用平板：一鍵清除本機紀錄</div>
             <div class="text-[11px] text-slate-300 font-bold">清除所有本機積分、錯題、家長習題與護眼計時紀錄（不會影響其他裝置）。</div>
           </div>
-          <button id="resetAllLocalDataBtn" type="button" class="rbx-3d px-3.5 py-2 rounded-xl bg-rose-500 border-b-4 border-rose-700 text-white text-xs font-black cursor-pointer">🗑️ 清除本機資料</button>
+          <button id="resetAllLocalDataBtn" type="button" class="cube-3d px-3.5 py-2 rounded-xl bg-rose-500 border-b-4 border-rose-700 text-white text-xs font-black cursor-pointer">🗑️ 清除本機資料</button>
         </div>
       </div>`;
 
@@ -3031,7 +3006,7 @@
           return;
         }
         try {
-          [STORAGE_KEY, ...LEGACY_KEYS, 'cubevocab_us_voice_uri', 'cubevocab_seen_version', 'bloxvocab_playtime_guard_v1'].forEach((k) => localStorage.removeItem(k));
+          [STORAGE_KEY, 'cubevocab_us_voice_uri', 'cubevocab_seen_version', 'cubevocab_playtime_guard_v1'].forEach((k) => localStorage.removeItem(k));
           if (window.CubeVocabLeaderboard) window.CubeVocabLeaderboard.clearAll();
         } catch {}
         save = normalizeSave(defaultSave());
@@ -3055,8 +3030,8 @@
     openModal('🔫 積木武器庫（槍枝欄 ＋ 小刀欄）', () => renderShopModal('all'));
   });
   $('openDexBtn').addEventListener('click', () => {
-    const totalW = (window.BLOX_VOCAB_BANK || []).length.toLocaleString();
-    const totalL = Object.keys(window.BLOX_VOCAB_LESSONS || {}).length;
+    const totalW = (window.CUBE_VOCAB_BANK || []).length.toLocaleString();
+    const totalL = Object.keys(window.CUBE_VOCAB_LESSONS || {}).length;
     openModal(`📖 完整 108 課綱國小～高中分課字庫（${totalW} 字・${totalL} 課）`, () => renderDexModal('all', '', 'all'));
   });
   $('openMistakesBtn').addEventListener('click', () => openModal('🧠 艾賓浩斯記憶曲線錯題本', renderMistakesModal));
@@ -3076,7 +3051,7 @@
     document.body.classList.toggle('eye-care', on);
     if (eyeCareBtn) {
       eyeCareBtn.textContent = on ? '👁️ 護眼開' : '👁️ 護眼關';
-      eyeCareBtn.className = 'rbx-3d rounded-xl px-2 py-1 text-xs font-black cursor-pointer whitespace-nowrap ' +
+      eyeCareBtn.className = 'cube-3d rounded-xl px-2 py-1 text-xs font-black cursor-pointer whitespace-nowrap ' +
         (on
           ? 'bg-emerald-500/90 border-b-4 border-emerald-700 text-slate-950'
           : 'bg-slate-800/90 border-b-4 border-slate-950 text-slate-300');
@@ -3107,7 +3082,7 @@
     }
     if (pauseHapticBtn) {
       pauseHapticBtn.textContent = on ? '📳 觸覺震動：開' : '📴 觸覺震動：關';
-      pauseHapticBtn.className = 'rbx-3d w-full py-2.5 rounded-2xl font-black text-sm cursor-pointer ' +
+      pauseHapticBtn.className = 'cube-3d w-full py-2.5 rounded-2xl font-black text-sm cursor-pointer ' +
         (on
           ? 'bg-amber-400/20 border-2 border-amber-400/70 text-amber-200'
           : 'bg-slate-800 border-2 border-slate-600 text-slate-400');
@@ -3148,7 +3123,7 @@
   let postureRemindedSession = false;
 
   function syncPlaytimeUI(status) {
-    const Guard = window.BloxPlaytimeGuard;
+    const Guard = window.CubePlaytimeGuard;
     if (!Guard) return;
     const st = status || Guard.getStatus();
     const dailyMinUsed = Math.floor(st.dailyPlayedSec / 60);
@@ -3232,7 +3207,7 @@
   }
   if ($('parentSkipRestBtn')) {
     $('parentSkipRestBtn').addEventListener('click', () => {
-      const st = window.BloxPlaytimeGuard.parentSkipRest();
+      const st = window.CubePlaytimeGuard.parentSkipRest();
       playtimeParentGate.classList.add('hidden');
       postureRemindedSession = false;
       syncPlaytimeUI(st);
@@ -3241,7 +3216,7 @@
   }
   if ($('parentAdd15Btn')) {
     $('parentAdd15Btn').addEventListener('click', () => {
-      const st = window.BloxPlaytimeGuard.parentAddBonusMinutes(15);
+      const st = window.CubePlaytimeGuard.parentAddBonusMinutes(15);
       playtimeParentGate.classList.add('hidden');
       postureRemindedSession = false;
       syncPlaytimeUI(st);
@@ -3250,7 +3225,7 @@
   }
   if ($('parentResetTodayBtn')) {
     $('parentResetTodayBtn').addEventListener('click', () => {
-      const st = window.BloxPlaytimeGuard.parentResetToday();
+      const st = window.CubePlaytimeGuard.parentResetToday();
       playtimeParentGate.classList.add('hidden');
       postureRemindedSession = false;
       syncPlaytimeUI(st);
@@ -3259,20 +3234,20 @@
   }
 
   // Expose UI sync hook so automated verification or console checks stay in sync
-  window.syncBloxPlaytimeUI = () => syncPlaytimeUI();
+  window.syncCubePlaytimeUI = () => syncPlaytimeUI();
 
   setInterval(() => {
-    if (!window.BloxPlaytimeGuard) return;
+    if (!window.CubePlaytimeGuard) return;
     let st;
     if (engine.running && !engine.paused && !engine.countdownActive) {
-      st = window.BloxPlaytimeGuard.tickActivePlay(1);
+      st = window.CubePlaytimeGuard.tickActivePlay(1);
       if (!postureRemindedSession && st.sessionPlayedSec >= 600 && st.sessionPlayedSec < 610) {
         postureRemindedSession = true;
         showFeedback(true, '👀 護眼小提醒：眼睛離螢幕保持 35 公分以上、多眨眼喔！（再 5 分鐘休息）');
       }
       if (st.blockedReason) postureRemindedSession = false;
     } else {
-      st = window.BloxPlaytimeGuard.getStatus();
+      st = window.CubePlaytimeGuard.getStatus();
     }
     syncPlaytimeUI(st);
   }, 1000);
