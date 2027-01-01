@@ -2,10 +2,19 @@
   'use strict';
 
   // Single source of truth for CubeVocab Arena semantic versioning (fixed URL, in-place upgrades)
-  window.CUBEVOCAB_VERSION = '2.13.0';
+  window.CUBEVOCAB_VERSION = '2.13.1';
   window.CUBEVOCAB_RELEASE_DATE = '2027-01-01';
 
   window.CUBEVOCAB_CHANGELOG = [
+    {
+      version: '2.13.1',
+      date: '2027-01-01',
+      title: '調慢句子填空語音語速（更自然清晰的課堂老師朗讀節奏）',
+      items: [
+        '為整句例句加入獨立語速曲線：一般模式句子語速由 0.99x 調降為更自然清晰的 0.82x（神經語音）／0.80x（本機語音），連點兩次 🔊 慢速重播降至 0.70x',
+        '「🔊 聽句抓字」唸完整句後的停頓由 0.38 秒拉長至 0.52 秒，重複目標單字以清楚的 0.84x 唸出，聽辨更從容不趕場'
+      ]
+    },
     {
       version: '2.13.0',
       date: '2027-01-01',

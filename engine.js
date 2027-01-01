@@ -201,13 +201,21 @@
     return trimmed;
   }
 
-  function resolveNativeRate(requestedRate, voiceObj, forceSlow) {
-    if (forceSlow) return 0.78;
+  function resolveNativeRate(requestedRate, voiceObj, forceSlow, isSentence = false) {
     const isNeural = voiceObj ? scoreAmericanVoice(voiceObj) >= 90 : false;
+    if (isSentence) {
+      if (forceSlow) return 0.70;
+      if (voiceStyle === 'slow') return isNeural ? 0.72 : 0.70;
+      if (voiceStyle === 'clear') return isNeural ? 0.78 : 0.76;
+      // Friendly native teacher sentence speed: ~18% calmer than rapid conversational speed
+      if (typeof requestedRate === 'number' && requestedRate < 0.85) return requestedRate;
+      return isNeural ? 0.82 : 0.80;
+    }
+    if (forceSlow) return 0.76;
     if (voiceStyle === 'slow') return isNeural ? 0.82 : 0.80;
-    if (voiceStyle === 'clear') return isNeural ? 0.93 : 0.89;
-    // 'natural' native American cadence: neural voices sound most human at 0.98-1.00x!
-    if (typeof requestedRate === 'number' && requestedRate < 0.85) return requestedRate;
+    if (voiceStyle === 'clear') return isNeural ? 0.90 : 0.87;
+    // 'natural' native American cadence for single words
+    if (typeof requestedRate === 'number' && requestedRate <= 0.88) return requestedRate;
     return isNeural ? 0.99 : 0.94;
   }
 
@@ -410,7 +418,7 @@
         try {
           const utter = new SpeechSynthesisUtterance(clean);
           utter.lang = 'en-US';
-          utter.rate = resolveNativeRate(step.rate, voiceObj, forceSlow);
+          utter.rate = resolveNativeRate(step.rate, voiceObj, forceSlow, !!step.isSentence);
           utter.pitch = 1.0;
           utter.volume = 1.0;
           if (voiceObj) utter.voice = voiceObj;
@@ -420,8 +428,8 @@
             started = true;
             neuralFailCount = 0;
             clearTimeout(watchdog);
-            // Guard against stuck utterance without onend on long sentences
-            watchdog = setTimeout(doneStep, Math.max(2400, clean.length * 115));
+            // Guard against stuck utterance without onend on long sentences spoken slowly
+            watchdog = setTimeout(doneStep, Math.max(3000, clean.length * 145));
           };
           utter.onend = () => {
             if (activeUtterance === utter) activeUtterance = null;
@@ -1637,12 +1645,12 @@
       // When already solved (e.g. Infer-Cloze celebration), read the complete filled sentence clearly!
       if (opts.fullSentenceOnly) {
         if (window.speakEnglishSequence) {
-          window.speakEnglishSequence([{ type: 'speak', text: fullSentence }], {
+          window.speakEnglishSequence([{ type: 'speak', text: fullSentence, isSentence: true }], {
             ...slowOpt,
             key: `cloze_full_${target.w}`
           });
         } else {
-          window.speakEnglishWord(fullSentence);
+          window.speakEnglishWord(fullSentence, 0.82);
         }
         return;
       }
@@ -1653,9 +1661,9 @@
           const before = String(parts[0] || '').trim();
           const after = parts.slice(1).join(' ').trim();
           const steps = [];
-          if (/[a-zA-Z]/.test(before)) steps.push({ type: 'speak', text: before });
-          steps.push({ type: 'ding', fn: () => this.sfx.playClozeDing(), ms: 260 });
-          if (/[a-zA-Z]/.test(after)) steps.push({ type: 'speak', text: after });
+          if (/[a-zA-Z]/.test(before)) steps.push({ type: 'speak', text: before, isSentence: true });
+          steps.push({ type: 'ding', fn: () => this.sfx.playClozeDing(), ms: 280 });
+          if (/[a-zA-Z]/.test(after)) steps.push({ type: 'speak', text: after, isSentence: true });
           window.speakEnglishSequence(steps, {
             ...slowOpt,
             key: `cloze_infer_${target.w}`
@@ -1666,19 +1674,19 @@
         return;
       }
 
-      // Default 'listen_sentence': speak complete sentence -> brief pause -> repeat target word clearly!
+      // Default 'listen_sentence': speak complete sentence calmly -> 520ms breath pause -> repeat target word clearly!
       if (window.speakEnglishSequence) {
         const steps = [
-          { type: 'speak', text: fullSentence },
-          { type: 'pause', ms: 380 },
-          { type: 'speak', text: target.w, rate: 0.92 }
+          { type: 'speak', text: fullSentence, isSentence: true },
+          { type: 'pause', ms: 520 },
+          { type: 'speak', text: target.w, rate: 0.84 }
         ];
         window.speakEnglishSequence(steps, {
           ...slowOpt,
           key: `cloze_listen_${target.w}`
         });
       } else {
-        window.speakEnglishWord(fullSentence, undefined, { toggleSlowOnRepeat: !!opts.toggleSlowOnRepeat });
+        window.speakEnglishWord(fullSentence, 0.82, { toggleSlowOnRepeat: !!opts.toggleSlowOnRepeat });
       }
     }
 
@@ -2916,7 +2924,7 @@
           this.enemyBolts = [];
           this.emitHud();
           if (this.clozeStyle === 'infer_cloze') {
-            this.state.clozeCompleteTimer = 2.65;
+            this.state.clozeCompleteTimer = 3.4;
             this.speakClozePrompt(matchedWord, {
               fullSentenceOnly: true,
               onDone: () => {
