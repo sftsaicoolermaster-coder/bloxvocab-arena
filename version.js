@@ -2,10 +2,20 @@
   'use strict';
 
   // Single source of truth for CubeVocab Arena semantic versioning (fixed URL, in-place upgrades)
-  window.CUBEVOCAB_VERSION = '2.13.1';
+  window.CUBEVOCAB_VERSION = '2.13.2';
   window.CUBEVOCAB_RELEASE_DATE = '2027-01-01';
 
   window.CUBEVOCAB_CHANGELOG = [
+    {
+      version: '2.13.2',
+      date: '2027-01-01',
+      title: '美式發音再放慢＋語速微調拉桿＋母語神經聲線排序強化',
+      items: [
+        '全面調慢預設語速為「📘 課堂清晰」（句子 0.74x、單字 0.82x），另提供「🐢 超慢跟讀」（句子 0.64x、單字 0.72x）與連點兩次 🔊 超慢重唸（0.60x），句後停頓延長至 0.65 秒',
+        '「🎙️ 美式發音」視窗新增「🎚️ 語速微調拉桿（0.55x～1.00x）」與即時整句試聽，可依裝置微調到最舒服的速度',
+        '強化母語聲線挑選引擎：完整納入 Android Google 全系列網路神經聲線（en-us-x-*-network）與 Microsoft/Apple Premium/Siri，主動降權 Samsung TTS／Compact／舊版系統機械音，並修正切換發音時首字氣音被截斷的問題'
+      ]
+    },
     {
       version: '2.13.1',
       date: '2027-01-01',

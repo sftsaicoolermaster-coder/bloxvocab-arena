@@ -10,7 +10,8 @@
   let cachedVoices = [];
   let lockedUsVoice = null;
   let preferredUsVoiceURI = '';
-  let voiceStyle = 'natural'; // 'natural' | 'clear' | 'slow'
+  let voiceStyle = 'clear'; // 'slow' | 'clear' (default calmer teacher pace) | 'natural'
+  let customSentenceRate = 0; // 0 = follow preset; 0.55..1.00 = user slider override
   let activeUtterance = null;
   let speakSeq = 0;
   let neuralFailCount = 0;
@@ -20,9 +21,13 @@
 
   try {
     preferredUsVoiceURI = localStorage.getItem('cubevocab_us_voice_uri') || '';
-    const savedStyle = localStorage.getItem('cubevocab_voice_style');
+    const savedStyle = localStorage.getItem('cubevocab_voice_style_v2');
     if (savedStyle === 'natural' || savedStyle === 'clear' || savedStyle === 'slow') {
       voiceStyle = savedStyle;
+    }
+    const savedRate = parseFloat(localStorage.getItem('cubevocab_voice_rate_custom') || '0');
+    if (Number.isFinite(savedRate) && savedRate >= 0.55 && savedRate <= 1.0) {
+      customSentenceRate = Math.round(savedRate * 100) / 100;
     }
   } catch {}
 
@@ -46,30 +51,36 @@
     const uri = String(v.voiceURI || '');
     const full = `${name} ${uri}`;
 
+    // Explicitly deprioritize flat / robotic OEM engines (Samsung TTS, Pico, Compact)
+    if (/samsung|\bsmt\b|pico|flite|espeak/i.test(full)) return 25;
+
     // Tier 1: Ultra-natural Neural / Natural / Premium / Siri American voices (90-100)
-    if (/Microsoft (Ava|Andrew|Emma|Brian|Aria|Jenny|Guy|Ana|Steffan|Christopher|Michelle).*Natural/i.test(name)) {
-      if (/Ava|Andrew|Aria|Jenny/i.test(name)) return 100;
-      return 97;
+    if (/Microsoft (Ava|Andrew|Emma|Brian|Aria|Jenny|Guy|Ana|Steffan|Christopher|Michelle|Eric|Roger).*Natural/i.test(name)) {
+      if (/Ava|Andrew|Emma|Aria|Jenny/i.test(name)) return 100;
+      return 98;
     }
-    if (/Microsoft .*Online.*Natural/i.test(name)) return 96;
-    if (/(Ava|Zoe|Samantha|Evan|Noelle|Nicky|Allison|Nathan|Aaron).*Premium/i.test(full)) return 99;
+    if (/Microsoft .*Online.*Natural/i.test(name)) return 97;
+    if (/(Ava|Zoe|Evan|Noelle|Nicky|Allison|Samantha|Nathan|Aaron).*Premium/i.test(full)) return 99;
     if (/\bSiri\b/i.test(name) && /Voice|United States|en[-_]US/i.test(full)) return 98;
-    if (/(Ava|Zoe|Samantha|Evan|Noelle|Nicky|Allison|Nathan|Aaron).*Enhanced/i.test(full)) return 96;
-    if (/en-us-x-(tpf|iob|iol|tpd|sfg)-network/i.test(full)) return 94;
-    if (/Google US English/i.test(name)) return 93;
-    if (/Natural|Neural|Premium|WaveNet|Studio/i.test(full)) return 91;
+    if (/(Ava|Zoe|Evan|Noelle|Nicky|Allison|Samantha|Nathan|Aaron).*Enhanced/i.test(full)) return 96;
+    // All modern Google Android network neural en-US voices (tpf, iob, iol, tpd, sfg, iog, iom, tpc, etc.)
+    if (/en[-_]us[-_]x[-_](tpf|iob|iol|tpd|sfg|iog|iom|tpc)[-_]network/i.test(full)) return 96;
+    if (/en[-_]us[-_]x[-_][a-z0-9]+[-_]network/i.test(full)) return 95;
+    if (/Google US English/i.test(name)) return 94;
+    if (/Natural|Neural|Premium|WaveNet|Studio|Chirp/i.test(full)) return 92;
 
     // Tier 2: High-definition modern local American voices (75-89)
-    if (/en-us-x-(tpf|iob|iol|tpd|sfg)-local/i.test(full)) return 87;
+    if (/en[-_]us[-_]x[-_][a-z0-9]+[-_]local/i.test(full)) return 88;
     if (/Enhanced/i.test(full)) return 86;
-    if (/^(Ava|Zoe|Nicky|Allison|Evan|Noelle|Aaron)\b/i.test(name)) return 84;
-    if (/^(Samantha|Alex)\b/i.test(name)) return 80;
-    if (/Google.*English.*United States/i.test(name)) return 82;
+    if (/\bcompact\b/i.test(full)) return 36;
+    if (/^(Ava|Zoe|Nicky|Allison|Evan|Noelle|Aaron|Nathan)\b/i.test(name)) return 84;
+    if (/Google.*English.*United States/i.test(name)) return 83;
+    if (/^(Samantha|Alex)\b/i.test(name)) return 78;
 
-    // Tier 3: Older robotic local system voices (35-65) — strictly below neural/premium
-    if (/Microsoft (Zira|David|Mark|Eva)/i.test(name)) return 46;
-    if (/English.*United States/i.test(name)) return 55;
-    return v.localService ? 42 : 50;
+    // Tier 3: Older robotic local system voices (30-55) — strictly below neural/premium
+    if (/Microsoft (Zira|David|Mark|Eva|Richard)/i.test(name)) return 34;
+    if (/English.*United States/i.test(name)) return 52;
+    return v.localService ? 40 : 48;
   }
 
   function getVoiceTier(v) {
@@ -140,11 +151,19 @@
     }
   }
 
+  function getEffectiveSentenceRate() {
+    if (customSentenceRate >= 0.55 && customSentenceRate <= 1.0) return customSentenceRate;
+    if (voiceStyle === 'slow') return 0.64;
+    if (voiceStyle === 'natural') return 0.80;
+    return 0.74; // 'clear' default
+  }
+
   window.getUsVoiceInfo = function () {
     refreshSpeechVoices();
     const list = getAmericanVoices();
     const active = pickAmericanVoice(false);
     const activeMeta = active ? getVoiceTier(active) : { tier: 'basic', badge: '🔊 系統預設美式', score: 0 };
+    const sentRate = getEffectiveSentenceRate();
     return {
       supported: typeof window.speechSynthesis !== 'undefined',
       activeName: active ? active.name : '',
@@ -152,6 +171,9 @@
       activeTier: activeMeta.tier,
       activeBadge: activeMeta.badge,
       style: voiceStyle,
+      customRate: customSentenceRate,
+      sentenceRate: sentRate,
+      wordRate: Math.min(0.95, Math.round((sentRate + 0.08) * 100) / 100),
       voices: list.map((v) => {
         const meta = getVoiceTier(v);
         return {
@@ -178,8 +200,21 @@
   window.setUsVoiceStyle = function (style) {
     if (style !== 'natural' && style !== 'clear' && style !== 'slow') return voiceStyle;
     voiceStyle = style;
-    try { localStorage.setItem('cubevocab_voice_style', voiceStyle); } catch {}
+    customSentenceRate = 0;
+    try {
+      localStorage.setItem('cubevocab_voice_style_v2', voiceStyle);
+      localStorage.removeItem('cubevocab_voice_rate_custom');
+    } catch {}
     return voiceStyle;
+  };
+
+  window.setUsVoiceRate = function (rateVal) {
+    const num = parseFloat(rateVal);
+    if (!Number.isFinite(num)) return getEffectiveSentenceRate();
+    const clamped = Math.max(0.55, Math.min(1.0, Math.round(num * 100) / 100));
+    customSentenceRate = clamped;
+    try { localStorage.setItem('cubevocab_voice_rate_custom', String(clamped)); } catch {}
+    return clamped;
   };
 
   window.unlockVoiceAudio = function () {
@@ -202,21 +237,16 @@
   }
 
   function resolveNativeRate(requestedRate, voiceObj, forceSlow, isSentence = false) {
-    const isNeural = voiceObj ? scoreAmericanVoice(voiceObj) >= 90 : false;
+    const baseSentence = getEffectiveSentenceRate();
     if (isSentence) {
-      if (forceSlow) return 0.70;
-      if (voiceStyle === 'slow') return isNeural ? 0.72 : 0.70;
-      if (voiceStyle === 'clear') return isNeural ? 0.78 : 0.76;
-      // Friendly native teacher sentence speed: ~18% calmer than rapid conversational speed
-      if (typeof requestedRate === 'number' && requestedRate < 0.85) return requestedRate;
-      return isNeural ? 0.82 : 0.80;
+      if (forceSlow) return Math.max(0.55, Math.min(0.60, Math.round((baseSentence - 0.12) * 100) / 100));
+      if (typeof requestedRate === 'number' && requestedRate < baseSentence) return Math.max(0.55, requestedRate);
+      return baseSentence;
     }
-    if (forceSlow) return 0.76;
-    if (voiceStyle === 'slow') return isNeural ? 0.82 : 0.80;
-    if (voiceStyle === 'clear') return isNeural ? 0.90 : 0.87;
-    // 'natural' native American cadence for single words
-    if (typeof requestedRate === 'number' && requestedRate <= 0.88) return requestedRate;
-    return isNeural ? 0.99 : 0.94;
+    const baseWord = Math.min(0.92, Math.round((baseSentence + 0.08) * 100) / 100);
+    if (forceSlow) return Math.max(0.58, Math.min(0.66, Math.round((baseWord - 0.14) * 100) / 100));
+    if (typeof requestedRate === 'number' && requestedRate < baseWord) return Math.max(0.58, requestedRate);
+    return baseWord;
   }
 
   // Synchronous natural Standard American English (en-US) speech with neural-friendly warm-up & smart tap-again slow repeat
@@ -307,21 +337,29 @@
           triggerRecovery();
         };
 
-        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        const wasBusy = !!(window.speechSynthesis.speaking || window.speechSynthesis.pending);
+        if (wasBusy) {
           window.speechSynthesis.cancel();
         }
         if (window.speechSynthesis.paused) {
           window.speechSynthesis.resume();
         }
-        window.speechSynthesis.speak(utter);
-
-        // Generous 1850ms warm-up for online neural voices (Edge Natural / Google US English / Android network)
-        const timeoutMs = (voiceObj && !voiceObj.localService) ? 1850 : 950;
-        watchdog = setTimeout(() => {
-          if (!started && !settled && mySeq === speakSeq) {
-            triggerRecovery();
-          }
-        }, timeoutMs);
+        const dispatchSpeak = () => {
+          if (mySeq !== speakSeq || settled) return;
+          window.speechSynthesis.speak(utter);
+          // Generous 1900ms warm-up for online neural voices (Edge Natural / Google US English / Android network)
+          const timeoutMs = (voiceObj && !voiceObj.localService) ? 1900 : 1000;
+          watchdog = setTimeout(() => {
+            if (!started && !settled && mySeq === speakSeq) {
+              triggerRecovery();
+            }
+          }, timeoutMs);
+        };
+        if (wasBusy) {
+          setTimeout(dispatchSpeak, 45);
+        } else {
+          dispatchSpeak();
+        }
       } catch {
         triggerRecovery();
       }
@@ -359,16 +397,18 @@
       lastSpokenSlow = forceSlow;
     }
 
+    let seqWasBusy = false;
     if (typeof window.speechSynthesis !== 'undefined') {
       try {
         if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          seqWasBusy = true;
           window.speechSynthesis.cancel();
         }
         if (window.speechSynthesis.paused) window.speechSynthesis.resume();
       } catch {}
     }
 
-    const totalSafetyMs = Math.min(11000, Math.max(3500, steps.length * 3200));
+    const totalSafetyMs = Math.min(13000, Math.max(4200, steps.length * 4000));
     if (window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(true, totalSafetyMs);
 
     const finishAll = () => {
@@ -396,7 +436,7 @@
       }
       if (step.type === 'ding') {
         try { if (typeof step.fn === 'function') step.fn(); } catch {}
-        setTimeout(() => runStep(idx + 1), Math.max(120, step.ms || 260));
+        setTimeout(() => runStep(idx + 1), Math.max(120, step.ms || 280));
         return;
       }
       if (step.type === 'speak') {
@@ -428,8 +468,8 @@
             started = true;
             neuralFailCount = 0;
             clearTimeout(watchdog);
-            // Guard against stuck utterance without onend on long sentences spoken slowly
-            watchdog = setTimeout(doneStep, Math.max(3000, clean.length * 145));
+            // Generous guard for calm slow sentences
+            watchdog = setTimeout(doneStep, Math.max(3600, clean.length * 185));
           };
           utter.onend = () => {
             if (activeUtterance === utter) activeUtterance = null;
@@ -440,7 +480,7 @@
             doneStep();
           };
           window.speechSynthesis.speak(utter);
-          const startWaitMs = (voiceObj && !voiceObj.localService) ? 1900 : 1000;
+          const startWaitMs = (voiceObj && !voiceObj.localService) ? 1950 : 1050;
           watchdog = setTimeout(() => {
             if (!started && !settled && mySeq === speakSeq) {
               doneStep();
@@ -454,7 +494,11 @@
       runStep(idx + 1);
     };
 
-    runStep(0);
+    if (seqWasBusy) {
+      setTimeout(() => runStep(0), 45);
+    } else {
+      runStep(0);
+    }
   };
 
   // ---------- Browser-Native Voice Letter Shooter (Web Speech API + Active-Field Homophone Resolver) ----------
@@ -1674,19 +1718,19 @@
         return;
       }
 
-      // Default 'listen_sentence': speak complete sentence calmly -> 520ms breath pause -> repeat target word clearly!
+      // Default 'listen_sentence': speak complete sentence calmly -> 650ms breath pause -> repeat target word clearly!
       if (window.speakEnglishSequence) {
         const steps = [
           { type: 'speak', text: fullSentence, isSentence: true },
-          { type: 'pause', ms: 520 },
-          { type: 'speak', text: target.w, rate: 0.84 }
+          { type: 'pause', ms: 650 },
+          { type: 'speak', text: target.w }
         ];
         window.speakEnglishSequence(steps, {
           ...slowOpt,
           key: `cloze_listen_${target.w}`
         });
       } else {
-        window.speakEnglishWord(fullSentence, 0.82, { toggleSlowOnRepeat: !!opts.toggleSlowOnRepeat });
+        window.speakEnglishWord(fullSentence, undefined, { toggleSlowOnRepeat: !!opts.toggleSlowOnRepeat });
       }
     }
 
@@ -2924,7 +2968,7 @@
           this.enemyBolts = [];
           this.emitHud();
           if (this.clozeStyle === 'infer_cloze') {
-            this.state.clozeCompleteTimer = 3.4;
+            this.state.clozeCompleteTimer = 4.2;
             this.speakClozePrompt(matchedWord, {
               fullSentenceOnly: true,
               onDone: () => {

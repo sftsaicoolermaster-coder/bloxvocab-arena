@@ -3198,11 +3198,14 @@
         ).join('')
       : '<option value="">系統預設美式英語（en-US）</option>';
 
-    const curStyle = vInfo.style || 'natural';
+    const curStyle = vInfo.style || 'clear';
+    const curSentRate = typeof vInfo.sentenceRate === 'number' ? vInfo.sentenceRate : 0.74;
+    const curWordRate = typeof vInfo.wordRate === 'number' ? vInfo.wordRate : 0.82;
+    const isCustomRate = (vInfo.customRate || 0) >= 0.55;
     const styles = [
-      { id: 'natural', label: '🎙️ 母語自然 (1.0x)', desc: '最貼近美國母語老師語調' },
-      { id: 'clear',   label: '📘 教學標準 (0.92x)', desc: '清晰流暢適合跟讀' },
-      { id: 'slow',    label: '🐢 慢速拼讀 (0.80x)', desc: '放慢拆解音節好辨識' }
+      { id: 'slow',    label: '🐢 超慢跟讀 (0.64x)', desc: '句子 0.64x · 單字 0.72x' },
+      { id: 'clear',   label: '📘 課堂清晰 (0.74x)', desc: '預設推薦 · 句子 0.74x' },
+      { id: 'natural', label: '🎙️ 母語標準 (0.80x)', desc: '句子 0.80x · 單字 0.88x' }
     ];
 
     const tierColor = vInfo.activeTier === 'neural'
@@ -3220,13 +3223,13 @@
           </span>
         </div>
         <p class="text-xs text-slate-300 font-bold">
-          系統會自動優先挑選本機／瀏覽器最自然的神經網路母語聲線（如 Microsoft Natural、Apple Premium／Enhanced、Google US English），並支援<strong>戰鬥中連點兩次 🔊 自動慢速重唸</strong>！
+          系統會自動優先挑選本機／瀏覽器最道地的神經網路母語聲線（自動避開生硬系統音），並支援<strong>戰鬥中連點兩次 🔊 超慢重唸（0.60x）</strong>！
         </p>
 
         <div class="grid grid-cols-3 gap-1.5">
           ${styles.map((s) => `
             <button type="button" data-voice-style="${s.id}" class="cube-3d rounded-xl border-2 px-2 py-2 text-left cursor-pointer transition-all ${
-              curStyle === s.id
+              !isCustomRate && curStyle === s.id
                 ? 'border-amber-400 bg-amber-400/20 text-white'
                 : 'border-slate-700 bg-slate-900/80 text-slate-300 hover:border-slate-500'
             }">
@@ -3236,30 +3239,48 @@
           `).join('')}
         </div>
 
+        <div class="rounded-xl bg-slate-900/90 border border-slate-700 px-3 py-2 flex flex-wrap items-center gap-2.5">
+          <span class="text-xs font-black text-amber-300 whitespace-nowrap">🎚️ 語速微調</span>
+          <input id="usVoiceRateSlider" type="range" min="0.55" max="1.00" step="0.01" value="${curSentRate.toFixed(2)}" class="flex-1 min-w-[140px] accent-amber-400 cursor-pointer" />
+          <span id="usVoiceRateLabel" class="text-xs font-black text-white whitespace-nowrap">句子 ${curSentRate.toFixed(2)}x · 單字 ${curWordRate.toFixed(2)}x</span>
+        </div>
+
         <div class="flex flex-wrap items-center gap-2">
           <select id="usVoiceSelect" class="flex-1 min-w-[200px] rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white font-bold">
             ${voiceOptionsHtml}
           </select>
-          <button id="testUsVoiceBtn" type="button" class="cube-3d px-3 py-2 rounded-xl bg-sky-400 border-b-4 border-sky-600 text-slate-950 text-xs font-black cursor-pointer">🔊 試聽自然母語</button>
-          <button id="testUsSlowBtn" type="button" class="cube-3d px-3 py-2 rounded-xl bg-emerald-400 border-b-4 border-emerald-600 text-slate-950 text-xs font-black cursor-pointer">🐢 試聽慢速重唸</button>
+          <button id="testUsVoiceBtn" type="button" class="cube-3d px-3 py-2 rounded-xl bg-sky-400 border-b-4 border-sky-600 text-slate-950 text-xs font-black cursor-pointer">🔊 試聽整句語速</button>
+          <button id="testUsSlowBtn" type="button" class="cube-3d px-3 py-2 rounded-xl bg-emerald-400 border-b-4 border-emerald-600 text-slate-950 text-xs font-black cursor-pointer">🐢 試聽超慢重唸</button>
         </div>
 
         <div class="rounded-xl bg-slate-900/85 border border-slate-700/80 p-2.5 text-[11px] text-slate-300 font-bold space-y-1">
-          <div class="text-sky-300 font-black">💡 讓手機／電腦發音更像真實美國母語老師的小秘訣：</div>
-          <div>• <strong>iPhone / iPad</strong>：到「設定 → 輔助使用 → 語音內容 → 聲音 → 英文(美國)」免費下載 <strong>Ava (進階/Premium)</strong> 或 <strong>Zoe (Premium)</strong>，重新整理即自動套用！</div>
-          <div>• <strong>Android 手機</strong>：建議使用 Chrome 並於「系統設定 → 文字轉語音」選用 <strong>Google 語音服務</strong>（美式英語高音質）。</div>
-          <div>• <strong>電腦瀏覽器</strong>：使用 <strong>Microsoft Edge</strong> 或 <strong>Chrome</strong> 可自動啟用 <strong>Natural / Google US English</strong> 神經網路母語聲線。</div>
+          <div class="text-sky-300 font-black">💡 讓手機／電腦發音更接近「真實美籍母語老師」的方法：</div>
+          <div>• <strong>電腦／手機最推薦 Microsoft Edge 瀏覽器</strong>：免費內建 <strong>Microsoft Ava / Andrew Online (Natural)</strong> 神經母語人聲，最自然道地！</div>
+          <div>• <strong>iPhone / iPad</strong>：預設僅有壓縮版 Samantha，請至「設定 → 輔助使用 → 語音內容 → 聲音 → 英文(美國)」免費下載 <strong>Ava (進階版)</strong> 或 <strong>Zoe (進階版)</strong>，重新整理即自動切換！</div>
+          <div>• <strong>Android 手機</strong>：請於「系統設定 → 文字轉語音」選用 <strong>Google 語音服務</strong>（勿選 Samsung TTS），即可啟用 Google 美式神經人聲。</div>
         </div>
       </div>`;
   }
 
   function bindVoicePanelEvents(rerenderFn) {
+    const speakSampleSentence = (slow = false) => {
+      engine.unlockAudio();
+      if (window.speakEnglishSequence) {
+        window.speakEnglishSequence([
+          { type: 'speak', text: 'Please keep our classroom clean and tidy.', isSentence: true },
+          { type: 'pause', ms: 650 },
+          { type: 'speak', text: 'classroom' }
+        ], { slow });
+      } else {
+        window.speakEnglishWord('Please keep our classroom clean and tidy.', undefined, { slow });
+      }
+    };
+
     const voiceSelect = $('usVoiceSelect');
     if (voiceSelect) {
       voiceSelect.addEventListener('change', () => {
         if (window.setPreferredUsVoice) window.setPreferredUsVoice(voiceSelect.value);
-        engine.unlockAudio();
-        window.speakEnglishWord('Welcome back! Let us practice dining room, butterfly, and schedule.');
+        speakSampleSentence(false);
         if (typeof rerenderFn === 'function') rerenderFn();
       });
     }
@@ -3267,24 +3288,33 @@
       btn.addEventListener('click', () => {
         const st = btn.getAttribute('data-voice-style');
         if (window.setUsVoiceStyle) window.setUsVoiceStyle(st);
-        engine.unlockAudio();
-        window.speakEnglishWord('Good job! Dining room, butterfly, schedule.');
+        speakSampleSentence(false);
         if (typeof rerenderFn === 'function') rerenderFn();
       });
     });
+    const slider = $('usVoiceRateSlider');
+    const sliderLbl = $('usVoiceRateLabel');
+    if (slider) {
+      slider.addEventListener('input', () => {
+        const val = parseFloat(slider.value);
+        if (Number.isFinite(val) && sliderLbl) {
+          const wRate = Math.min(0.92, Math.round((val + 0.08) * 100) / 100);
+          sliderLbl.textContent = `句子 ${val.toFixed(2)}x · 單字 ${wRate.toFixed(2)}x`;
+        }
+      });
+      slider.addEventListener('change', () => {
+        if (window.setUsVoiceRate) window.setUsVoiceRate(slider.value);
+        speakSampleSentence(false);
+        if (typeof rerenderFn === 'function') rerenderFn();
+      });
+    }
     const testBtn = $('testUsVoiceBtn');
     if (testBtn) {
-      testBtn.addEventListener('click', () => {
-        engine.unlockAudio();
-        window.speakEnglishWord('Welcome to CubeVocab Arena! Water, tomato, dining room, and schedule.');
-      });
+      testBtn.addEventListener('click', () => speakSampleSentence(false));
     }
     const testSlowBtn = $('testUsSlowBtn');
     if (testSlowBtn) {
-      testSlowBtn.addEventListener('click', () => {
-        engine.unlockAudio();
-        window.speakEnglishWord('dining room, butterfly, schedule', undefined, { slow: true });
-      });
+      testSlowBtn.addEventListener('click', () => speakSampleSentence(true));
     }
   }
 
