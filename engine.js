@@ -324,6 +324,131 @@
     speakAttempt(usVoice, true);
   };
 
+  window.cancelEnglishSpeech = function () {
+    speakSeq++;
+    activeUtterance = null;
+    if (typeof window.speechSynthesis !== 'undefined') {
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
+    if (window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
+  };
+
+  // Sequential speech runner for Cloze sentences: supports full-sentence -> pause -> word, or before -> ding -> after!
+  window.speakEnglishSequence = function (steps, opts) {
+    if (!Array.isArray(steps) || !steps.length) return;
+    const options = opts && typeof opts === 'object' ? opts : {};
+    const mySeq = ++speakSeq;
+
+    let forceSlow = Boolean(options.slow);
+    if (options.toggleSlowOnRepeat && options.key) {
+      const key = String(options.key).toLowerCase();
+      const now = Date.now();
+      if (lastSpokenWord === key && (now - lastSpokenAt) < 4600 && !lastSpokenSlow) {
+        forceSlow = true;
+      }
+      lastSpokenWord = key;
+      lastSpokenAt = now;
+      lastSpokenSlow = forceSlow;
+    }
+
+    if (typeof window.speechSynthesis !== 'undefined') {
+      try {
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
+        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+      } catch {}
+    }
+
+    const totalSafetyMs = Math.min(11000, Math.max(3500, steps.length * 3200));
+    if (window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(true, totalSafetyMs);
+
+    const finishAll = () => {
+      if (mySeq !== speakSeq) return;
+      if (window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
+      if (typeof options.onDone === 'function') {
+        try { options.onDone(); } catch {}
+      }
+    };
+
+    const runStep = (idx) => {
+      if (mySeq !== speakSeq) return;
+      if (idx >= steps.length) {
+        finishAll();
+        return;
+      }
+      const step = steps[idx];
+      if (!step) {
+        runStep(idx + 1);
+        return;
+      }
+      if (step.type === 'pause') {
+        setTimeout(() => runStep(idx + 1), Math.max(40, step.ms || 250));
+        return;
+      }
+      if (step.type === 'ding') {
+        try { if (typeof step.fn === 'function') step.fn(); } catch {}
+        setTimeout(() => runStep(idx + 1), Math.max(120, step.ms || 260));
+        return;
+      }
+      if (step.type === 'speak') {
+        const clean = normalizeSpokenText(step.text);
+        if (!clean || typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
+          runStep(idx + 1);
+          return;
+        }
+        let settled = false;
+        let started = false;
+        let watchdog = null;
+        const doneStep = () => {
+          if (settled || mySeq !== speakSeq) return;
+          settled = true;
+          clearTimeout(watchdog);
+          runStep(idx + 1);
+        };
+        const voiceObj = pickAmericanVoice(false);
+        try {
+          const utter = new SpeechSynthesisUtterance(clean);
+          utter.lang = 'en-US';
+          utter.rate = resolveNativeRate(step.rate, voiceObj, forceSlow);
+          utter.pitch = 1.0;
+          utter.volume = 1.0;
+          if (voiceObj) utter.voice = voiceObj;
+          activeUtterance = utter;
+
+          utter.onstart = () => {
+            started = true;
+            neuralFailCount = 0;
+            clearTimeout(watchdog);
+            // Guard against stuck utterance without onend on long sentences
+            watchdog = setTimeout(doneStep, Math.max(2400, clean.length * 115));
+          };
+          utter.onend = () => {
+            if (activeUtterance === utter) activeUtterance = null;
+            doneStep();
+          };
+          utter.onerror = () => {
+            if (activeUtterance === utter) activeUtterance = null;
+            doneStep();
+          };
+          window.speechSynthesis.speak(utter);
+          const startWaitMs = (voiceObj && !voiceObj.localService) ? 1900 : 1000;
+          watchdog = setTimeout(() => {
+            if (!started && !settled && mySeq === speakSeq) {
+              doneStep();
+            }
+          }, startWaitMs);
+        } catch {
+          doneStep();
+        }
+        return;
+      }
+      runStep(idx + 1);
+    };
+
+    runStep(0);
+  };
+
   // ---------- Browser-Native Voice Letter Shooter (Web Speech API + Active-Field Homophone Resolver) ----------
   const LETTER_ALIASES = {
     a: ['a', 'ay', 'aye', 'eh', 'hey', 'ei'],
@@ -615,7 +740,7 @@
           emit('tts', '🔊 播音中（暫停收音避回音）');
         }
       },
-      notifyTtsSpeaking(speaking) {
+      notifyTtsSpeaking(speaking, safetyMs = 2600) {
         clearTimeout(ttsTailTimer);
         clearTimeout(ttsSafetyTimer);
         if (speaking) {
@@ -628,7 +753,7 @@
           ttsSafetyTimer = setTimeout(() => {
             ttsPaused = false;
             if (enabled && matchActive) startRecognitionNow();
-          }, 2600);
+          }, Math.max(1500, safetyMs || 2600));
         } else {
           // Wait 260ms echo tail after TTS finishes before reopening mic
           ttsTailTimer = setTimeout(() => {
@@ -636,6 +761,79 @@
             if (enabled && matchActive) startRecognitionNow();
           }, 260);
         }
+      },
+      resolveSpokenWord(alternatives, activeWords, expectedWord, isFinal) {
+        const alts = Array.isArray(alternatives) ? alternatives.filter(Boolean) : [];
+        const rawFirst = String(alts[0] || '').trim();
+        if (!alts.length) return { word: null, matched: false, isExpected: false, raw: rawFirst };
+
+        const norm = (s) => String(s || '')
+          .toLowerCase()
+          .replace(/['’]/g, '')
+          .replace(/[^a-z0-9\s-]/g, ' ')
+          .replace(/-/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        const buildForms = (w) => {
+          const base = norm(w);
+          const forms = new Set([base]);
+          if (base && !base.includes(' ')) {
+            forms.add(base + 's');
+            forms.add(base + 'es');
+            forms.add(base + 'ed');
+            forms.add(base + 'ing');
+            if (base.endsWith('y') && base.length > 2) forms.add(base.slice(0, -1) + 'ies');
+            if (base.endsWith('e') && base.length > 2) {
+              forms.add(base + 'd');
+              forms.add(base.slice(0, -1) + 'ing');
+            }
+          }
+          return Array.from(forms);
+        };
+
+        const activeList = (activeWords || []).map((w) => ({ orig: w, norm: norm(w), forms: buildForms(w) })).filter((x) => x.norm);
+        const expNorm = norm(expectedWord);
+        const expEntry = activeList.find((x) => x.norm === expNorm) || null;
+
+        const matchesEntry = (transcriptNorm, entry) => {
+          if (!transcriptNorm || !entry) return false;
+          const stripped = transcriptNorm.replace(/^(?:the|a|an)\s+/, '').trim();
+          for (const f of entry.forms) {
+            if (transcriptNorm === f || stripped === f) return true;
+            const esc = f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            if (new RegExp(`\\b${esc}\\b`, 'i').test(transcriptNorm)) return true;
+          }
+          return false;
+        };
+
+        const maxCheck = isFinal ? Math.min(alts.length, 5) : Math.min(alts.length, 2);
+
+        // 1. Expected-word priority: fires immediately on interim OR final when spoken transcript contains expected word
+        if (expEntry) {
+          for (let i = 0; i < maxCheck; i++) {
+            const tn = norm(alts[i]);
+            if (!tn) continue;
+            if (matchesEntry(tn, expEntry)) {
+              return { word: expEntry.orig, matched: true, isExpected: true, raw: rawFirst };
+            }
+          }
+        }
+
+        // 2. Wrong active field word: ONLY fire on isFinal (and ignore long chatter > 6 words unless exact)
+        if (isFinal) {
+          for (let i = 0; i < Math.min(alts.length, 5); i++) {
+            const tn = norm(alts[i]);
+            if (!tn || tn.split(' ').length > 6) continue;
+            for (const entry of activeList) {
+              if (matchesEntry(tn, entry)) {
+                return { word: entry.orig, matched: true, isExpected: entry.norm === expNorm, raw: rawFirst };
+              }
+            }
+          }
+        }
+
+        return { word: null, matched: false, isExpected: false, raw: rawFirst };
       }
     };
   })();
@@ -774,6 +972,25 @@
       pg.connect(ctx.destination);
       punch.start(now);
       punch.stop(now + dur + 0.01);
+    }
+
+    playClozeDing() {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      [880, 1174.66].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const t = now + idx * 0.055;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.11, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.17);
+      });
     }
 
     playCountdown(isGo) {
@@ -1049,6 +1266,13 @@
       this.hitmarkerColor = '#22c55e';
       this.screenShake = 0;
       this.hapticsEnabled = true;
+      this.clozeStyle = 'listen_sentence'; // 'listen_sentence' | 'infer_cloze'
+      try {
+        const savedCloze = localStorage.getItem('cubevocab_cloze_style');
+        if (savedCloze === 'listen_sentence' || savedCloze === 'infer_cloze') {
+          this.clozeStyle = savedCloze;
+        }
+      } catch {}
       this.lastFireHapticAt = 0;
 
       this.arenaSize = 20;
@@ -1368,13 +1592,100 @@
 
     syncVoiceMatchState() {
       if (!window.CubeVocabVoice) return;
-      const shouldListen = this.running && !this.paused && !this.countdownActive && this.config.mode === 'listen';
+      const voiceMode = this.config.mode === 'listen' || this.config.mode === 'cloze';
+      const shouldListen = this.running && !this.paused && !this.countdownActive && voiceMode;
       window.CubeVocabVoice.setMatchActive(shouldListen);
+    }
+
+    getClozeStyle() {
+      return this.clozeStyle === 'infer_cloze' ? 'infer_cloze' : 'listen_sentence';
+    }
+
+    setClozeStyle(style, replayNow = true) {
+      const next = style === 'infer_cloze' ? 'infer_cloze' : 'listen_sentence';
+      this.clozeStyle = next;
+      try { localStorage.setItem('cubevocab_cloze_style', next); } catch {}
+      if (this.running && this.config.mode === 'cloze') {
+        this.emitHud();
+        if (replayNow && !this.paused && !this.countdownActive && this.state.targetWord && !this.state.clozeSolved) {
+          this.speakClozePrompt(this.state.targetWord, { toggleSlowOnRepeat: false });
+        }
+      }
+      return this.clozeStyle;
+    }
+
+    buildClozeFullSentence(target) {
+      if (!target) return '';
+      const ex = String(target.ex || '').trim();
+      if (/_{2,}/.test(ex)) {
+        return ex.replace(/_{2,}/g, target.w).replace(/\s+/g, ' ').trim();
+      }
+      return target.w || '';
+    }
+
+    speakClozePrompt(target, opts = {}) {
+      if (!target) return;
+      const ex = String(target.ex || '').trim();
+      const hasBlank = /_{2,}/.test(ex);
+      const fullSentence = this.buildClozeFullSentence(target);
+      const slowOpt = {
+        toggleSlowOnRepeat: !!opts.toggleSlowOnRepeat,
+        slow: !!opts.slow,
+        onDone: opts.onDone
+      };
+
+      // When already solved (e.g. Infer-Cloze celebration), read the complete filled sentence clearly!
+      if (opts.fullSentenceOnly) {
+        if (window.speakEnglishSequence) {
+          window.speakEnglishSequence([{ type: 'speak', text: fullSentence }], {
+            ...slowOpt,
+            key: `cloze_full_${target.w}`
+          });
+        } else {
+          window.speakEnglishWord(fullSentence);
+        }
+        return;
+      }
+
+      if (this.clozeStyle === 'infer_cloze') {
+        if (hasBlank && window.speakEnglishSequence) {
+          const parts = ex.split(/_{2,}/);
+          const before = String(parts[0] || '').trim();
+          const after = parts.slice(1).join(' ').trim();
+          const steps = [];
+          if (/[a-zA-Z]/.test(before)) steps.push({ type: 'speak', text: before });
+          steps.push({ type: 'ding', fn: () => this.sfx.playClozeDing(), ms: 260 });
+          if (/[a-zA-Z]/.test(after)) steps.push({ type: 'speak', text: after });
+          window.speakEnglishSequence(steps, {
+            ...slowOpt,
+            key: `cloze_infer_${target.w}`
+          });
+        } else {
+          this.sfx.playClozeDing();
+        }
+        return;
+      }
+
+      // Default 'listen_sentence': speak complete sentence -> brief pause -> repeat target word clearly!
+      if (window.speakEnglishSequence) {
+        const steps = [
+          { type: 'speak', text: fullSentence },
+          { type: 'pause', ms: 380 },
+          { type: 'speak', text: target.w, rate: 0.92 }
+        ];
+        window.speakEnglishSequence(steps, {
+          ...slowOpt,
+          key: `cloze_listen_${target.w}`
+        });
+      } else {
+        window.speakEnglishWord(fullSentence, undefined, { toggleSlowOnRepeat: !!opts.toggleSlowOnRepeat });
+      }
     }
 
     togglePause() {
       if (!this.running) return;
       this.paused = !this.paused;
+      if (this.paused && window.cancelEnglishSpeech) window.cancelEnglishSpeech();
       this.syncVoiceMatchState();
       if (this.cb.onPauseChange) this.cb.onPauseChange(this.paused);
     }
@@ -1389,9 +1700,15 @@
     }
 
     replayTargetAudio() {
-      if (this.state.targetWord) {
-        window.speakEnglishWord(this.state.targetWord.w, undefined, { toggleSlowOnRepeat: true });
+      if (!this.state.targetWord) return;
+      if (this.config.mode === 'cloze') {
+        this.speakClozePrompt(this.state.targetWord, {
+          toggleSlowOnRepeat: true,
+          fullSentenceOnly: !!this.state.clozeSolved
+        });
+        return;
       }
+      window.speakEnglishWord(this.state.targetWord.w, undefined, { toggleSlowOnRepeat: true });
     }
 
     revealHint() {
@@ -1475,7 +1792,9 @@
         correctCount: 0, shotCount: 0, targetWord: null, isBossWave: false, isMiniBossWave: false,
         activeScene: this.activeScene,
         hintRevealed: false, waveTimer: 0,
-        listenSpell: null
+        listenSpell: null,
+        clozeSolved: false,
+        clozeCompleteTimer: 0
       };
 
       // Pre-build cohesive Lesson Scene stage queue so all 10 words evoke the lesson's visual scene!
@@ -1540,6 +1859,7 @@
       this.paused = false;
       this.countdownActive = false;
       this.player.aiming = false;
+      if (window.cancelEnglishSpeech) window.cancelEnglishSpeech();
       this.syncVoiceMatchState();
       if (this.rafId) cancelAnimationFrame(this.rafId);
       this.startIdleLoop();
@@ -1818,6 +2138,8 @@
       this.state.hintRevealed = false;
       this.state.waveTimer = 0;
       this.state.listenSpell = spellPlan;
+      this.state.clozeSolved = false;
+      this.state.clozeCompleteTimer = 0;
       this.enemyBolts = [];
 
       const fwdX = Math.sin(this.player.yaw);
@@ -1920,9 +2242,15 @@
       }
 
       if (isBoss) this.sfx.playBoss();
-      if (this.config.autoSpeak || this.config.mode === 'listen') {
+      if (this.config.autoSpeak || this.config.mode === 'listen' || this.config.mode === 'cloze') {
         setTimeout(() => {
-          if (this.running && !this.paused && this.state.targetWord === target) this.replayTargetAudio();
+          if (this.running && !this.paused && this.state.targetWord === target && !this.state.clozeSolved) {
+            if (this.config.mode === 'cloze') {
+              this.speakClozePrompt(target, { toggleSlowOnRepeat: false });
+            } else {
+              this.replayTargetAudio();
+            }
+          }
         }, 160);
       }
       this.emitHud();
@@ -1955,6 +2283,7 @@
         this.cb.onHudUpdate({
           ...this.state,
           mode: this.config.mode,
+          clozeStyle: this.getClozeStyle(),
           aiming: this.player.aiming,
           weapon: this.weapon,
           buffs: this.buffs || { doublePts: 0, turbo: 0 },
@@ -2078,12 +2407,20 @@
         if (c.x > 48) c.x = -48;
       }
 
-      // Advance spelling wave smoothly after completion celebration (pauses automatically when game is paused)
+      // Advance spelling or cloze wave smoothly after completion celebration (pauses automatically when game is paused)
       const activeSpell = this.state.listenSpell;
       if (activeSpell && activeSpell.completing && activeSpell.completeTimer > 0) {
         activeSpell.completeTimer -= dt;
         if (activeSpell.completeTimer <= 0) {
           activeSpell.completeTimer = 0;
+          this.spawnWave();
+          return;
+        }
+      }
+      if (this.state.clozeSolved && this.state.clozeCompleteTimer > 0) {
+        this.state.clozeCompleteTimer -= dt;
+        if (this.state.clozeCompleteTimer <= 0) {
+          this.state.clozeCompleteTimer = 0;
           this.spawnWave();
           return;
         }
@@ -2096,10 +2433,11 @@
       const cosY = Math.cos(this.player.yaw), sinY = Math.sin(this.player.yaw);
       const stageAggro = Math.min(0.65, (this.state.stageNumber - 1) * 0.12);
       const fam = this.state.wordFamiliarity || { moveMult: 1.0, attackDelayMult: 1.0, graceSec: 1.6 };
-      const listenMoveScale = (this.config.mode === 'listen' && activeSpell) ? 0.65 : 1.0;
-      const famMoveMult = (fam.moveMult || 1.0) * listenMoveScale;
-      const famAtkDelay = (fam.attackDelayMult || 1.0) * (activeSpell ? 1.25 : 1.0);
-      const famGraceSec = (typeof fam.graceSec === 'number' ? fam.graceSec : 1.6) + (activeSpell ? 0.8 : 0);
+      const isCloze = this.config.mode === 'cloze';
+      const modeMoveScale = (this.config.mode === 'listen' && activeSpell) ? 0.65 : isCloze ? 0.75 : 1.0;
+      const famMoveMult = (fam.moveMult || 1.0) * modeMoveScale;
+      const famAtkDelay = (fam.attackDelayMult || 1.0) * (activeSpell ? 1.25 : isCloze ? 1.18 : 1.0);
+      const famGraceSec = (typeof fam.graceSec === 'number' ? fam.graceSec : 1.6) + (activeSpell ? 0.8 : isCloze ? 0.7 : 0);
 
       // Rotate which active melee bot leads the close-range rush so enemies flank instead of piling up
       const activeIndices = [];
@@ -2202,7 +2540,7 @@
       }
 
       // Final melee attack & offscreen arrow check using separated positions
-      const spellFreezeAttacks = !!(activeSpell && activeSpell.completing);
+      const spellFreezeAttacks = !!(activeSpell && activeSpell.completing) || !!this.state.clozeSolved;
       for (const bot of this.bots) {
         const enragedBoss = bot.isBoss && bot.bossRevealed;
         const dx = bot.x - this.player.x, dz = bot.z - this.player.z;
@@ -2435,6 +2773,15 @@
         }
       }
 
+      if (this.config.mode === 'cloze' && this.state.clozeSolved) {
+        if (this.state.clozeCompleteTimer > 0.15) {
+          this.state.clozeCompleteTimer = 0;
+          if (window.cancelEnglishSpeech) window.cancelEnglishSpeech();
+          this.spawnWave();
+        }
+        return;
+      }
+
       if (!hit) {
         this.triggerHaptic(this.weapon.isMelee ? 'meleeSwing' : 'fire', this.weapon.type);
         return;
@@ -2443,10 +2790,16 @@
         this.handleListenSpellHit(hit, endX, endY, now);
         return;
       }
+      this.resolveWordBotHit(hit, endX, endY, false);
+    }
+
+    resolveWordBotHit(hit, endX, endY, forceLethal = false) {
+      if (!hit) return;
       this.state.shotCount += 1;
 
       if (hit.isCorrect) {
-        hit.hp -= this.weapon.damage;
+        const dmg = forceLethal ? Math.max(this.weapon.damage, hit.hp) : this.weapon.damage;
+        hit.hp -= dmg;
         hit.hitFlash = 1.0;
         this.hitmarker = 1.0;
         this.hitmarkerColor = '#22c55e';
@@ -2523,7 +2876,13 @@
 
         this.state.wordIndex += 1;
         if (!this.state.isEndless && this.state.wordIndex >= this.state.wordsPerStage) {
-          if (this.config.autoSpeak) window.speakEnglishWord(matchedWord.w, 0.92);
+          if (this.config.mode === 'cloze') {
+            this.state.clozeSolved = true;
+            if (window.CubeVocabVoice) window.CubeVocabVoice.setMatchActive(false);
+            this.speakClozePrompt(matchedWord, { fullSentenceOnly: true });
+          } else if (this.config.autoSpeak) {
+            window.speakEnglishWord(matchedWord.w, 0.92);
+          }
           this.bots = [];
           this.enemyBolts = [];
           this.sfx.playVictory();
@@ -2532,6 +2891,7 @@
             if (!this.running) return;
             this.running = false;
             this.player.aiming = false;
+            this.syncVoiceMatchState();
             const acc = this.state.shotCount > 0 ? Math.round((this.state.correctCount / this.state.shotCount) * 100) : 100;
             const stars = this.state.hp >= 4 ? 3 : this.state.hp >= 2 ? 2 : 1;
             const stageBonusPts = 25 + stars * 15;
@@ -2546,7 +2906,28 @@
                 grade: this.config.grade, mode: this.config.mode
               });
             }
-          }, 680);
+          }, this.config.mode === 'cloze' && this.clozeStyle === 'infer_cloze' ? 1250 : 680);
+        } else if (this.config.mode === 'cloze') {
+          this.state.clozeSolved = true;
+          for (const rem of this.bots) {
+            if (rem !== hit) this.spawnShatter(rem.x, 1.5, rem.z, '#94a3b8', 6);
+          }
+          this.bots = [];
+          this.enemyBolts = [];
+          this.emitHud();
+          if (this.clozeStyle === 'infer_cloze') {
+            this.state.clozeCompleteTimer = 2.65;
+            this.speakClozePrompt(matchedWord, {
+              fullSentenceOnly: true,
+              onDone: () => {
+                if (this.state.clozeSolved && this.state.clozeCompleteTimer > 0.28) {
+                  this.state.clozeCompleteTimer = 0.28;
+                }
+              }
+            });
+          } else {
+            this.state.clozeCompleteTimer = 0.68;
+          }
         } else {
           this.spawnWave();
         }
@@ -2581,6 +2962,7 @@
         if (this.state.hp <= 0) {
           this.running = false;
           this.player.aiming = false;
+          this.syncVoiceMatchState();
           const acc = this.state.shotCount > 0 ? Math.round((this.state.correctCount / this.state.shotCount) * 100) : 0;
           if (this.cb.onStageComplete) {
             this.cb.onStageComplete({
@@ -2864,41 +3246,102 @@
       return true;
     }
 
+    fireAtWord(wordText) {
+      if (!this.running || this.paused || this.countdownActive) return false;
+      if (this.config.mode !== 'cloze' || this.state.clozeSolved) return false;
+      const targetNorm = String(wordText || '').trim().toLowerCase();
+      if (!targetNorm) return false;
+
+      const chosen = this.bots.find((b) => !b.dimmed && b.word && String(b.word.w || '').trim().toLowerCase() === targetNorm);
+      if (!chosen) return false;
+
+      const endX = chosen.screenBox ? chosen.screenBox.cx : this.width * 0.5;
+      const endY = chosen.screenBox ? chosen.screenBox.cy : this.height * 0.52;
+      if (!chosen.screenBox) {
+        this.player.yaw = Math.atan2(chosen.x - this.player.x, chosen.z - this.player.z);
+      }
+
+      this.sfx.playWeapon(this.weapon.soundProfile || 'pistol');
+      this.recoil = 0.72;
+      this.muzzleFlash = 0.85;
+      const muzzleX = this.player.adsFactor > 0.5 ? this.width * 0.5 : this.width * 0.69;
+      const muzzleY = this.player.adsFactor > 0.5 ? this.height * 0.58 : this.height * 0.76;
+      this.beams.push({
+        x1: muzzleX, y1: muzzleY,
+        x2: endX, y2: endY,
+        color: '#38bdf8',
+        isRail: true,
+        life: 0.24,
+        maxLife: 0.24
+      });
+
+      this.resolveWordBotHit(chosen, endX, endY, true);
+      return true;
+    }
+
     handleVoiceTranscript(payload) {
       if (!this.running || this.paused || this.countdownActive) return { consumed: false };
-      const spell = this.state.listenSpell;
-      if (this.config.mode !== 'listen' || !spell || spell.completing) return { consumed: false };
-      if (!window.CubeVocabVoice || typeof window.CubeVocabVoice.resolveSpokenLetter !== 'function') {
+      if (!window.CubeVocabVoice) return { consumed: false };
+
+      if (this.config.mode === 'listen') {
+        const spell = this.state.listenSpell;
+        if (!spell || spell.completing) return { consumed: false };
+        if (typeof window.CubeVocabVoice.resolveSpokenLetter !== 'function') return { consumed: false };
+        const activeLetters = this.bots.filter((b) => b.isLetterBot && !b.dimmed).map((b) => b.letter);
+        const expectedLetter = spell.expectedLetters[spell.filledCount] || '';
+        const resolved = window.CubeVocabVoice.resolveSpokenLetter(
+          payload.alternatives,
+          activeLetters,
+          expectedLetter,
+          !!payload.isFinal
+        );
+        if (resolved.matched && resolved.letter) {
+          const fired = this.fireAtLetter(resolved.letter, resolved.raw);
+          if (fired && this.cb.onVoiceFeedback) {
+            this.cb.onVoiceFeedback({
+              matched: true,
+              letter: resolved.letter,
+              isExpected: resolved.isExpected,
+              raw: resolved.raw
+            });
+          }
+          return { consumed: fired, letter: resolved.letter };
+        }
+        if (payload.isFinal && resolved.raw && this.cb.onVoiceFeedback) {
+          this.cb.onVoiceFeedback({ matched: false, letter: null, isExpected: false, raw: resolved.raw });
+        }
         return { consumed: false };
       }
-      const activeLetters = this.bots.filter((b) => b.isLetterBot && !b.dimmed).map((b) => b.letter);
-      const expectedLetter = spell.expectedLetters[spell.filledCount] || '';
-      const resolved = window.CubeVocabVoice.resolveSpokenLetter(
-        payload.alternatives,
-        activeLetters,
-        expectedLetter,
-        !!payload.isFinal
-      );
-      if (resolved.matched && resolved.letter) {
-        const fired = this.fireAtLetter(resolved.letter, resolved.raw);
-        if (fired && this.cb.onVoiceFeedback) {
-          this.cb.onVoiceFeedback({
-            matched: true,
-            letter: resolved.letter,
-            isExpected: resolved.isExpected,
-            raw: resolved.raw
-          });
+
+      if (this.config.mode === 'cloze') {
+        if (this.state.clozeSolved) return { consumed: false };
+        if (typeof window.CubeVocabVoice.resolveSpokenWord !== 'function') return { consumed: false };
+        const activeWords = this.bots.filter((b) => !b.dimmed && b.word && b.word.w).map((b) => b.word.w);
+        const expectedWord = this.state.targetWord ? this.state.targetWord.w : '';
+        const resolved = window.CubeVocabVoice.resolveSpokenWord(
+          payload.alternatives,
+          activeWords,
+          expectedWord,
+          !!payload.isFinal
+        );
+        if (resolved.matched && resolved.word) {
+          const fired = this.fireAtWord(resolved.word);
+          if (fired && this.cb.onVoiceFeedback) {
+            this.cb.onVoiceFeedback({
+              matched: true,
+              word: resolved.word,
+              isExpected: resolved.isExpected,
+              raw: resolved.raw
+            });
+          }
+          return { consumed: fired, word: resolved.word };
         }
-        return { consumed: fired, letter: resolved.letter };
+        if (payload.isFinal && resolved.raw && this.cb.onVoiceFeedback) {
+          this.cb.onVoiceFeedback({ matched: false, word: null, isExpected: false, raw: resolved.raw });
+        }
+        return { consumed: false };
       }
-      if (payload.isFinal && resolved.raw && this.cb.onVoiceFeedback) {
-        this.cb.onVoiceFeedback({
-          matched: false,
-          letter: null,
-          isExpected: false,
-          raw: resolved.raw
-        });
-      }
+
       return { consumed: false };
     }
 

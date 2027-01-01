@@ -457,11 +457,12 @@
   function syncVoiceShootBtn(mode) {
     const btn = $('voiceShootBtn');
     if (!btn) return;
-    const isListen = mode === 'listen';
-    btn.classList.toggle('hidden', !isListen);
-    btn.classList.toggle('inline-flex', isListen);
-    if (!isListen) return;
+    const isVoiceMode = mode === 'listen' || mode === 'cloze';
+    btn.classList.toggle('hidden', !isVoiceMode);
+    btn.classList.toggle('inline-flex', isVoiceMode);
+    if (!isVoiceMode) return;
 
+    const unitLabel = mode === 'cloze' ? '單字' : '字母';
     const vState = (window.CubeVocabVoice && window.CubeVocabVoice.getState()) || { enabled: false, status: 'off', text: '' };
     const supported = window.CubeVocabVoice && window.CubeVocabVoice.isSupported();
     if (!supported) {
@@ -477,11 +478,31 @@
     } else if (vState.enabled) {
       btn.textContent = '🎙️收音';
       btn.className = 'cube-3d shrink-0 h-7 sm:h-8 px-2 rounded-full bg-rose-500 text-white border-2 border-rose-700 text-[10px] sm:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap animate-pulse';
-      btn.title = '語音唸字母射擊已開啟（點此關閉）';
+      btn.title = `語音唸${unitLabel}射擊已開啟（點此關閉）`;
     } else {
       btn.textContent = '🎙️語音';
       btn.className = 'cube-3d shrink-0 h-7 sm:h-8 px-2 rounded-full bg-slate-200 text-slate-800 border-2 border-slate-400 text-[10px] sm:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap hover:bg-slate-300';
-      btn.title = '點此開啟「唸字母直接射擊」（播題目自動避回音）';
+      btn.title = `點此開啟「唸${unitLabel}直接射擊」（播題目自動避回音）`;
+    }
+  }
+
+  function syncClozeStyleBtn(mode, clozeStyle) {
+    const btn = $('clozeStyleBtn');
+    if (!btn) return;
+    const isCloze = mode === 'cloze';
+    btn.classList.toggle('hidden', !isCloze);
+    btn.classList.toggle('inline-flex', isCloze);
+    if (!isCloze) return;
+
+    const infer = clozeStyle === 'infer_cloze';
+    if (infer) {
+      btn.textContent = '🧩推理';
+      btn.className = 'cube-3d shrink-0 h-7 sm:h-8 px-2 rounded-full bg-violet-600 text-white border-2 border-violet-800 text-[10px] sm:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap';
+      btn.title = '目前：推理克漏字（空格叮聲跳過、答對唸整句）｜點此切換為聽句抓字';
+    } else {
+      btn.textContent = '🔊聽句';
+      btn.className = 'cube-3d shrink-0 h-7 sm:h-8 px-2 rounded-full bg-indigo-500 text-white border-2 border-indigo-700 text-[10px] sm:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap';
+      btn.title = '目前：聽句抓字（唸完整句＋重唸單字）｜點此切換為推理克漏字';
     }
   }
 
@@ -505,8 +526,12 @@
       if (info.isExpected) {
         setVoiceHudNote(`🎙️ 聽到「${ch}」→ 鎖定命中！`, 'text-emerald-600', 1100);
       }
+    } else if (info.matched && info.word) {
+      if (info.isExpected) {
+        setVoiceHudNote(`🎙️ 聽到「${info.word}」→ 鎖定命中！`, 'text-emerald-600', 1200);
+      }
     } else if (info.raw) {
-      const snippet = info.raw.length > 12 ? `${info.raw.slice(0, 12)}…` : info.raw;
+      const snippet = info.raw.length > 14 ? `${info.raw.slice(0, 14)}…` : info.raw;
       setVoiceHudNote(`🎙️ 聽到「${snippet}」（不在場上，已忽略）`, 'text-slate-500', 1400);
     }
   }
@@ -514,6 +539,7 @@
   function updateHud(hud) {
     lastHudSnapshot = hud;
     syncVoiceShootBtn(hud.mode);
+    syncClozeStyleBtn(hud.mode, hud.clozeStyle || (engine.getClozeStyle && engine.getClozeStyle()));
     hudHearts.textContent = '❤️'.repeat(Math.max(0, hud.hp)) + '🤍'.repeat(Math.max(0, hud.maxHp - hud.hp));
     const multiBadge = `📚自選${selectedBooks.length}`;
     hudStageBadge.textContent = hud.mode === 'endless'
@@ -662,10 +688,43 @@
       promptMain.textContent = hud.hintRevealed ? `${displayZh} (${target.w[0].toUpperCase()}...)` : '🔊 聽標準發音找單字！';
       promptSub.textContent = hud.hintRevealed ? (target.ipa ? `音標 ${target.ipa}` : `首字母 ${target.w[0].toUpperCase()}`) : '點 🔊 再聽一次美式發音';
     } else if (hud.mode === 'cloze') {
-      promptMain.className = 'text-lg sm:text-2xl font-black leading-tight truncate';
-      promptSub.className = 'text-xs font-bold text-slate-600 truncate';
-      promptMain.textContent = displayZh;
-      promptSub.textContent = hud.hintRevealed ? `${target.ex} · 首字母「${target.w[0].toUpperCase()}」` : target.ex;
+      const cStyle = hud.clozeStyle || (engine.getClozeStyle && engine.getClozeStyle()) || 'listen_sentence';
+      const isInfer = cStyle === 'infer_cloze';
+      const rawEx = String(target.ex || '').trim();
+      const solved = !!hud.clozeSolved;
+
+      promptMain.className = 'text-sm sm:text-base font-black leading-tight truncate';
+      if (solved) {
+        promptMain.innerHTML = `<span class="text-emerald-700">✅ ${escapeHtml(target.w)}</span> <span class="px-1.5 py-0.5 rounded-lg bg-sky-100 text-sky-900 text-xs font-black">${escapeHtml(displayZh)}</span>`;
+      } else if (hud.hintRevealed) {
+        promptMain.innerHTML = `<span class="text-amber-700">💡 ${escapeHtml(displayZh)}</span> <span class="text-xs text-slate-500">(${escapeHtml(target.w[0].toUpperCase())}...)</span>`;
+      } else if (isInfer) {
+        promptMain.textContent = hud.isBossWave ? '👑 克漏字魔王' : '🧩 克漏字推理';
+      } else {
+        promptMain.textContent = hud.isBossWave ? '👑 聽句抓字魔王' : '📝 聽句抓字';
+      }
+
+      const blankPill = solved
+        ? `<span class="inline-block px-1.5 py-0 rounded bg-emerald-500 text-white font-black shadow-sm">${escapeHtml(target.w)}</span>`
+        : '<span class="inline-block px-1.5 py-0 rounded bg-amber-300 text-slate-950 font-black ring-1 ring-amber-500">___</span>';
+      const sentenceHtml = /_{2,}/.test(rawEx)
+        ? escapeHtml(rawEx).replace(/_{2,}/g, blankPill)
+        : `${escapeHtml(rawEx || `${target.w[0].toUpperCase()}...`)} ${blankPill}`;
+
+      const vState = (window.CubeVocabVoice && window.CubeVocabVoice.getState()) || { enabled: false, status: 'off' };
+      let footerNote = '';
+      if (solved) {
+        footerNote = isInfer ? '<div class="text-[11px] font-black text-emerald-600 mt-0.5">🔊 朗讀完整句中…（點畫面可跳下一題）</div>' : '';
+      } else if (voiceHudNote) {
+        footerNote = `<div class="text-[11px] font-black ${voiceHudNoteColor} mt-0.5 truncate">${escapeHtml(voiceHudNote)}</div>`;
+      } else if (vState.enabled) {
+        footerNote = vState.status === 'tts'
+          ? '<div class="text-[11px] font-black text-sky-700 mt-0.5">🔊 播音中（暫停收音避回音）</div>'
+          : '<div class="text-[11px] font-black text-rose-600 mt-0.5">🎙️ 收音中…直接唸出答案單字或點擊射擊</div>';
+      }
+
+      promptSub.className = 'text-xs sm:text-sm font-extrabold text-slate-800 whitespace-normal leading-snug mt-0.5';
+      promptSub.innerHTML = `<div>${sentenceHtml}</div>${footerNote}`;
     } else {
       promptMain.className = 'text-lg sm:text-2xl font-black leading-tight truncate';
       promptSub.className = 'text-xs font-bold text-slate-600 truncate';
@@ -2182,15 +2241,17 @@
       setVoiceHudNote('此瀏覽器不支援語音辨識，請改用 Chrome／Safari 或直接點擊射擊', 'text-rose-600', 2800);
       return;
     }
+    const activeMode = (lastHudSnapshot && lastHudSnapshot.mode) || selectedMode;
+    const unitLabel = activeMode === 'cloze' ? '單字' : '字母';
     const nowOn = window.CubeVocabVoice.toggle();
     if (nowOn) {
       engine.syncVoiceMatchState();
       engine.triggerHaptic('toggleOn');
-      setVoiceHudNote('🎙️ 語音射擊已開！直接唸字母即可開火（播音自動避回音）', 'text-rose-600', 2000);
+      setVoiceHudNote(`🎙️ 語音射擊已開！直接唸${unitLabel}即可開火（播音自動避回音）`, 'text-rose-600', 2000);
     } else {
       setVoiceHudNote('🎙️ 語音射擊已關閉（可隨時點擊射擊）', 'text-slate-600', 1400);
     }
-    syncVoiceShootBtn('listen');
+    syncVoiceShootBtn(activeMode);
   }
   const voiceShootBtnEl = $('voiceShootBtn');
   if (voiceShootBtnEl) {
@@ -2204,6 +2265,37 @@
       e.stopPropagation();
       if (performance.now() - lastVoiceTouchAt < 380) return;
       handleToggleVoiceShoot();
+    });
+  }
+
+  let lastClozeStyleTouchAt = 0;
+  function handleToggleClozeStyle() {
+    if (!engine.getClozeStyle || !engine.setClozeStyle) return;
+    const cur = engine.getClozeStyle();
+    const next = cur === 'infer_cloze' ? 'listen_sentence' : 'infer_cloze';
+    engine.setClozeStyle(next, true);
+    engine.triggerHaptic('toggleOn');
+    syncClozeStyleBtn('cloze', next);
+    setVoiceHudNote(
+      next === 'infer_cloze'
+        ? '🧩 已切為「推理克漏字」：空格叮聲跳過、答對朗讀完整句'
+        : '🔊 已切為「聽句抓字」：唸完整句再重複目標單字',
+      next === 'infer_cloze' ? 'text-violet-700' : 'text-indigo-700',
+      2200
+    );
+  }
+  const clozeStyleBtnEl = $('clozeStyleBtn');
+  if (clozeStyleBtnEl) {
+    clozeStyleBtnEl.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      lastClozeStyleTouchAt = performance.now();
+      handleToggleClozeStyle();
+    }, { passive: false });
+    clozeStyleBtnEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (performance.now() - lastClozeStyleTouchAt < 380) return;
+      handleToggleClozeStyle();
     });
   }
 

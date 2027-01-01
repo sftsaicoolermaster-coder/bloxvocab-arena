@@ -2,10 +2,20 @@
   'use strict';
 
   // Single source of truth for CubeVocab Arena semantic versioning (fixed URL, in-place upgrades)
-  window.CUBEVOCAB_VERSION = '2.12.0';
+  window.CUBEVOCAB_VERSION = '2.13.0';
   window.CUBEVOCAB_RELEASE_DATE = '2027-01-01';
 
   window.CUBEVOCAB_CHANGELOG = [
+    {
+      version: '2.13.0',
+      date: '2027-01-01',
+      title: '「📝 句子填空」雙模式大升級（聽句抓字／推理克漏字＋🎙️語音唸單字射擊）',
+      items: [
+        '「📝 句子填空」全面升級雙模式一鍵切換：預設「🔊 聽句抓字」先自然唸出完整英文例句、停頓 0.38 秒後再重複唸一次目標單字，方便國小與聽力訓練；點橫幅「🧩推理」可切換為「推理克漏字」，唸句時空格以清脆叮聲跳過、預設隱藏中文，答對瞬間將單字填綠並朗讀完整句強化語感',
+        '橫幅完整顯示整句例句不再截斷，以發光方框標示空格，並將敵人移速降至 0.75x 留足閱讀與聽句時間；答對朗讀完整句時點擊畫面也可立即跳下一題',
+        '句子填空同步支援「🎙️ 語音唸單字射擊」：點開麥克風即可直接唸出答案單字（甚至唸整句帶出該單字）自動鎖定開火，支援複數／時態字尾容錯與播音防回音互鎖'
+      ]
+    },
     {
       version: '2.12.0',
       date: '2027-01-01',
