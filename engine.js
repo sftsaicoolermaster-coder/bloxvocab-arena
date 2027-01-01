@@ -243,7 +243,10 @@
         if (settled || started || mySeq !== speakSeq) return;
         settled = true;
         clearTimeout(watchdog);
-        if (!allowRecovery) return;
+        if (!allowRecovery) {
+          if (mySeq === speakSeq && window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
+          return;
+        }
         if (voiceObj && !voiceObj.localService) {
           neuralFailCount++;
         }
@@ -260,6 +263,8 @@
           speakAttempt(localUs, false);
         } else if (voiceObj) {
           speakAttempt(null, false);
+        } else if (mySeq === speakSeq && window.CubeVocabVoice) {
+          window.CubeVocabVoice.notifyTtsSpeaking(false);
         }
       };
 
@@ -281,12 +286,14 @@
           settled = true;
           clearTimeout(watchdog);
           if (activeUtterance === utter) activeUtterance = null;
+          if (mySeq === speakSeq && window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
         };
         utter.onerror = (ev) => {
           if (activeUtterance === utter) activeUtterance = null;
           if (ev && (ev.error === 'canceled' || ev.error === 'interrupted')) {
             settled = true;
             clearTimeout(watchdog);
+            if (mySeq === speakSeq && window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
             return;
           }
           triggerRecovery();
@@ -312,9 +319,326 @@
       }
     };
 
+    if (window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(true);
     const usVoice = pickAmericanVoice(false);
     speakAttempt(usVoice, true);
   };
+
+  // ---------- Browser-Native Voice Letter Shooter (Web Speech API + Active-Field Homophone Resolver) ----------
+  const LETTER_ALIASES = {
+    a: ['a', 'ay', 'aye', 'eh', 'hey', 'ei'],
+    b: ['b', 'be', 'bee', 'bi', 'bea'],
+    c: ['c', 'see', 'sea', 'si', 'cee', 'ci'],
+    d: ['d', 'de', 'dee', 'di'],
+    e: ['e', 'ee', 'ea', 'yi'],
+    f: ['f', 'ef', 'eff'],
+    g: ['g', 'ge', 'gee', 'ji', 'je'],
+    h: ['h', 'aitch', 'ach', 'age', 'etch'],
+    i: ['i', 'eye', 'ai'],
+    j: ['j', 'jay', 'jae', 'jei'],
+    k: ['k', 'kay', 'kaye', 'ke'],
+    l: ['l', 'el', 'ell', 'elle', 'al'],
+    m: ['m', 'em', 'am', 'mm'],
+    n: ['n', 'en', 'an', 'in', 'nn'],
+    o: ['o', 'oh', 'owe', 'oo'],
+    p: ['p', 'pe', 'pea', 'pee', 'pi'],
+    q: ['q', 'cue', 'queue', 'kew', 'kyu'],
+    r: ['r', 'ar', 'are', 'our', 'rr'],
+    s: ['s', 'es', 'ess', 'as'],
+    t: ['t', 'te', 'tea', 'tee', 'ti'],
+    u: ['u', 'you', 'yu', 'yew', 'ew'],
+    v: ['v', 've', 'vee', 'vi'],
+    w: ['w', 'double u', 'double you', 'doubleu', 'dubya'],
+    x: ['x', 'ex', 'eggs', 'ax', 'axe', 'ecs'],
+    y: ['y', 'why', 'wye', 'wai', 'wy'],
+    z: ['z', 'ze', 'zee', 'zed', 'zi']
+  };
+
+  const ALIAS_TO_LETTERS = new Map();
+  Object.keys(LETTER_ALIASES).forEach((ch) => {
+    for (const alias of LETTER_ALIASES[ch]) {
+      if (!ALIAS_TO_LETTERS.has(alias)) ALIAS_TO_LETTERS.set(alias, []);
+      const arr = ALIAS_TO_LETTERS.get(alias);
+      if (!arr.includes(ch)) arr.push(ch);
+    }
+  });
+
+  function extractLettersFromTranscript(rawText) {
+    let cleaned = String(rawText || '').toLowerCase().replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!cleaned) return [];
+    cleaned = cleaned.replace(/^(?:the\s+)?letter\s+/, '').trim();
+    if (!cleaned) return [];
+    const words = cleaned.split(' ');
+    // Ignore long background conversation (> 4 words) to prevent false triggers
+    if (words.length > 4) return [];
+
+    const out = [];
+    const addMapped = (phrase) => {
+      const mapped = ALIAS_TO_LETTERS.get(phrase);
+      if (mapped) {
+        for (const ch of mapped) {
+          if (!out.includes(ch)) out.push(ch);
+        }
+      }
+    };
+    // Full phrase first (captures "double u" / "double you")
+    addMapped(cleaned);
+    if (words.length >= 2) {
+      addMapped(words.slice(-2).join(' '));
+    }
+    // Check last spoken token (e.g. "um tea" -> "tea" -> "t")
+    const lastTok = words[words.length - 1];
+    addMapped(lastTok);
+    if (words.length === 1 && lastTok.length === 1 && /^[a-z]$/.test(lastTok) && !out.includes(lastTok)) {
+      out.push(lastTok);
+    }
+    return out;
+  }
+
+  function resolveSpokenLetter(alternatives, activeLetters, expectedLetter, isFinal) {
+    const alts = Array.isArray(alternatives) ? alternatives.filter(Boolean) : [];
+    const rawFirst = String(alts[0] || '').trim();
+    if (!alts.length) return { letter: null, matched: false, isExpected: false, raw: rawFirst };
+
+    const activeSet = new Set((activeLetters || []).map((c) => String(c).toLowerCase()));
+    const exp = expectedLetter ? String(expectedLetter).toLowerCase() : '';
+    const maxCheck = isFinal ? Math.min(alts.length, 5) : Math.min(alts.length, 2);
+
+    // 1. Expected-letter priority: fires immediately on interim OR final when spoken letter matches active target
+    if (exp && activeSet.has(exp)) {
+      for (let i = 0; i < maxCheck; i++) {
+        const mapped = extractLettersFromTranscript(alts[i]);
+        if (mapped.includes(exp)) {
+          return { letter: exp, matched: true, isExpected: true, raw: rawFirst };
+        }
+      }
+    }
+
+    // 2. Non-expected active field letter: ONLY fire on isFinal so transient interim guesses never cause false warnings!
+    if (isFinal) {
+      for (let i = 0; i < Math.min(alts.length, 5); i++) {
+        const mapped = extractLettersFromTranscript(alts[i]);
+        for (const ch of mapped) {
+          if (activeSet.has(ch)) {
+            return { letter: ch, matched: true, isExpected: ch === exp, raw: rawFirst };
+          }
+        }
+      }
+    }
+
+    return { letter: null, matched: false, isExpected: false, raw: rawFirst };
+  }
+
+  window.CubeVocabVoice = (function () {
+    let enabled = false;
+    let matchActive = false;
+    let ttsPaused = false;
+    let listening = false;
+    let recognition = null;
+    let restartTimer = null;
+    let ttsSafetyTimer = null;
+    let ttsTailTimer = null;
+    let lastShotAt = 0;
+    const consumedResults = new Set();
+    let statusCb = null;
+    let resultCb = null;
+    let currentState = { enabled: false, status: 'off', text: '' };
+
+    function getRecCtor() {
+      return (typeof window !== 'undefined') ? (window.SpeechRecognition || window.webkitSpeechRecognition || null) : null;
+    }
+
+    function emit(status, text) {
+      currentState = { enabled, status, text: text || '' };
+      if (typeof statusCb === 'function') {
+        try { statusCb({ ...currentState }); } catch {}
+      }
+    }
+
+    function stopRecognitionNow() {
+      clearTimeout(restartTimer);
+      restartTimer = null;
+      const rec = recognition;
+      recognition = null;
+      listening = false;
+      if (rec) {
+        try { rec.onstart = rec.onresult = rec.onerror = rec.onend = null; } catch {}
+        try { rec.abort(); } catch { try { rec.stop(); } catch {} }
+      }
+    }
+
+    function scheduleStart(delayMs) {
+      clearTimeout(restartTimer);
+      if (!enabled || !matchActive || ttsPaused) return;
+      restartTimer = setTimeout(() => {
+        restartTimer = null;
+        startRecognitionNow();
+      }, delayMs);
+    }
+
+    function startRecognitionNow() {
+      if (!enabled || !matchActive || ttsPaused || listening) return;
+      const Ctor = getRecCtor();
+      if (!Ctor) {
+        enabled = false;
+        emit('unsupported', '此瀏覽器不支援語音辨識（請用 Chrome／Safari 或直接點擊射擊）');
+        return;
+      }
+      stopRecognitionNow();
+      try {
+        const rec = new Ctor();
+        rec.lang = 'en-US';
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.maxAlternatives = 5;
+        recognition = rec;
+        consumedResults.clear();
+
+        rec.onstart = () => {
+          if (recognition !== rec) return;
+          listening = true;
+          emit('listening', '🎙️ 收音中…直接唸出字母！');
+        };
+
+        rec.onresult = (ev) => {
+          if (recognition !== rec || !enabled || !matchActive || ttsPaused) return;
+          if (!ev || !ev.results) return;
+          const startIdx = typeof ev.resultIndex === 'number' ? ev.resultIndex : 0;
+          for (let i = startIdx; i < ev.results.length; i++) {
+            if (consumedResults.has(i)) continue;
+            const res = ev.results[i];
+            if (!res || !res.length) continue;
+            const alts = [];
+            for (let k = 0; k < Math.min(res.length, 5); k++) {
+              if (res[k] && res[k].transcript) alts.push(res[k].transcript);
+            }
+            if (!alts.length) continue;
+            const now = performance.now();
+            if (now - lastShotAt < 420) continue;
+
+            if (typeof resultCb === 'function') {
+              const outcome = resultCb({ alternatives: alts, isFinal: !!res.isFinal });
+              if (outcome && outcome.consumed) {
+                consumedResults.add(i);
+                lastShotAt = now;
+              } else if (res.isFinal) {
+                consumedResults.add(i);
+              }
+            }
+          }
+        };
+
+        rec.onerror = (ev) => {
+          if (recognition !== rec) return;
+          const err = (ev && ev.error) || 'unknown';
+          if (err === 'not-allowed' || err === 'service-not-allowed') {
+            enabled = false;
+            stopRecognitionNow();
+            emit('denied', '🎙️ 麥克風權限被拒絕，請至瀏覽器開啟');
+            return;
+          }
+          if (err === 'network') {
+            listening = false;
+            emit('error', '🎙️ 語音辨識需連線網路（仍可點擊射擊）');
+            scheduleStart(2500);
+            return;
+          }
+          // 'no-speech' and 'aborted' are normal quiet timeouts — silently restart in onend
+        };
+
+        rec.onend = () => {
+          if (recognition !== rec) return;
+          recognition = null;
+          listening = false;
+          if (enabled && matchActive && !ttsPaused) {
+            scheduleStart(220);
+          } else if (enabled && matchActive && ttsPaused) {
+            emit('tts', '🔊 播音中（暫停收音避回音）');
+          }
+        };
+
+        rec.start();
+      } catch {
+        listening = false;
+        scheduleStart(600);
+      }
+    }
+
+    return {
+      isSupported: () => Boolean(getRecCtor()),
+      isEnabled: () => enabled,
+      getState: () => ({ ...currentState }),
+      resolveSpokenLetter,
+      extractLettersFromTranscript,
+      setCallbacks(cbs) {
+        statusCb = cbs && cbs.onStatusChange ? cbs.onStatusChange : null;
+        resultCb = cbs && cbs.onResult ? cbs.onResult : null;
+      },
+      setEnabled(nextOn) {
+        const want = Boolean(nextOn);
+        if (want && !getRecCtor()) {
+          enabled = false;
+          emit('unsupported', '此瀏覽器不支援語音辨識（仍可觸控射擊）');
+          return false;
+        }
+        enabled = want;
+        if (!enabled) {
+          stopRecognitionNow();
+          emit('off', '');
+          return false;
+        }
+        if (matchActive) {
+          if (ttsPaused) {
+            emit('tts', '🔊 播音中（播完自動開始收音）');
+          } else {
+            startRecognitionNow();
+          }
+        } else {
+          emit('ready', '🎙️ 語音已備妥');
+        }
+        return true;
+      },
+      toggle() {
+        return this.setEnabled(!enabled);
+      },
+      setMatchActive(isActive) {
+        matchActive = Boolean(isActive);
+        if (!matchActive) {
+          stopRecognitionNow();
+          clearTimeout(ttsTailTimer);
+          clearTimeout(ttsSafetyTimer);
+          ttsPaused = false;
+          emit(enabled ? 'ready' : 'off', '');
+        } else if (enabled && !ttsPaused) {
+          scheduleStart(120);
+        } else if (enabled && ttsPaused) {
+          emit('tts', '🔊 播音中（暫停收音避回音）');
+        }
+      },
+      notifyTtsSpeaking(speaking) {
+        clearTimeout(ttsTailTimer);
+        clearTimeout(ttsSafetyTimer);
+        if (speaking) {
+          ttsPaused = true;
+          if (listening || recognition) stopRecognitionNow();
+          if (enabled && matchActive) {
+            emit('tts', '🔊 播音中（暫停收音避回音）');
+          }
+          // Safety fallback in case browser misses utter.onend
+          ttsSafetyTimer = setTimeout(() => {
+            ttsPaused = false;
+            if (enabled && matchActive) startRecognitionNow();
+          }, 2600);
+        } else {
+          // Wait 260ms echo tail after TTS finishes before reopening mic
+          ttsTailTimer = setTimeout(() => {
+            ttsPaused = false;
+            if (enabled && matchActive) startRecognitionNow();
+          }, 260);
+        }
+      }
+    };
+  })();
 
   // ---------- Original Voxel Weapon & Arcade Acoustic Synthesizer ----------
   class SoundFX {
@@ -1042,9 +1366,16 @@
       }
     }
 
+    syncVoiceMatchState() {
+      if (!window.CubeVocabVoice) return;
+      const shouldListen = this.running && !this.paused && !this.countdownActive && this.config.mode === 'listen';
+      window.CubeVocabVoice.setMatchActive(shouldListen);
+    }
+
     togglePause() {
       if (!this.running) return;
       this.paused = !this.paused;
+      this.syncVoiceMatchState();
       if (this.cb.onPauseChange) this.cb.onPauseChange(this.paused);
     }
 
@@ -1171,6 +1502,7 @@
       this.paused = false;
       this.running = true;
       this.countdownActive = true;
+      this.syncVoiceMatchState();
       this.lastTime = performance.now();
 
       if (this.rafId) cancelAnimationFrame(this.rafId);
@@ -1194,6 +1526,7 @@
           if (isGo) {
             this.countdownActive = false;
             this.spawnWave();
+            this.syncVoiceMatchState();
             setTimeout(() => {
               if (this.cb.onCountdown) this.cb.onCountdown(null, false);
             }, 440);
@@ -1207,6 +1540,7 @@
       this.paused = false;
       this.countdownActive = false;
       this.player.aiming = false;
+      this.syncVoiceMatchState();
       if (this.rafId) cancelAnimationFrame(this.rafId);
       this.startIdleLoop();
     }
@@ -1971,6 +2305,7 @@
       if (this.state.hp <= 0) {
         this.running = false;
         this.player.aiming = false;
+        this.syncVoiceMatchState();
         const acc = this.state.shotCount > 0 ? Math.round((this.state.correctCount / this.state.shotCount) * 100) : 0;
         if (this.cb.onStageComplete) {
           this.cb.onStageComplete({
@@ -2373,10 +2708,12 @@
 
         if (!this.state.isEndless && this.state.wordIndex >= this.state.wordsPerStage) {
           this.sfx.playVictory();
+          if (window.CubeVocabVoice) window.CubeVocabVoice.setMatchActive(false);
           setTimeout(() => {
             if (!this.running) return;
             this.running = false;
             this.player.aiming = false;
+            this.syncVoiceMatchState();
             const acc = this.state.shotCount > 0 ? Math.round((this.state.correctCount / this.state.shotCount) * 100) : 100;
             const stars = this.state.hp >= 4 ? 3 : this.state.hp >= 2 ? 2 : 1;
             const stageBonusPts = 25 + stars * 15;
@@ -2463,6 +2800,7 @@
       if (this.state.hp <= 0) {
         this.running = false;
         this.player.aiming = false;
+        this.syncVoiceMatchState();
         const acc = this.state.shotCount > 0 ? Math.round((this.state.correctCount / this.state.shotCount) * 100) : 0;
         if (this.cb.onStageComplete) {
           this.cb.onStageComplete({
@@ -2475,6 +2813,93 @@
           });
         }
       }
+    }
+
+    fireAtLetter(letter, heardText = '') {
+      if (!this.running || this.paused || this.countdownActive) return false;
+      const spell = this.state.listenSpell;
+      if (this.config.mode !== 'listen' || !spell || spell.completing) return false;
+      const targetCh = String(letter || '').toLowerCase();
+      if (!targetCh) return false;
+
+      const candidates = this.bots.filter((b) => b.isLetterBot && !b.dimmed && b.letter === targetCh);
+      if (!candidates.length) return false;
+
+      // Prefer the matching letter bot closest to the center of view
+      const centerX = this.width * 0.5;
+      let chosen = candidates[0];
+      let bestScore = Infinity;
+      for (const b of candidates) {
+        const sc = b.screenBox
+          ? Math.abs(b.screenBox.cx - centerX)
+          : Math.abs(Math.atan2(b.x - this.player.x, b.z - this.player.z) - this.player.yaw) * 400;
+        if (sc < bestScore) {
+          bestScore = sc;
+          chosen = b;
+        }
+      }
+
+      let endX = chosen.screenBox ? chosen.screenBox.cx : this.width * 0.5;
+      let endY = chosen.screenBox ? chosen.screenBox.cy : this.height * 0.52;
+      if (!chosen.screenBox) {
+        // Gently turn toward off-screen spoken target so player sees the shot land
+        this.player.yaw = Math.atan2(chosen.x - this.player.x, chosen.z - this.player.z);
+      }
+
+      this.sfx.playWeapon(this.weapon.soundProfile || 'pistol');
+      this.recoil = 0.72;
+      this.muzzleFlash = 0.85;
+      const muzzleX = this.player.adsFactor > 0.5 ? this.width * 0.5 : this.width * 0.69;
+      const muzzleY = this.player.adsFactor > 0.5 ? this.height * 0.58 : this.height * 0.76;
+      this.beams.push({
+        x1: muzzleX, y1: muzzleY,
+        x2: endX, y2: endY,
+        color: '#38bdf8',
+        isRail: true,
+        life: 0.22,
+        maxLife: 0.22
+      });
+
+      this.handleListenSpellHit(chosen, endX, endY, performance.now());
+      return true;
+    }
+
+    handleVoiceTranscript(payload) {
+      if (!this.running || this.paused || this.countdownActive) return { consumed: false };
+      const spell = this.state.listenSpell;
+      if (this.config.mode !== 'listen' || !spell || spell.completing) return { consumed: false };
+      if (!window.CubeVocabVoice || typeof window.CubeVocabVoice.resolveSpokenLetter !== 'function') {
+        return { consumed: false };
+      }
+      const activeLetters = this.bots.filter((b) => b.isLetterBot && !b.dimmed).map((b) => b.letter);
+      const expectedLetter = spell.expectedLetters[spell.filledCount] || '';
+      const resolved = window.CubeVocabVoice.resolveSpokenLetter(
+        payload.alternatives,
+        activeLetters,
+        expectedLetter,
+        !!payload.isFinal
+      );
+      if (resolved.matched && resolved.letter) {
+        const fired = this.fireAtLetter(resolved.letter, resolved.raw);
+        if (fired && this.cb.onVoiceFeedback) {
+          this.cb.onVoiceFeedback({
+            matched: true,
+            letter: resolved.letter,
+            isExpected: resolved.isExpected,
+            raw: resolved.raw
+          });
+        }
+        return { consumed: fired, letter: resolved.letter };
+      }
+      if (payload.isFinal && resolved.raw && this.cb.onVoiceFeedback) {
+        this.cb.onVoiceFeedback({
+          matched: false,
+          letter: null,
+          isExpected: false,
+          raw: resolved.raw
+        });
+      }
+      return { consumed: false };
     }
 
     spawnShatter(x, y, z, color, count) {

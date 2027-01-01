@@ -266,6 +266,7 @@
     onPlayerHit: (info) => {
       showFeedback(false, `⚠️ ${info.reason}！快用搖桿拉開距離或跳躍閃躲！（剩 ${info.hp} ❤️）`);
     },
+    onVoiceFeedback: (info) => handleVoiceHudFeedback(info),
     onHudUpdate: (hud) => updateHud(hud),
     onWordResult: (res) => {
       save.totalShots += 1;
@@ -448,8 +449,71 @@
   }
 
   let lastSpellWrongPulse = 0;
+  let lastHudSnapshot = null;
+  let voiceHudNote = '';
+  let voiceHudNoteColor = 'text-sky-700';
+  let voiceHudNoteTimer = null;
+
+  function syncVoiceShootBtn(mode) {
+    const btn = $('voiceShootBtn');
+    if (!btn) return;
+    const isListen = mode === 'listen';
+    btn.classList.toggle('hidden', !isListen);
+    btn.classList.toggle('inline-flex', isListen);
+    if (!isListen) return;
+
+    const vState = (window.CubeVocabVoice && window.CubeVocabVoice.getState()) || { enabled: false, status: 'off', text: '' };
+    const supported = window.CubeVocabVoice && window.CubeVocabVoice.isSupported();
+    if (!supported) {
+      btn.textContent = '🎙️';
+      btn.className = 'cube-3d shrink-0 h-7 sm:h-8 px-1.5 rounded-full bg-slate-200 text-slate-400 border-2 border-slate-300 text-[11px] sm:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap opacity-70';
+      btn.title = '此瀏覽器不支援語音辨識（仍可觸控點擊射擊）';
+      return;
+    }
+    if (vState.enabled && vState.status === 'tts') {
+      btn.textContent = '🎙️避音';
+      btn.className = 'cube-3d shrink-0 h-7 sm:h-8 px-2 rounded-full bg-sky-500 text-white border-2 border-sky-700 text-[10px] sm:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap';
+      btn.title = '播音中自動暫停收音避免回音（播完自動恢復）';
+    } else if (vState.enabled) {
+      btn.textContent = '🎙️收音';
+      btn.className = 'cube-3d shrink-0 h-7 sm:h-8 px-2 rounded-full bg-rose-500 text-white border-2 border-rose-700 text-[10px] sm:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap animate-pulse';
+      btn.title = '語音唸字母射擊已開啟（點此關閉）';
+    } else {
+      btn.textContent = '🎙️語音';
+      btn.className = 'cube-3d shrink-0 h-7 sm:h-8 px-2 rounded-full bg-slate-200 text-slate-800 border-2 border-slate-400 text-[10px] sm:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap hover:bg-slate-300';
+      btn.title = '點此開啟「唸字母直接射擊」（播題目自動避回音）';
+    }
+  }
+
+  function setVoiceHudNote(text, colorCls = 'text-sky-700', durationMs = 1500) {
+    voiceHudNote = text || '';
+    voiceHudNoteColor = colorCls;
+    clearTimeout(voiceHudNoteTimer);
+    if (voiceHudNote && durationMs > 0) {
+      voiceHudNoteTimer = setTimeout(() => {
+        voiceHudNote = '';
+        if (lastHudSnapshot && engine.running) updateHud(lastHudSnapshot);
+      }, durationMs);
+    }
+    if (lastHudSnapshot && engine.running) updateHud(lastHudSnapshot);
+  }
+
+  function handleVoiceHudFeedback(info) {
+    if (!info) return;
+    if (info.matched && info.letter) {
+      const ch = info.letter.toLowerCase();
+      if (info.isExpected) {
+        setVoiceHudNote(`🎙️ 聽到「${ch}」→ 鎖定命中！`, 'text-emerald-600', 1100);
+      }
+    } else if (info.raw) {
+      const snippet = info.raw.length > 12 ? `${info.raw.slice(0, 12)}…` : info.raw;
+      setVoiceHudNote(`🎙️ 聽到「${snippet}」（不在場上，已忽略）`, 'text-slate-500', 1400);
+    }
+  }
 
   function updateHud(hud) {
+    lastHudSnapshot = hud;
+    syncVoiceShootBtn(hud.mode);
     hudHearts.textContent = '❤️'.repeat(Math.max(0, hud.hp)) + '🤍'.repeat(Math.max(0, hud.maxHp - hud.hp));
     const multiBadge = `📚自選${selectedBooks.length}`;
     hudStageBadge.textContent = hud.mode === 'endless'
@@ -568,6 +632,7 @@
       }
       promptMain.innerHTML = html;
 
+      const vState = (window.CubeVocabVoice && window.CubeVocabVoice.getState()) || { enabled: false, status: 'off' };
       if (spell.completing) {
         promptSub.className = 'text-xs font-black text-emerald-600 truncate';
         promptSub.textContent = `✅ ${wordStr} 拼字完成！${target.ipa ? ` ${target.ipa}` : ''}`;
@@ -578,10 +643,18 @@
       } else if (spell.lastWarningText) {
         promptSub.className = 'text-xs font-black text-rose-600 truncate';
         promptSub.textContent = spell.lastWarningText;
+      } else if (voiceHudNote) {
+        promptSub.className = `text-xs font-black ${voiceHudNoteColor} truncate`;
+        promptSub.textContent = voiceHudNote;
+      } else if (vState.enabled) {
+        promptSub.className = vState.status === 'tts' ? 'text-xs font-black text-sky-700 truncate' : 'text-xs font-black text-rose-600 truncate';
+        promptSub.textContent = vState.status === 'tts'
+          ? '🔊 播音中（暫停收音避回音）'
+          : `🎙️ 收音中…唸第 ${spell.filledCount + 1}/${spell.totalBlanks} 格或點擊射擊`;
       } else {
         const waveTag = hud.isBossWave ? ' · 👑魔王雙倍' : hud.isMiniBossWave ? ' · ⚔️菁英雙倍' : '';
         promptSub.className = 'text-xs font-bold text-slate-600 truncate';
-        promptSub.textContent = `🎧 依序射第 ${spell.filledCount + 1}/${spell.totalBlanks} 格${waveTag} · 點 🔊 重聽`;
+        promptSub.textContent = `🎧 依序射第 ${spell.filledCount + 1}/${spell.totalBlanks} 格${waveTag} · 點 🎙️ 可唸字母射擊`;
       }
     } else if (hud.mode === 'listen') {
       promptMain.className = 'text-lg sm:text-2xl font-black leading-tight truncate';
@@ -2089,6 +2162,51 @@
     engine.revealHint();
   });
 
+  if (window.CubeVocabVoice) {
+    window.CubeVocabVoice.setCallbacks({
+      onStatusChange: (st) => {
+        if (lastHudSnapshot) syncVoiceShootBtn(lastHudSnapshot.mode);
+        if (st.status === 'unsupported' || st.status === 'denied' || st.status === 'error') {
+          setVoiceHudNote(st.text, 'text-rose-600', 2600);
+        } else if (lastHudSnapshot && engine.running) {
+          updateHud(lastHudSnapshot);
+        }
+      },
+      onResult: (payload) => engine.handleVoiceTranscript(payload)
+    });
+  }
+
+  let lastVoiceTouchAt = 0;
+  function handleToggleVoiceShoot() {
+    if (!window.CubeVocabVoice || !window.CubeVocabVoice.isSupported()) {
+      setVoiceHudNote('此瀏覽器不支援語音辨識，請改用 Chrome／Safari 或直接點擊射擊', 'text-rose-600', 2800);
+      return;
+    }
+    const nowOn = window.CubeVocabVoice.toggle();
+    if (nowOn) {
+      engine.syncVoiceMatchState();
+      engine.triggerHaptic('toggleOn');
+      setVoiceHudNote('🎙️ 語音射擊已開！直接唸字母即可開火（播音自動避回音）', 'text-rose-600', 2000);
+    } else {
+      setVoiceHudNote('🎙️ 語音射擊已關閉（可隨時點擊射擊）', 'text-slate-600', 1400);
+    }
+    syncVoiceShootBtn('listen');
+  }
+  const voiceShootBtnEl = $('voiceShootBtn');
+  if (voiceShootBtnEl) {
+    voiceShootBtnEl.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      lastVoiceTouchAt = performance.now();
+      handleToggleVoiceShoot();
+    }, { passive: false });
+    voiceShootBtnEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (performance.now() - lastVoiceTouchAt < 380) return;
+      handleToggleVoiceShoot();
+    });
+  }
+
   let muted = false;
   $('muteBtn').addEventListener('click', () => {
     muted = !muted;
@@ -3113,6 +3231,7 @@
             <li><strong>零帳號、零個資、零廣告追蹤</strong>：不需註冊登入、不使用 Cookie、無廣告腳本與第三方追蹤碼，所有積分、錯題與自訂習題僅存於裝置本機 <code class="text-sky-300">localStorage</code>。</li>
             <li><strong>自託管靜態樣式＋嚴格 CSP 防護</strong>：已移除外部動態 CDN 腳本與未宣告外部翻譯連線，頁面啟用嚴格內容安全政策（CSP）與 <code class="text-sky-300">no-referrer</code>，相容校園 TANet 無線網路。</li>
             <li><strong>家長拍照僅在本機運算</strong>：習題照片絕不上傳外部伺服器；可選的本機文字辨識引擎鎖定明確版本並通過 SHA-384 子資源完整性（SRI）校驗，亦提供 100% 純離線手動貼上模式。</li>
+            <li><strong>可選語音唸字母射擊（預設關閉）</strong>：聽音拼字模式內的「🎙️ 語音」按鈕預設關閉，僅在使用者主動點擊並授權麥克風時呼叫瀏覽器原生語音辨識介面，本遊戲不錄音、不儲存、亦不上傳任何音訊至第三方遊戲伺服器。</li>
           </ul>
         </div>
 

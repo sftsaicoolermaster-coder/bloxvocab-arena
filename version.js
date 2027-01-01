@@ -2,10 +2,20 @@
   'use strict';
 
   // Single source of truth for CubeVocab Arena semantic versioning (fixed URL, in-place upgrades)
-  window.CUBEVOCAB_VERSION = '2.11.0';
+  window.CUBEVOCAB_VERSION = '2.12.0';
   window.CUBEVOCAB_RELEASE_DATE = '2027-01-01';
 
   window.CUBEVOCAB_CHANGELOG = [
+    {
+      version: '2.12.0',
+      date: '2027-01-01',
+      title: '聽音拼字新增「🎙️ 語音唸字母射擊」（智慧同音辨識＋播音防回音）',
+      items: [
+        '「🎧 聽音拼字填空」橫幅新增「🎙️ 語音」即時開關（預設關閉）：點擊開啟後可直接用嘴巴依序唸出缺漏字母自動鎖定開火，同時完整保留點擊／搖桿觸控射擊，雙軌隨時並用',
+        '內建 26 字母同音字映射（如 bee→b、see/sea→c、tea→t、you→u、are→r、eye→i、why→y、double u→w）與「場上候選字母智慧過濾」（maxAlternatives=5）：唸對目標字母即時秒射、背景雜音不在場上直接忽略不扣心、唸錯場上干擾字母或跳順序同樣觸發震動警示',
+        '內建播音防回音互鎖：系統唸出題目或慢速重唸時自動暫停麥克風收音，播完延遲 0.26 秒再自動續聽，避免喇叭回音誤射，並於暫停或結算時自動關閉收音'
+      ]
+    },
     {
       version: '2.11.0',
       date: '2027-01-01',
