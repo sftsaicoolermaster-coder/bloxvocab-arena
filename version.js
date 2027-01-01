@@ -2,10 +2,20 @@
   'use strict';
 
   // Single source of truth for CubeVocab Arena semantic versioning (fixed URL, in-place upgrades)
-  window.CUBEVOCAB_VERSION = '2.15.1';
+  window.CUBEVOCAB_VERSION = '2.16.0';
   window.CUBEVOCAB_RELEASE_DATE = '2027-01-01';
 
   window.CUBEVOCAB_CHANGELOG = [
+    {
+      version: '2.16.0',
+      date: '2027-01-01',
+      title: '全 2,660 題句子依單字年級課文難度 8 階分級（小一二短句 → 高三學測長難句）',
+      items: [
+        '全面重構 108 課綱例句庫為 8 階年級難度系統：國小 1–2 年級改為 3–5 字基礎短句（平均 4.2 字）、小三四生活簡句（7.2 字）、小五六過去／未來式複合句（8.5 字）、國七八課文句型（10.3 字）、國九會考素養句（10.8 字）、高一至高三學測學術長難句（13.5 → 14.9 字）',
+        '同步精修小一二全 126 字基礎短句與疑問詞／頻率副詞／轉折副詞專屬例句，並補齊全部 2,660 句 100% 離線繁體中文句譯（零漏譯、零簡體字）',
+        '「📝 句子填空」題目橫幅新增年級難度徽章（🌱小一二短句／📘小三四句型／📗小五六句型／📙國七八句型／🔥國九會考句／🎓高一進階句／🎓高二學術句／👑高三學測句），練習時一眼就能辨識句型層級'
+      ]
+    },
     {
       version: '2.15.1',
       date: '2027-01-01',

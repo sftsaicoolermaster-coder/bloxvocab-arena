@@ -8,7 +8,100 @@
   const TOPIC_LESSON_HINT = {"animals":"ty_e3_l2","food":"ty_e4_l1","school":"ty_e3_l1","daily":"ty_e5_l4","nature":"ty_e5_l1","places":"ty_e6_l1","campus_jh":"ty_j7_l1","traits":"ty_j8_l1","society":"ty_j9_l2","travel":"ty_j8_l2","verbs_jh":"ty_j9_l6","exam_core":"ty_j9_l5","academic_hs":"ty_h2_l1","tech_hs":"ty_h2_l2","society_hs":"ty_h3_l1","mind_hs":"ty_h1_l2","ecology_hs":"ty_h1_l4","business_hs":"ty_h2_l4","verbs_hs":"ty_h2_l6","adj_adv_hs":"ty_h3_l6"};
   const WORD_LESSON_OVERRIDE = {"crayon":"ty_e3_l1","marker":"ty_e3_l1","hamster":"ty_e3_l2","angry":"ty_e3_l3","tired":"ty_e3_l3","bedroom":"ty_e3_l4","bathroom":"ty_e3_l4","kitchen":"ty_e3_l4","grape":"ty_e4_l2","peach":"ty_e4_l2","sweater":"ty_e4_l3","glasses":"ty_e4_l3","morning":"ty_e4_l4","evening":"ty_e4_l4","weekend":"ty_e4_l4","cloud":"ty_e5_l1","spring":"ty_e5_l1","summer":"ty_e5_l1","autumn":"ty_e5_l1","winter":"ty_e5_l1","flower":"ty_e5_l1","dance":"ty_e5_l2","climb":"ty_e5_l2","help":"ty_e5_l4","share":"ty_e5_l4","listen":"ty_e5_l4","station":"ty_e6_l1","bridge":"ty_e6_l1","camera":"ty_e6_l1","uniform":"ty_j7_l1","principal":"ty_j7_l1","grammar":"ty_j7_l1","review":"ty_j7_l1","memorize":"ty_j7_l1","cousin":"ty_j7_l2","delicious":"ty_j7_l3","waiter":"ty_j7_l3","customer":"ty_j7_l3","schedule":"ty_j7_l5","honest":"ty_j8_l1","polite":"ty_j8_l1","brave":"ty_j8_l1","proud":"ty_j8_l1","generous":"ty_j8_l1","diligent":"ty_j8_l1","patient":"ty_j8_l1","lonely":"ty_j8_l1","nervous":"ty_j8_l1","confident":"ty_j8_l1","guide":"ty_j8_l2","passport":"ty_j8_l2","luggage":"ty_j8_l2","flight":"ty_j8_l2","souvenir":"ty_j8_l2","abroad":"ty_j8_l2","explore":"ty_j8_l2","shoulder":"ty_j8_l5","appear":"ty_j8_l6","disappear":"ty_j8_l6","borrow":"ty_j8_l6","notice":"ty_j8_l6","technology":"ty_j9_l1","community":"ty_j9_l2","government":"ty_j9_l2","volunteer":"ty_j9_l2","support":"ty_j9_l2","culture":"ty_j9_l2","tradition":"ty_j9_l2","festival":"ty_j9_l2","solution":"ty_j9_l2","treasure":"ty_j9_l3","international":"ty_j9_l3","celebrate":"ty_j9_l3","experience":"ty_j9_l4","challenge":"ty_j9_l4","solve":"ty_j9_l4","achieve":"ty_j9_l4","opinion":"ty_j9_l5","reason":"ty_j9_l5","secret":"ty_j9_l5","decision":"ty_j9_l5","memory":"ty_j9_l5","produce":"ty_j9_l6","provide":"ty_j9_l6","realize":"ty_j9_l6","suggest":"ty_j9_l6","curiosity":"ty_h1_l1","perspective":"ty_h1_l1","affection":"ty_h1_l2","appreciate":"ty_h1_l2","compassion":"ty_h1_l2","empathy":"ty_h1_l2","encounter":"ty_h1_l2","enthusiasm":"ty_h1_l2","optimistic":"ty_h1_l2","pessimistic":"ty_h1_l2","prejudice":"ty_h1_l2","aesthetic":"ty_h1_l3","authentic":"ty_h1_l3","ingredient":"ty_h1_l3","atmosphere":"ty_h1_l4","biodiversity":"ty_h1_l4","catastrophe":"ty_h1_l4","ecosystem":"ty_h1_l4","emission":"ty_h1_l4","identity":"ty_h1_l5","analysis":"ty_h2_l1","evidence":"ty_h2_l1","hypothesis":"ty_h2_l1","investigate":"ty_h2_l1","phenomenon":"ty_h2_l1","breakthrough":"ty_h2_l2","efficiency":"ty_h2_l2","implement":"ty_h2_l2","infrastructure":"ty_h2_l2","precision":"ty_h2_l2","semiconductor":"ty_h2_l2","simulate":"ty_h2_l2","acknowledge":"ty_h2_l6","anticipate":"ty_h2_l6","attribute":"ty_h2_l6","consent":"ty_h2_l6","consensus":"ty_h3_l1","diplomacy":"ty_h3_l1","globalization":"ty_h3_l1","inequality":"ty_h3_l1","advocate":"ty_h3_l2","democracy":"ty_h3_l2","legislation":"ty_h3_l2","legitimate":"ty_h3_l2","incentive":"ty_h3_l3","investment":"ty_h3_l3","productivity":"ty_h3_l3","recession":"ty_h3_l3","subsidy":"ty_h3_l3","ambiguous":"ty_h3_l4","coherent":"ty_h3_l4","controversy":"ty_h3_l4","eloquent":"ty_h3_l4","ethical":"ty_h3_l4","plausible":"ty_h3_l4","pragmatic":"ty_h3_l4","mitigate":"ty_h3_l5","feasible":"ty_h3_l6","indispensable":"ty_h3_l6","inevitable":"ty_h3_l6","mandatory":"ty_h3_l6","meticulous":"ty_h3_l6","prevalent":"ty_h3_l6","tangible":"ty_h3_l6","tentative":"ty_h3_l6","ubiquitous":"ty_h3_l6","unprecedented":"ty_h3_l6"};
 
-  // Assign every existing word in CUBE_VOCAB_BANK cleanly to a lesson within its book
+  // Grade-matched bespoke overrides for Grade 1-2 early readers & exact-grammar function words (adv/pron/int/zero/one)
+  const WORD_EX_OVERRIDE = {
+    // 國小一二年級（ty_e12）：精簡為 4–5 字基礎短句，符合小一二課文難度
+    purple: 'The grape is ___.',
+    yellow: 'The ___ duck can swim.',
+    family: 'I love my ___.',
+    mother: 'My ___ is kind.',
+    father: 'My ___ is tall.',
+    sister: 'My ___ likes to sing.',
+    brother: 'My ___ plays with me.',
+    friend: 'Leo is my good ___.',
+    apple: 'I eat a red ___.',
+    puppy: 'The cute ___ can run.',
+    kitten: 'The white ___ is cute.',
+    school: 'I go to ___ today.',
+    mouth: 'Open your ___ now.',
+    nose: 'Touch your little ___.',
+    hand: 'Wash your ___ well.',
+    foot: 'This is my left ___.',
+    chair: 'Sit on the ___.',
+    table: 'Put it on the ___.',
+    clock: 'Look at the big ___.',
+    train: 'The ___ is very fast.',
+    robot: 'My toy ___ is cool.',
+    kite: 'Fly a ___ with me!',
+    happy: 'I feel ___ today!',
+    twelve: 'I can count to ___.',
+    zero: 'Count from ___ to ten.',
+    one: 'I have ___ red apple.',
+    yes: 'Say ___ with a smile.',
+    hello: 'We wave and say ___!',
+    goodbye: 'Wave and say ___ now.',
+    // 國小三～五年級疑問詞／副詞／代名詞精準語境
+    where: '___ is my blue pen?',
+    when: '___ does our class start?',
+    why: '___ is the dog barking?',
+    how: '___ are you doing today?',
+    here: 'Please put your book ___.',
+    there: 'Look at the bird over ___.',
+    what: '___ is in your school bag?',
+    who: '___ is that new student?',
+    early: 'I get up ___ every morning.',
+    late: 'Do not be ___ for school.',
+    often: 'We ___ play soccer after school.',
+    sometimes: 'My dad ___ cooks dinner for us.',
+    never: 'I ___ forget to brush my teeth.',
+    please: 'Say ___ politely when you ask for help.',
+    // 國中七八年級／高中高階副詞精準語境
+    straight: 'Walk ___ along this street until you see the bank.',
+    already: 'She has ___ finished reading the whole story before dinner.',
+    almost: 'Our team has ___ completed the science project for Friday.',
+    actually: 'The math problem looked hard, but it was ___ quite simple.',
+    instead: 'It was raining hard, so we played board games at home ___.',
+    however: 'The trail was steep; ___, the view from the top was amazing.',
+    therefore: 'He practiced speaking every day; ___, he won the speech contest.',
+    overseas: 'Although the company began locally, it soon expanded its research centers ___ to serve global clients.'
+  };
+
+  function resolveSentenceTier(book, grade) {
+    const b = String(book || '').toLowerCase();
+    if (b === 'ty_e12' || b === 'hess_e12') return 'e12';
+    if (b === 'ty_e3' || b === 'ty_e4' || b === 'hess_e34') return 'e34';
+    if (b === 'ty_e5' || b === 'ty_e6' || b === 'hess_e56' || b === 'hess_e78') return 'e56';
+    if (b === 'ty_j7' || b === 'ty_j8' || b === 'hess_j12' || b === 'hess_j34') return 'j78';
+    if (b === 'ty_j9' || b === 'hess_j56') return 'j9';
+    if (b === 'ty_h1') return 'h1';
+    if (b === 'ty_h2') return 'h2';
+    if (b === 'ty_h3') return 'h3';
+    if (grade === 'hs') return 'h2';
+    if (grade === 'jh') return 'j78';
+    return 'e34';
+  }
+
+  const SENTENCE_TIER_META = {
+    e12: { tier: 'e12', badge: '🌱小一二短句', cls: 'bg-lime-100 text-lime-900', desc: '國小 1–2 年級基礎短句（3–5 字）' },
+    e34: { tier: 'e34', badge: '📘小三四句型', cls: 'bg-sky-100 text-sky-900', desc: '國小 3–4 年級生活簡句（5–7 字）' },
+    e56: { tier: 'e56', badge: '📗小五六句型', cls: 'bg-emerald-100 text-emerald-900', desc: '國小 5–6 年級複合句型（7–9 字）' },
+    j78: { tier: 'j78', badge: '📙國七八句型', cls: 'bg-amber-100 text-amber-900', desc: '國中 7–8 年級課文句型（9–11 字）' },
+    j9:  { tier: 'j9',  badge: '🔥國九會考句', cls: 'bg-orange-100 text-orange-900', desc: '國中 9 年級會考素養句（11–13 字）' },
+    h1:  { tier: 'h1',  badge: '🎓高一進階句', cls: 'bg-indigo-100 text-indigo-900', desc: '高中 1 年級閱讀進階句（13–15 字）' },
+    h2:  { tier: 'h2',  badge: '🎓高二學術句', cls: 'bg-violet-100 text-violet-900', desc: '高中 2 年級學術科技句（13–15 字）' },
+    h3:  { tier: 'h3',  badge: '👑高三學測句', cls: 'bg-fuchsia-100 text-fuchsia-900', desc: '高中 3 年級學測長難句（15–17 字）' }
+  };
+
+  window.getSentenceDifficultyMeta = function (item) {
+    if (!item) return SENTENCE_TIER_META.e34;
+    if (item.book === 'custom') {
+      return { tier: 'custom', badge: '👨‍👩‍👧家長習題', cls: 'bg-amber-100 text-amber-900', desc: '家長自訂習題' };
+    }
+    const tier = resolveSentenceTier(item.book, item.grade);
+    return SENTENCE_TIER_META[tier] || SENTENCE_TIER_META.e34;
+  };
+
+  // Assign every existing word in CUBE_VOCAB_BANK cleanly to a lesson within its book (and apply Grade 1-2 short-sentence overrides)
   const existingBank = Array.isArray(window.CUBE_VOCAB_BANK) ? window.CUBE_VOCAB_BANK : [];
   const bookCounters = Object.create(null);
   const seen = new Set();
@@ -16,6 +109,9 @@
   for (const item of existingBank) {
     const key = String(item.w || '').trim().toLowerCase();
     seen.add(key);
+    if (WORD_EX_OVERRIDE[key]) {
+      item.ex = WORD_EX_OVERRIDE[key];
+    }
     const lessons = window.CUBE_BOOK_TO_LESSONS[item.book];
     if (!lessons || !lessons.length) continue;
     if (WORD_LESSON_OVERRIDE[key] && lessons.includes(WORD_LESSON_OVERRIDE[key])) {
@@ -29,55 +125,229 @@
     }
   }
 
-  // Natural POS-aware & scene-aware original English cloze sentence generator for 108 curriculum entries
-  const CLOZE_TEMPLATES = {
-    'n.': [
-      'In this lesson, we learned the important word ___ for daily life.',
-      'Please pay attention to the ___ shown in today\'s topic.',
-      'Our teacher used a clear picture to explain the ___ in class.',
-      'You can find this ___ easily when reading English stories.',
-      'Knowing the exact meaning of ___ helps you understand the passage.'
-    ],
-    'v.': [
-      'We often ___ together when practicing this unit in class.',
-      'Try to ___ carefully so you can finish the task well.',
-      'Good learners know when to ___ in real-life situations.',
-      'Our coach reminded everyone to ___ step by step.',
-      'You should ___ clearly whenever you explain your idea.'
-    ],
-    'adj.': [
-      'The story described a very ___ moment that everyone remembered.',
-      'She gave a ___ explanation during our group discussion.',
-      'In this situation, staying ___ makes a big difference.',
-      'It is important to notice the ___ details in this lesson.',
-      'The class agreed that this example sounded quite ___.'
-    ],
-    'adv.': [
-      'Please listen ___ so you do not miss the key clue.',
-      'The team worked ___ to finish the mission on time.',
-      'He answered ___ during the classroom quiz.',
-      'Think ___ before you choose your final target.'
-    ],
-    'prep.': [
-      'Look carefully at where the object sits ___ the table.',
-      'Check the map to see which place is ___ the station.',
-      'We practiced using ___ to describe positions accurately.'
-    ],
-    'num.': [
-      'Count carefully until you reach the number ___ on the board.',
-      'There are ___ colorful blocks lined up in a neat row.'
-    ],
-    'pron.': [
-      'Use the question word ___ when asking for clear information.',
-      'Start the sentence with ___ to ask your partner politely.'
-    ],
-    'int.': [
-      'We smile and say ___ warmly when greeting our classmates.'
-    ]
+  // 8-Tier Grade-Leveled & POS-Aware Original English Cloze Sentence Matrix (MOE 108 Curriculum progression)
+  const GRADE_CLOZE_TEMPLATES = {
+    // Tier 1: 國小 1–2 年級（3–5 字極短基礎句）
+    e12: {
+      'n.': [
+        'Look at the ___.',
+        'I see the ___.',
+        'This is the ___.',
+        'Point to the ___.',
+        'Draw the ___ here.'
+      ],
+      'v.': [
+        'I can ___ now.',
+        'We ___ together.',
+        'Let us ___ now.'
+      ],
+      'adj.': [
+        'It is very ___.',
+        'This toy is ___.',
+        'My dog is ___.',
+        'The box is ___.'
+      ],
+      'num.': [
+        'I see ___ cats.',
+        'Count to ___ now.',
+        'I have ___ pens.'
+      ],
+      'adv.': [
+        'Say ___ with a smile.'
+      ],
+      'int.': [
+        'We wave and say ___!'
+      ]
+    },
+    // Tier 2: 國小 3–4 年級（5–7 字生活簡句、簡單現在式與祈使句）
+    e34: {
+      'n.': [
+        'I can draw the ___ in class.',
+        'Please show me the ___ today.',
+        'We see the ___ in our book.',
+        'My friend talks about the ___ happily.',
+        'Can you spell the word ___ today?'
+      ],
+      'v.': [
+        'We can ___ together in class.',
+        'Please ___ with your friend now.',
+        'Do you like to ___ at home?',
+        'Let us ___ after school today.'
+      ],
+      'adj.': [
+        'This picture looks very ___ today.',
+        'My mom says it is very ___.',
+        'I think this one is really ___.',
+        'That new thing feels so ___ today.'
+      ],
+      'num.': [
+        'Count from one to ___ with me.',
+        'There are ___ stars on the page.'
+      ],
+      'adv.': [
+        'Please listen ___ in our class.'
+      ],
+      'pron.': [
+        'Start your question with the word ___.'
+      ]
+    },
+    // Tier 3: 國小 5–6 年級（7–9 字、過去式／未來式／基礎連接詞）
+    e56: {
+      'n.': [
+        'We talked about the ___ during English class.',
+        'Yesterday our class made a poster about the ___.',
+        'My sister wants to learn more about this ___.',
+        'You will read a story about the ___ tonight.',
+        'I saw a bright picture of the ___ yesterday.'
+      ],
+      'v.': [
+        'We are going to ___ together after school tomorrow.',
+        'Remember to ___ carefully before you go home today.',
+        'My classmate wanted to ___ with our team yesterday.',
+        'Can you help me ___ before the bell rings?'
+      ],
+      'adj.': [
+        'Everyone said the new plan was very ___.',
+        'Our teacher told us why being ___ helps.',
+        'My friend thought the story looked quite ___ yesterday.',
+        'This activity feels very ___ to our class.'
+      ],
+      'prep.': [
+        'Look carefully at what sits ___ the box.',
+        'The small shop is located right ___ the school.',
+        'Can you point to the ball ___ the chair?'
+      ],
+      'adv.': [
+        'Say ___ politely when you ask for help.'
+      ]
+    },
+    // Tier 4: 國中 7–8 年級（9–11 字、現在完成式／不定詞／動名詞／關係子句）
+    j78: {
+      'n.': [
+        'Our teacher asked us to explain the ___ before the quiz began.',
+        'Have you noticed how useful this ___ is in daily life?',
+        'While reading the chapter, we took clear notes about the ___.',
+        'Knowing how to describe the ___ helps us write better.',
+        'During group practice, every student shared an example of the ___.'
+      ],
+      'v.': [
+        'Good learners try to ___ carefully before making a choice.',
+        'Our coach reminded the whole team to ___ every day.',
+        'You should ___ more often if you want to improve.',
+        'Students who practice regularly know when to ___ in real situations.'
+      ],
+      'adj.': [
+        'Everyone in our group agreed that her answer sounded very ___.',
+        'The story described a ___ moment that left a deep impression.',
+        'Staying ___ during a tough challenge can make a huge difference.',
+        'Pay attention to the ___ details inside this short article.'
+      ],
+      'adv.': [
+        'Listen ___ so you do not miss any key clue.',
+        'The teammates cooperated ___ in order to complete the project early.',
+        'She answered ___ when the teacher called her name in class.'
+      ]
+    },
+    // Tier 5: 國中 9 年級會考（11–13 字、被動語態／條件句／間接問句／素養情境）
+    j9: {
+      'n.': [
+        'Before the exam, the concept of ___ was reviewed carefully in class.',
+        'Many students wonder how this ___ affects our modern community today.',
+        'If we understand this ___, we can solve daily problems faster.',
+        'The report explained why this ___ has become a hot topic.',
+        'After discussing the article, our class realized how closely ___ connects to society.'
+      ],
+      'v.': [
+        'When facing a tough task, we must learn to ___ calmly.',
+        'The project will succeed if every member agrees to ___ together.',
+        'Our teacher asked whether we could ___ well before the test.',
+        'To reach your goal, you need to ___ consistently even when challenges appear.'
+      ],
+      'adj.': [
+        'Although the issue seemed hard, his explanation turned out quite ___.',
+        'Staying ___ under pressure is a skill every student should build.',
+        'The judges praised the report because its argument was quite ___.',
+        'We noticed several ___ changes after the whole neighborhood joined the green campaign.'
+      ],
+      'adv.': [
+        'Before making a major decision, you should think ___ about every possible result.',
+        'The volunteers communicated ___ so that every resident received accurate information on time.'
+      ]
+    },
+    // Tier 6A: 高中 1 年級（13–15 字、分詞構句與跨文化／心理閱讀語境）
+    h1: {
+      'n.': [
+        'While reading the essay carefully, students examined how ___ shapes young people\'s everyday perspectives.',
+        'Although rarely noticed at first glance, the significance of ___ becomes obvious through deeper reflection.',
+        'During our seminar discussion, several classmates emphasized the vital role of ___ in modern culture.',
+        'After analyzing several real cases, the author highlighted ___ as a major turning point.'
+      ],
+      'v.': [
+        'Rather than rushing to conclusions, thoughtful learners strive to ___ systematically before forming an opinion.',
+        'Because modern media evolves rapidly, citizens must learn to ___ critically whenever new claims emerge.',
+        'By collaborating across different fields, young innovators manage to ___ far more effectively than alone.'
+      ],
+      'adj.': [
+        'Despite the heated debate in class, her final summary remained remarkably balanced and ___.',
+        'Reviewers praised the documentary for presenting a ___ perspective on contemporary urban life.',
+        'In an increasingly interconnected society, cultivating a ___ attitude helps bridge cultural misunderstandings.'
+      ],
+      'adv.': [
+        'To evaluate conflicting viewpoints fairly, readers must examine every piece of evidence ___.'
+      ]
+    },
+    // Tier 6B: 高中 2 年級（13–15 字、學術研究／科技工程／商業財經語境）
+    h2: {
+      'n.': [
+        'Based on longitudinal research data, the laboratory report demonstrated a strong link involving ___.',
+        'To stay competitive in emerging industries, forward-thinking enterprises increasingly invest resources in ___.',
+        'When evaluating complex scientific phenomena, scholars carefully verify every assumption related to ___.',
+        'Throughout modern industrial history, breakthroughs concerning ___ have fundamentally transformed how societies operate.'
+      ],
+      'v.': [
+        'Before launching the nationwide prototype, engineers needed to ___ thoroughly under extreme test conditions.',
+        'With rapid advances in automation, professionals must continuously ___ in order to remain adaptable.',
+        'Careful researchers always gather empirical evidence before attempting to ___ across diverse populations.'
+      ],
+      'adj.': [
+        'While initial test results appeared promising, the committee demanded more ___ data prior to approval.',
+        'Adopting a ___ strategy enabled the research team to overcome unexpected technical bottlenecks.',
+        'Industry analysts emphasized that maintaining ___ standards is essential for long-term organizational credibility.'
+      ],
+      'adv.': [
+        'Although timelines were tight, the engineering division executed each phase of the rollout ___.'
+      ]
+    },
+    // Tier 6C: 高中 3 年級學測（15–17 字、學測長難句／國際關係／法律倫理／思辨語境）
+    h3: {
+      'n.': [
+        'Amid escalating global challenges, policymakers and scholars alike have called for urgent attention to ___.',
+        'Drawing on decades of historical evidence, the editorial underscored the profound impact of ___ on public trust.',
+        'Unless international institutions address the structural roots of ___, long-term stability will remain difficult to sustain.',
+        'From an ethical standpoint, overlooking the broader consequences of ___ undermines the integrity of civic discourse.'
+      ],
+      'v.': [
+        'Confronted with unprecedented economic uncertainty, national leaders sought to ___ decisively while preserving social cohesion.',
+        'Rather than postponing reform indefinitely, responsible institutions ought to ___ proactively before systemic risks intensify.',
+        'In rigorous academic writing, authors are expected to ___ persuasively using verifiable evidence and logical structure.'
+      ],
+      'adj.': [
+        'Although the proposed framework seemed ideal in theory, critics questioned whether it was genuinely ___ in practice.',
+        'Given the complexity of international diplomacy, reaching a ___ consensus often requires sustained patience and compromise.',
+        'What initially appeared to be an isolated incident soon proved to have ___ implications for global policy.'
+      ],
+      'adv.': [
+        'Whenever constitutional principles are at stake, judicial committees must weigh competing arguments both transparently and ___.'
+      ]
+    }
   };
 
-  function makeClozeSentence(pos, idx) {
-    const list = CLOZE_TEMPLATES[pos] || CLOZE_TEMPLATES['n.'];
+  function makeClozeSentence(word, pos, book, grade, idx) {
+    const key = String(word || '').trim().toLowerCase();
+    if (WORD_EX_OVERRIDE[key]) return WORD_EX_OVERRIDE[key];
+    const tier = resolveSentenceTier(book, grade);
+    const tierBank = GRADE_CLOZE_TEMPLATES[tier] || GRADE_CLOZE_TEMPLATES.e34;
+    const list = tierBank[pos] || tierBank['n.'] || GRADE_CLOZE_TEMPLATES.e34['n.'];
     return list[idx % list.length];
   }
 
@@ -100,7 +370,7 @@
         lesson: batch.lesson,
         topic: batch.topic,
         sceneHint: batch.scene,
-        ex: makeClozeSentence(row[2], seq++)
+        ex: makeClozeSentence(w, row[2], batch.book, batch.grade, seq++)
       });
     }
   }

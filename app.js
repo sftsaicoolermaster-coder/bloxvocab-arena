@@ -631,13 +631,21 @@
       scenePill.className = `px-1.5 py-0.5 rounded-full text-[10px] font-black whitespace-nowrap ${hud.activeScene.badgeClass || 'bg-blue-100 text-blue-900'}`;
     }
 
+    const target = hud.targetWord;
     const famPill = $('familiarityPill');
-    if (famPill && hud.wordFamiliarity) {
-      famPill.textContent = hud.wordFamiliarity.badge || '🌱生字慢速 0.7x';
-      famPill.className = `hidden md:inline-block px-1.5 py-0.5 rounded-full text-[10px] font-black whitespace-nowrap shrink-0 ${hud.wordFamiliarity.pillClass || 'bg-emerald-100 text-emerald-800'}`;
+    if (famPill) {
+      if (hud.mode === 'cloze' && target && window.getSentenceDifficultyMeta) {
+        const diff = window.getSentenceDifficultyMeta(target);
+        famPill.textContent = diff.badge;
+        famPill.title = diff.desc || '';
+        famPill.className = `inline-block px-1.5 py-0.5 rounded-full text-[10px] font-black whitespace-nowrap shrink-0 ${diff.cls || 'bg-sky-100 text-sky-900'}`;
+      } else if (hud.wordFamiliarity) {
+        famPill.textContent = hud.wordFamiliarity.badge || '🌱生字慢速 0.7x';
+        famPill.title = '';
+        famPill.className = `hidden md:inline-block px-1.5 py-0.5 rounded-full text-[10px] font-black whitespace-nowrap shrink-0 ${hud.wordFamiliarity.pillClass || 'bg-emerald-100 text-emerald-800'}`;
+      }
     }
 
-    const target = hud.targetWord;
     if (!target) return;
     const displayZh = target.zh && target.zh.trim() ? target.zh.trim() : `🔊 聽發音（${target.w[0].toUpperCase()}...）`;
     if (hud.mode === 'listen' && hud.listenSpell) {
@@ -738,9 +746,10 @@
       const zhEnabled = typeof hud.clozeZhEnabled === 'boolean'
         ? hud.clozeZhEnabled
         : (engine.getClozeZhEnabled && engine.getClozeZhEnabled());
+      const isLongSentence = rawEx.length >= 68;
       const zhLine = (zhEnabled && window.getClozeSentenceZh) ? window.getClozeSentenceZh(target) : '';
       const zhHtml = zhLine
-        ? `<div class="text-[11px] sm:text-xs font-bold text-indigo-700 mt-0.5 leading-snug">${escapeHtml(zhLine)}</div>`
+        ? `<div class="${isLongSentence ? 'text-[10px] md:text-xs leading-tight' : 'text-[11px] md:text-xs leading-snug'} font-bold text-indigo-700 mt-0.5">${escapeHtml(zhLine)}</div>`
         : '';
 
       const vState = (window.CubeVocabVoice && window.CubeVocabVoice.getState()) || { enabled: false, status: 'off' };
@@ -755,7 +764,7 @@
           : '<div class="text-[11px] font-black text-rose-600 mt-0.5">🎙️ 收音中…直接唸出答案單字或點擊射擊</div>';
       }
 
-      promptSub.className = 'text-xs sm:text-sm font-extrabold text-slate-800 whitespace-normal leading-snug mt-0.5';
+      promptSub.className = `${isLongSentence ? 'text-[11px] md:text-sm leading-tight' : 'text-xs md:text-sm leading-snug'} font-extrabold text-slate-800 whitespace-normal mt-0.5`;
       promptSub.innerHTML = `<div>${sentenceHtml}</div>${zhHtml}${footerNote}`;
     } else {
       promptMain.className = 'text-lg sm:text-2xl font-black leading-tight truncate';
