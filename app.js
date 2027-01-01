@@ -261,7 +261,11 @@
     },
     onPauseChange: (paused) => {
       pauseOverlay.classList.toggle('hidden', !paused);
-      if (paused) { resetJoystick(); stopFire(); }
+      if (paused) {
+        resetJoystick();
+        stopFire();
+        if (typeof syncPauseSpeedUi === 'function') syncPauseSpeedUi();
+      }
     },
     onPlayerHit: (info) => {
       showFeedback(false, `⚠️ ${info.reason}！快用搖桿拉開距離或跳躍閃躲！（剩 ${info.hp} ❤️）`);
@@ -3253,6 +3257,53 @@
   }
 
   function buildVoicePanelHtml(vInfo) {
+    const zhInfo = (window.getZhVoiceInfo && window.getZhVoiceInfo()) || {
+      activePresetId: 'kore',
+      activePreset: { id: 'kore', name: 'Kore｜親切女老師', geminiVoice: 'Kore' },
+      randomMode: false,
+      presets: [],
+      preferredZhURI: '',
+      activeDeviceName: '',
+      deviceZhVoices: [],
+      gemini: { enabled: false, hasKey: false, maskedKey: '', model: 'gemini-3.8-flash-lite-tts', scope: 'zh', cacheCount: 0, lastStatus: '' }
+    };
+
+    const catTag = (cat) => {
+      if (cat === 'female') return { cls: 'bg-pink-500/20 text-pink-200 border-pink-400/50', text: '女聲' };
+      if (cat === 'male') return { cls: 'bg-sky-500/20 text-sky-200 border-sky-400/50', text: '男聲' };
+      if (cat === 'kid') return { cls: 'bg-amber-500/20 text-amber-200 border-amber-400/50', text: '小孩' };
+      return { cls: 'bg-violet-500/20 text-violet-200 border-violet-400/50', text: '卡通' };
+    };
+
+    const zhPresetCardsHtml = (zhInfo.presets || []).map((p) => {
+      const selected = !zhInfo.randomMode && zhInfo.activePresetId === p.id;
+      const tag = catTag(p.category);
+      return `
+        <button type="button" data-zh-preset="${escapeHtml(p.id)}" class="cube-3d rounded-xl border-2 px-2 py-2 text-left cursor-pointer transition-all ${
+          selected
+            ? 'border-emerald-400 bg-emerald-500/20 text-white shadow-[0_0_0_1px_rgba(52,211,153,0.4)]'
+            : 'border-slate-700 bg-slate-900/85 text-slate-200 hover:border-slate-500'
+        }">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs font-black leading-tight truncate">${p.icon} ${escapeHtml(p.name)}</span>
+            <span class="shrink-0 px-1.5 py-0.5 rounded-full border text-[9px] font-black ${tag.cls}">${tag.text}</span>
+          </div>
+          <div class="text-[10px] text-slate-400 font-bold mt-0.5 truncate">${escapeHtml(p.shortLabel)} · Gemini ${escapeHtml(p.geminiVoice)}</div>
+        </button>`;
+    }).join('');
+
+    const zhDeviceOptionsHtml = [
+      `<option value="" ${!zhInfo.preferredZhURI ? 'selected' : ''}>🤖 自動依角色配對裝置台灣男／女聲${zhInfo.activeDeviceName ? `（目前：${escapeHtml(zhInfo.activeDeviceName)}）` : ''}</option>`,
+      ...(zhInfo.deviceZhVoices || []).map((v) =>
+        `<option value="${escapeHtml(v.voiceURI)}" ${v.voiceURI === zhInfo.preferredZhURI ? 'selected' : ''}>${escapeHtml(v.genderBadge)} · ${escapeHtml(v.name)} (${escapeHtml(v.lang)})</option>`
+      )
+    ].join('');
+
+    const gm = zhInfo.gemini || {};
+    const geminiBadgeHtml = gm.enabled
+      ? `<span class="px-2.5 py-0.5 rounded-full border bg-emerald-500/20 border-emerald-400/70 text-emerald-200 text-[11px] font-black">✨ Gemini AI 真人聲已啟用（${escapeHtml(gm.maskedKey)}）</span>`
+      : `<span class="px-2.5 py-0.5 rounded-full border bg-sky-500/20 border-sky-400/60 text-sky-200 text-[11px] font-black">📱 免費離線角色模式（免 Key 可用）</span>`;
+
     const voiceOptionsHtml = vInfo.voices.length
       ? vInfo.voices.map((v) =>
           `<option value="${escapeHtml(v.voiceURI)}" ${v.voiceURI === vInfo.activeURI ? 'selected' : ''}>${escapeHtml(v.badge)} · ${escapeHtml(v.name)} (${escapeHtml(v.lang)})</option>`
@@ -3262,11 +3313,12 @@
     const curStyle = vInfo.style || 'clear';
     const curSentRate = typeof vInfo.sentenceRate === 'number' ? vInfo.sentenceRate : 0.74;
     const curWordRate = typeof vInfo.wordRate === 'number' ? vInfo.wordRate : 0.82;
-    const isCustomRate = (vInfo.customRate || 0) >= 0.55;
+    const isCustomRate = (vInfo.customRate || 0) >= 0.50;
     const styles = [
-      { id: 'slow',    label: '🐢 超慢跟讀 (0.64x)', desc: '句子 0.64x · 單字 0.72x' },
-      { id: 'clear',   label: '📘 課堂清晰 (0.74x)', desc: '預設推薦 · 句子 0.74x' },
-      { id: 'natural', label: '🎙️ 母語標準 (0.80x)', desc: '句子 0.80x · 單字 0.88x' }
+      { id: 'slow',    label: '🐢 超慢 (0.60x)', desc: '句 0.60 · 字 0.68' },
+      { id: 'clear',   label: '📘 清晰 (0.74x)', desc: '預設推薦' },
+      { id: 'natural', label: '🎙️ 標準 (0.90x)', desc: '句 0.90 · 字 0.98' },
+      { id: 'fast',    label: '🚀 進階 (1.05x)', desc: '句 1.05 · 字 1.13' }
     ];
 
     const tierColor = vInfo.activeTier === 'neural'
@@ -3276,54 +3328,212 @@
         : 'bg-amber-500/20 border-amber-400/70 text-amber-200';
 
     return `
-      <div class="rounded-2xl border-2 border-amber-400/50 bg-slate-950/85 p-3.5 space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-sm sm:text-base font-black text-amber-300">🇺🇸 自然母語美式英語（en-US）發音設定</h3>
-          <span id="activeVoiceTierBadge" class="px-2.5 py-0.5 rounded-full border text-[11px] font-black ${tierColor}">
-            ${escapeHtml(vInfo.activeBadge || '🔊 系統預設美式')}${vInfo.activeName ? ` · ${escapeHtml(vInfo.activeName)}` : ''}
-          </span>
-        </div>
-        <p class="text-xs text-slate-300 font-bold">
-          系統會自動優先挑選本機／瀏覽器最道地的神經網路母語聲線（自動避開生硬系統音），並支援<strong>戰鬥中連點兩次 🔊 超慢重唸（0.60x）</strong>！
-        </p>
+      <div class="space-y-3">
+        <!-- 1. Quick English Speed & Native US Voice Card (Immediate top access) -->
+        <div class="rounded-2xl border-2 border-amber-400/55 bg-slate-950/90 p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm sm:text-base font-black text-amber-300">🇺🇸 英文發音速度與美式母語聲線（0.50x ～ 1.20x）</h3>
+            <span id="activeVoiceTierBadge" class="px-2.5 py-0.5 rounded-full border text-[11px] font-black ${tierColor}">
+              ${escapeHtml(vInfo.activeBadge || '🔊 系統預設美式')}${vInfo.activeName ? ` · ${escapeHtml(vInfo.activeName)}` : ''}
+            </span>
+          </div>
 
-        <div class="grid grid-cols-3 gap-1.5">
-          ${styles.map((s) => `
-            <button type="button" data-voice-style="${s.id}" class="cube-3d rounded-xl border-2 px-2 py-2 text-left cursor-pointer transition-all ${
-              !isCustomRate && curStyle === s.id
-                ? 'border-amber-400 bg-amber-400/20 text-white'
-                : 'border-slate-700 bg-slate-900/80 text-slate-300 hover:border-slate-500'
-            }">
-              <div class="text-xs font-black leading-tight">${s.label}</div>
-              <div class="text-[10px] text-slate-400 font-bold mt-0.5">${s.desc}</div>
-            </button>
-          `).join('')}
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            ${styles.map((s) => `
+              <button type="button" data-voice-style="${s.id}" class="cube-3d rounded-xl border-2 px-2 py-1.5 text-left cursor-pointer transition-all ${
+                !isCustomRate && curStyle === s.id
+                  ? 'border-amber-400 bg-amber-400/20 text-white'
+                  : 'border-slate-700 bg-slate-900/80 text-slate-300 hover:border-slate-500'
+              }">
+                <div class="text-xs font-black leading-tight">${s.label}</div>
+                <div class="text-[10px] text-slate-400 font-bold mt-0.5">${s.desc}</div>
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="rounded-xl bg-slate-900/90 border border-slate-700 px-3 py-2 flex flex-wrap items-center gap-2.5">
+            <span class="text-xs font-black text-amber-300 whitespace-nowrap">🎚️ 英文語速微調</span>
+            <input id="usVoiceRateSlider" type="range" min="0.50" max="1.20" step="0.01" value="${curSentRate.toFixed(2)}" class="flex-1 min-w-[140px] accent-amber-400 cursor-pointer" />
+            <span id="usVoiceRateLabel" class="text-xs font-black text-white whitespace-nowrap">句子 ${curSentRate.toFixed(2)}x · 單字 ${curWordRate.toFixed(2)}x</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="usVoiceSelect" class="flex-1 min-w-[180px] rounded-xl bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-white font-bold">
+              ${voiceOptionsHtml}
+            </select>
+            <button id="testUsVoiceBtn" type="button" class="cube-3d px-3 py-1.5 rounded-xl bg-sky-400 border-b-4 border-sky-600 text-slate-950 text-xs font-black cursor-pointer">🔊 試聽英文語速</button>
+            <button id="testUsSlowBtn" type="button" class="cube-3d px-3 py-1.5 rounded-xl bg-emerald-400 border-b-4 border-emerald-600 text-slate-950 text-xs font-black cursor-pointer">🐢 超慢試聽</button>
+          </div>
+          <div class="text-[11px] text-slate-400 font-bold">
+            💡 戰鬥中隨時按左上角 <strong>⏸ 暫停</strong> 也能直接拉動英文速度，或連點兩次 🔊 觸發超慢重唸！
+          </div>
         </div>
 
-        <div class="rounded-xl bg-slate-900/90 border border-slate-700 px-3 py-2 flex flex-wrap items-center gap-2.5">
-          <span class="text-xs font-black text-amber-300 whitespace-nowrap">🎚️ 語速微調</span>
-          <input id="usVoiceRateSlider" type="range" min="0.55" max="1.00" step="0.01" value="${curSentRate.toFixed(2)}" class="flex-1 min-w-[140px] accent-amber-400 cursor-pointer" />
-          <span id="usVoiceRateLabel" class="text-xs font-black text-white whitespace-nowrap">句子 ${curSentRate.toFixed(2)}x · 單字 ${curWordRate.toFixed(2)}x</span>
-        </div>
+        <!-- 2. Character & Gemini TTS Voice Selector (Female / Male / Kid / Cartoon) -->
+        <div class="rounded-2xl border-2 border-emerald-400/55 bg-slate-950/90 p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm sm:text-base font-black text-emerald-300">🎭 中文／角色配音（Google Gemini 男女聲・小孩・卡通）</h3>
+            ${geminiBadgeHtml}
+          </div>
+          <p class="text-xs text-slate-300 font-bold">
+            點選任一角色即可<strong>立刻試聽並套用</strong>（句子練習開啟「中譯開」時會用所選角色唸中文）；內建免費離線男女／童音／卡通聲線，填入個人 Gemini API Key 更可解鎖 <strong>Google Gemini 真人級 AI 語音</strong>！
+          </p>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <select id="usVoiceSelect" class="flex-1 min-w-[200px] rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white font-bold">
-            ${voiceOptionsHtml}
-          </select>
-          <button id="testUsVoiceBtn" type="button" class="cube-3d px-3 py-2 rounded-xl bg-sky-400 border-b-4 border-sky-600 text-slate-950 text-xs font-black cursor-pointer">🔊 試聽整句語速</button>
-          <button id="testUsSlowBtn" type="button" class="cube-3d px-3 py-2 rounded-xl bg-emerald-400 border-b-4 border-emerald-600 text-slate-950 text-xs font-black cursor-pointer">🐢 試聽超慢重唸</button>
-        </div>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-1.5">
+            ${zhPresetCardsHtml}
+          </div>
 
-        <div class="rounded-xl bg-slate-900/85 border border-slate-700/80 p-2.5 text-[11px] text-slate-300 font-bold space-y-1">
-          <div class="text-sky-300 font-black">💡 讓手機／電腦發音更接近「真實美籍母語老師」的方法：</div>
-          <div>• <strong>電腦／手機最推薦 Microsoft Edge 瀏覽器</strong>：免費內建 <strong>Microsoft Ava / Andrew Online (Natural)</strong> 神經母語人聲，最自然道地！</div>
-          <div>• <strong>iPhone / iPad</strong>：預設僅有壓縮版 Samantha，請至「設定 → 輔助使用 → 語音內容 → 聲音 → 英文(美國)」免費下載 <strong>Ava (進階版)</strong> 或 <strong>Zoe (進階版)</strong>，重新整理即自動切換！</div>
-          <div>• <strong>Android 手機</strong>：請於「系統設定 → 文字轉語音」選用 <strong>Google 語音服務</strong>（勿選 Samsung TTS），即可啟用 Google 美式神經人聲。</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="zhVoiceRandomBtn" type="button" class="cube-3d px-3 py-1.5 rounded-xl border-2 text-xs font-black cursor-pointer ${
+              zhInfo.randomMode
+                ? 'bg-violet-500 border-violet-700 text-white'
+                : 'bg-slate-800 border-slate-600 text-slate-200 hover:border-slate-400'
+            }">🎲 每題隨機換角色：${zhInfo.randomMode ? '開啟' : '關閉'}</button>
+            <button id="testZhRoleBtn" type="button" class="cube-3d px-3 py-1.5 rounded-xl bg-emerald-400 border-b-4 border-emerald-600 text-slate-950 text-xs font-black cursor-pointer">🔊 試聽目前角色</button>
+            <select id="zhDeviceVoiceSelect" class="flex-1 min-w-[190px] rounded-xl bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-[11px] text-white font-bold">
+              ${zhDeviceOptionsHtml}
+            </select>
+          </div>
+
+          <!-- Optional Native Google Gemini TTS Configuration -->
+          <div class="rounded-xl bg-slate-900/90 border border-emerald-500/40 p-2.5 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <div class="text-xs font-black text-emerald-300">✨ 升級真・Google Gemini AI 語音（選填・金鑰僅存於自己瀏覽器）</div>
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[11px] font-black text-sky-300 underline hover:text-sky-200">前往 Google AI Studio 取得 Key ↗</a>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <input id="geminiApiKeyInput" type="password" autocomplete="off" placeholder="${gm.hasKey ? `已設定本機 Key（${escapeHtml(gm.maskedKey)}），貼上新 Key 可更換` : '貼上 Google AI Studio API Key（AIza...）'}" class="flex-1 min-w-[180px] rounded-xl bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white font-bold placeholder:text-slate-500" />
+              <button id="saveGeminiKeyBtn" type="button" class="cube-3d px-3 py-1.5 rounded-xl bg-sky-400 border-b-4 border-sky-600 text-slate-950 text-xs font-black cursor-pointer">💾 儲存並試聽</button>
+              ${gm.hasKey ? '<button id="clearGeminiKeyBtn" type="button" class="cube-3d px-2.5 py-1.5 rounded-xl bg-rose-500/80 border-b-4 border-rose-800 text-white text-xs font-black cursor-pointer">🗑️ 清除 Key</button>' : ''}
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-[11px]">
+              <label class="flex items-center gap-1 font-bold text-slate-300">
+                模型：
+                <select id="geminiModelSelect" class="rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-[11px] text-white font-bold">
+                  <option value="gemini-3.8-flash-lite-tts" ${gm.model === 'gemini-3.8-flash-lite-tts' ? 'selected' : ''}>gemini-3.8-flash-lite-tts（推薦・低延遲）</option>
+                  <option value="gemini-3.8-flash-tts" ${gm.model === 'gemini-3.8-flash-tts' ? 'selected' : ''}>gemini-3.8-flash-tts（錄音室高音質）</option>
+                </select>
+              </label>
+              <label class="flex items-center gap-1 font-bold text-slate-300">
+                套用範圍：
+                <select id="geminiScopeSelect" class="rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-[11px] text-white font-bold">
+                  <option value="zh" ${gm.scope === 'zh' ? 'selected' : ''}>🇹🇼 僅中文句譯（最省額度）</option>
+                  <option value="both" ${gm.scope === 'both' ? 'selected' : ''}>🌐 中英文雙語皆用 Gemini</option>
+                </select>
+              </label>
+              ${gm.cacheCount > 0 ? `<span class="text-emerald-300 font-bold">⚡ 已快取 ${gm.cacheCount} 句秒播</span>` : ''}
+            </div>
+            <div id="geminiStatusMsg" class="text-[11px] font-bold ${gm.lastStatus && gm.lastStatus.startsWith('✅') ? 'text-emerald-300' : gm.lastStatus && gm.lastStatus.startsWith('⚠️') ? 'text-amber-300' : 'text-slate-400'}">
+              ${escapeHtml(gm.lastStatus || '未填 Key 時完全免費使用裝置離線角色語音；斷線或額度用盡時也會自動無縫退回離線語音。')}
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-slate-900/85 border border-slate-700/80 p-2.5 text-[11px] text-slate-300 font-bold space-y-1">
+            <div class="text-sky-300 font-black">💡 讓手機／電腦免費離線發音最自然的小秘訣：</div>
+            <div>• <strong>電腦／手機最推薦 Microsoft Edge 瀏覽器</strong>：免費內建 <strong>Ava / Andrew（美式）</strong>與 <strong>曉臻 / 曉雨 / 雲哲（台灣男女聲）</strong>神經人聲！</div>
+            <div>• <strong>iPhone / iPad</strong>：至「設定 → 輔助使用 → 語音內容 → 聲音」免費下載英文 <strong>Ava (進階版)</strong> 與中文 <strong>美佳 / Siri 台灣男女聲</strong>，重整即自動套用！</div>
+            <div>• <strong>Android 手機</strong>：請於「系統設定 → 文字轉語音」選用 <strong>Google 語音服務</strong>，即可啟用 Google 美式與台灣國語神經人聲。</div>
+          </div>
         </div>
       </div>`;
   }
 
   function bindVoicePanelEvents(rerenderFn) {
+    // 1. Character / Gemini Voice Preset Events
+    modalBody.querySelectorAll('[data-zh-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pid = btn.getAttribute('data-zh-preset');
+        engine.unlockAudio();
+        if (window.setZhVoiceRandom) window.setZhVoiceRandom(false);
+        if (window.setZhVoicePreset) window.setZhVoicePreset(pid);
+        if (window.speakChineseSample) window.speakChineseSample(null, pid);
+        if (typeof rerenderFn === 'function') rerenderFn();
+      });
+    });
+
+    const randomBtn = $('zhVoiceRandomBtn');
+    if (randomBtn) {
+      randomBtn.addEventListener('click', () => {
+        const info = window.getZhVoiceInfo && window.getZhVoiceInfo();
+        const next = !(info && info.randomMode);
+        if (window.setZhVoiceRandom) window.setZhVoiceRandom(next);
+        engine.triggerHaptic('toggleOn');
+        if (typeof rerenderFn === 'function') rerenderFn();
+      });
+    }
+
+    const testZhBtn = $('testZhRoleBtn');
+    if (testZhBtn) {
+      testZhBtn.addEventListener('click', () => {
+        engine.unlockAudio();
+        if (window.speakChineseSample) window.speakChineseSample();
+      });
+    }
+
+    const zhDeviceSelect = $('zhDeviceVoiceSelect');
+    if (zhDeviceSelect) {
+      zhDeviceSelect.addEventListener('change', () => {
+        engine.unlockAudio();
+        if (window.setPreferredZhVoice) window.setPreferredZhVoice(zhDeviceSelect.value);
+        if (window.speakChineseSample) window.speakChineseSample();
+        if (typeof rerenderFn === 'function') rerenderFn();
+      });
+    }
+
+    const saveGeminiBtn = $('saveGeminiKeyBtn');
+    if (saveGeminiBtn) {
+      saveGeminiBtn.addEventListener('click', async () => {
+        const input = $('geminiApiKeyInput');
+        const statusEl = $('geminiStatusMsg');
+        const rawKey = input ? input.value.trim() : '';
+        if (rawKey && window.setGeminiTtsConfig) {
+          window.setGeminiTtsConfig({ apiKey: rawKey });
+        }
+        const cur = window.getZhVoiceInfo && window.getZhVoiceInfo();
+        if (!cur || !cur.gemini || !cur.gemini.hasKey) {
+          if (statusEl) {
+            statusEl.textContent = '⚠️ 請先貼上你的 Google AI Studio API Key 再按儲存！';
+            statusEl.className = 'text-[11px] font-bold text-amber-300';
+          }
+          return;
+        }
+        if (statusEl) {
+          statusEl.textContent = '⏳ 正在連線 Google Gemini TTS 試聽測試中…';
+          statusEl.className = 'text-[11px] font-bold text-sky-300';
+        }
+        engine.unlockAudio();
+        if (window.testGeminiTtsConnection) {
+          await window.testGeminiTtsConnection();
+        }
+        if (typeof rerenderFn === 'function') rerenderFn();
+      });
+    }
+
+    const clearGeminiBtn = $('clearGeminiKeyBtn');
+    if (clearGeminiBtn) {
+      clearGeminiBtn.addEventListener('click', () => {
+        if (window.setGeminiTtsConfig) window.setGeminiTtsConfig({ apiKey: '' });
+        if (typeof rerenderFn === 'function') rerenderFn();
+      });
+    }
+
+    const geminiModelSelect = $('geminiModelSelect');
+    if (geminiModelSelect) {
+      geminiModelSelect.addEventListener('change', () => {
+        if (window.setGeminiTtsConfig) window.setGeminiTtsConfig({ model: geminiModelSelect.value });
+        if (typeof rerenderFn === 'function') rerenderFn();
+      });
+    }
+
+    const geminiScopeSelect = $('geminiScopeSelect');
+    if (geminiScopeSelect) {
+      geminiScopeSelect.addEventListener('change', () => {
+        if (window.setGeminiTtsConfig) window.setGeminiTtsConfig({ scope: geminiScopeSelect.value });
+        if (typeof rerenderFn === 'function') rerenderFn();
+      });
+    }
+
+    // 2. American English Voice Events
     const speakSampleSentence = (slow = false) => {
       engine.unlockAudio();
       if (window.speakEnglishSequence) {
@@ -3359,12 +3569,13 @@
       slider.addEventListener('input', () => {
         const val = parseFloat(slider.value);
         if (Number.isFinite(val) && sliderLbl) {
-          const wRate = Math.min(0.92, Math.round((val + 0.08) * 100) / 100);
+          const wRate = Math.min(1.25, Math.round((val + 0.08) * 100) / 100);
           sliderLbl.textContent = `句子 ${val.toFixed(2)}x · 單字 ${wRate.toFixed(2)}x`;
         }
       });
       slider.addEventListener('change', () => {
         if (window.setUsVoiceRate) window.setUsVoiceRate(slider.value);
+        if (typeof syncPauseSpeedUi === 'function') syncPauseSpeedUi();
         speakSampleSentence(false);
         if (typeof rerenderFn === 'function') rerenderFn();
       });
@@ -3446,7 +3657,24 @@
           return;
         }
         try {
-          [STORAGE_KEY, 'cubevocab_us_voice_uri', 'cubevocab_voice_style', 'cubevocab_seen_version', 'cubevocab_playtime_guard_v1'].forEach((k) => localStorage.removeItem(k));
+          [
+            STORAGE_KEY,
+            'cubevocab_us_voice_uri',
+            'cubevocab_voice_style',
+            'cubevocab_voice_style_v2',
+            'cubevocab_voice_rate_custom',
+            'cubevocab_cloze_style',
+            'cubevocab_cloze_zh',
+            'cubevocab_zh_voice_preset',
+            'cubevocab_zh_voice_random',
+            'cubevocab_zh_voice_uri',
+            'cubevocab_gemini_tts_key',
+            'cubevocab_gemini_tts_model',
+            'cubevocab_gemini_tts_scope',
+            'cubevocab_seen_version',
+            'cubevocab_playtime_guard_v1'
+          ].forEach((k) => localStorage.removeItem(k));
+          if (window.setGeminiTtsConfig) window.setGeminiTtsConfig({ apiKey: '' });
           if (window.CubeVocabLeaderboard) window.CubeVocabLeaderboard.clearAll();
         } catch {}
         save = normalizeSave(defaultSave());
@@ -3476,10 +3704,10 @@
   });
   $('openMistakesBtn').addEventListener('click', () => openModal('🧠 艾賓浩斯記憶曲線錯題本', renderMistakesModal));
   if ($('openVoiceBtn')) {
-    $('openVoiceBtn').addEventListener('click', () => openModal('🎙️ 自然母語美式英語（en-US）發音設定', renderVoiceModal));
+    $('openVoiceBtn').addEventListener('click', () => openModal('🎙️ 語音角色配音與美式發音設定', renderVoiceModal));
   }
   if ($('openComplianceBtn')) {
-    $('openComplianceBtn').addEventListener('click', () => openModal('🛡️ 資安隱私、原創版權與美式發音設定', renderComplianceModal));
+    $('openComplianceBtn').addEventListener('click', () => openModal('🛡️ 資安隱私、原創版權與語音角色設定', renderComplianceModal));
   }
   const versionBadgeBtn = $('versionBadgeBtn');
   if (versionBadgeBtn) {
@@ -3524,8 +3752,8 @@
           : 'bg-slate-800/90 border border-slate-600 text-slate-400 hover:text-white');
     }
     if (pauseHapticBtn) {
-      pauseHapticBtn.textContent = on ? '📳 觸覺震動：開' : '📴 觸覺震動：關';
-      pauseHapticBtn.className = 'cube-3d w-full py-2.5 rounded-2xl font-black text-sm cursor-pointer ' +
+      pauseHapticBtn.textContent = on ? '📳 震動：開' : '📴 震動：關';
+      pauseHapticBtn.className = 'cube-3d w-full py-2 rounded-2xl font-black text-xs cursor-pointer ' +
         (on
           ? 'bg-amber-400/20 border-2 border-amber-400/70 text-amber-200'
           : 'bg-slate-800 border-2 border-slate-600 text-slate-400');
@@ -3545,6 +3773,49 @@
   if (hapticToggleBtn) hapticToggleBtn.addEventListener('click', toggleHapticPref);
   if (pauseHapticBtn) pauseHapticBtn.addEventListener('click', toggleHapticPref);
   applyHapticMode();
+
+  // ---------- In-Game Pause Menu English Speech Speed Control ----------
+  const pauseSpeedSlider = $('pauseSpeedSlider');
+  const pauseSpeedLabel = $('pauseSpeedLabel');
+  function syncPauseSpeedUi() {
+    const info = (window.getUsVoiceInfo && window.getUsVoiceInfo()) || { style: 'clear', customRate: 0, sentenceRate: 0.74, wordRate: 0.82 };
+    const sr = typeof info.sentenceRate === 'number' ? info.sentenceRate : 0.74;
+    const wr = typeof info.wordRate === 'number' ? info.wordRate : Math.min(1.25, Math.round((sr + 0.08) * 100) / 100);
+    if (pauseSpeedSlider) pauseSpeedSlider.value = sr.toFixed(2);
+    if (pauseSpeedLabel) pauseSpeedLabel.textContent = `句子 ${sr.toFixed(2)}x · 單字 ${wr.toFixed(2)}x`;
+    const isCustom = (info.customRate || 0) >= 0.50;
+    document.querySelectorAll('[data-pause-speed]').forEach((btn) => {
+      const st = btn.getAttribute('data-pause-speed');
+      const active = !isCustom && info.style === st;
+      btn.className = 'py-1 rounded-lg border text-[10px] font-black cursor-pointer ' +
+        (active
+          ? 'bg-sky-400 border-sky-200 text-slate-950'
+          : 'bg-slate-800 border-slate-600 text-slate-200 hover:border-sky-400');
+    });
+  }
+  if (pauseSpeedSlider) {
+    pauseSpeedSlider.addEventListener('input', () => {
+      const val = parseFloat(pauseSpeedSlider.value);
+      if (Number.isFinite(val) && pauseSpeedLabel) {
+        const wr = Math.min(1.25, Math.round((val + 0.08) * 100) / 100);
+        pauseSpeedLabel.textContent = `句子 ${val.toFixed(2)}x · 單字 ${wr.toFixed(2)}x`;
+      }
+    });
+    pauseSpeedSlider.addEventListener('change', () => {
+      if (window.setUsVoiceRate) window.setUsVoiceRate(pauseSpeedSlider.value);
+      syncPauseSpeedUi();
+      if (window.speakEnglishWord) window.speakEnglishWord('Great job! Keep going.');
+    });
+  }
+  document.querySelectorAll('[data-pause-speed]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const st = btn.getAttribute('data-pause-speed');
+      if (window.setUsVoiceStyle) window.setUsVoiceStyle(st);
+      syncPauseSpeedUi();
+      if (window.speakEnglishWord) window.speakEnglishWord('Great job! Keep going.');
+    });
+  });
+  syncPauseSpeedUi();
 
   // ---------- 15-Min Play / 5-Min Mandatory Rest / 30-Min Daily Cap Guard ----------
   const playtimeLockOverlay = $('playtimeLockOverlay');

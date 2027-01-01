@@ -9,10 +9,10 @@
   <meta name="theme-color" content="#0ea5e9" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; worker-src 'self' blob: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net https://tessdata.projectnaptha.com https://generativelanguage.googleapis.com; worker-src 'self' blob: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>CubeVocab Arena｜積木英文特攻隊</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%232563eb'/><text x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' font-size='34' font-weight='900' fill='%23facc15'>C</text></svg>" />
-  <link rel="stylesheet" href="./tailwind.css?v=2.14.0" />
+  <link rel="stylesheet" href="./tailwind.css?v=2.15.0" />
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -157,7 +157,7 @@
           <div class="text-center mb-2">
             <h1 class="text-lg sm:text-2xl font-black tracking-wide text-white drop-shadow flex items-center justify-center gap-1.5 flex-wrap">
               <span>🧱 積木英文特攻隊 <span class="text-amber-300">CUBEVOCAB</span></span>
-              <button id="versionBadgeBtn" type="button" class="px-2 py-0.5 rounded-full bg-sky-500/25 border border-sky-400/60 text-sky-200 hover:bg-sky-500/40 text-[10px] sm:text-xs font-black tracking-normal cursor-pointer align-middle" title="檢視版本更新紀錄">v2.14.0</button>
+              <button id="versionBadgeBtn" type="button" class="px-2 py-0.5 rounded-full bg-sky-500/25 border border-sky-400/60 text-sky-200 hover:bg-sky-500/40 text-[10px] sm:text-xs font-black tracking-normal cursor-pointer align-middle" title="檢視版本更新紀錄">v2.15.0</button>
             </h1>
             <p id="lobbySubtitle" class="text-xs text-sky-200 font-bold mt-0.5">完整 108 課綱國小／國中／高中分課字彙＋分級讀本 2,660 單字（70 課）！</p>
           </div>
@@ -235,7 +235,7 @@
               <span id="endlessBestBadge" class="hidden px-2 py-0.5 rounded-lg bg-rose-500/20 border border-rose-400/50 text-rose-200 text-[11px] font-black">🔥 無盡紀錄 0 波</span>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button id="openVoiceBtn" type="button" class="px-2 py-0.5 rounded-lg bg-sky-500/20 border border-sky-400/60 text-sky-200 hover:text-white text-[11px] font-black cursor-pointer" title="切換自然母語美式聲線與語速">🎙️ 美式發音</button>
+              <button id="openVoiceBtn" type="button" class="px-2 py-0.5 rounded-lg bg-sky-500/20 border border-sky-400/60 text-sky-200 hover:text-white text-[11px] font-black cursor-pointer" title="切換男女／小孩／卡通語音角色、Gemini AI 語音與美式發音語速">🎙️ 語音角色</button>
               <button id="hapticToggleBtn" type="button" class="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-400/60 text-amber-200 hover:text-white text-[11px] font-black cursor-pointer" title="開關射擊與命中手機觸覺震動">📳 震動開</button>
               <button id="openComplianceBtn" type="button" class="px-2 py-0.5 rounded-lg bg-slate-800/90 border border-slate-600 text-slate-200 hover:text-white text-[11px] font-black cursor-pointer">🛡️ 資安版權</button>
               <label class="inline-flex items-center gap-1.5 text-sky-300 cursor-pointer shrink-0 text-[11px] sm:text-xs">
@@ -338,14 +338,29 @@
     </div>
 
     <!-- 5. PAUSE MODAL -->
-    <div id="pauseOverlay" class="hidden absolute inset-0 z-40 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-      <div class="w-full max-w-xs rounded-3xl bg-slate-900 border-4 border-white/25 p-5 text-center shadow-2xl">
-        <h3 class="text-2xl font-black text-white mb-4">⏸ 暫停一下</h3>
-        <div class="flex flex-col gap-2.5">
-          <button id="resumeBtn" class="cube-3d w-full py-3 rounded-2xl bg-lime-400 border-b-4 border-emerald-600 text-slate-950 font-black text-base cursor-pointer">▶ 繼續玩</button>
-          <button id="pauseHapticBtn" class="cube-3d w-full py-2.5 rounded-2xl bg-amber-400/20 border-2 border-amber-400/70 text-amber-200 font-black text-sm cursor-pointer">📳 觸覺震動：開</button>
-          <button id="restartStageBtn" class="cube-3d w-full py-2.5 rounded-2xl bg-sky-500 border-b-4 border-sky-700 text-slate-950 font-black text-sm cursor-pointer">🔄 重玩這一關</button>
-          <button id="quitMatchBtn" class="cube-3d w-full py-2.5 rounded-2xl bg-slate-700 border-b-4 border-slate-900 text-white font-bold text-sm cursor-pointer">🏠 回遊戲大廳</button>
+    <div id="pauseOverlay" class="hidden absolute inset-0 z-40 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-3 overflow-y-auto">
+      <div class="w-full max-w-sm rounded-3xl bg-slate-900 border-4 border-white/25 p-4 text-center shadow-2xl my-auto">
+        <h3 class="text-xl font-black text-white mb-2.5">⏸ 暫停一下</h3>
+        <div class="flex flex-col gap-2">
+          <button id="resumeBtn" class="cube-3d w-full py-2.5 rounded-2xl bg-lime-400 border-b-4 border-emerald-600 text-slate-950 font-black text-base cursor-pointer">▶ 繼續玩</button>
+          <div class="rounded-2xl bg-slate-950/90 border-2 border-sky-400/50 px-3 py-2 text-left space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-black text-sky-300">🇺🇸 英文發音速度</span>
+              <span id="pauseSpeedLabel" class="text-xs font-black text-amber-300">0.74x</span>
+            </div>
+            <input id="pauseSpeedSlider" type="range" min="0.50" max="1.20" step="0.02" value="0.74" class="w-full accent-sky-400 cursor-pointer" />
+            <div class="grid grid-cols-4 gap-1">
+              <button type="button" data-pause-speed="slow" class="py-1 rounded-lg bg-slate-800 border border-slate-600 text-[10px] font-black text-slate-200 hover:border-sky-400 cursor-pointer">🐢0.60x</button>
+              <button type="button" data-pause-speed="clear" class="py-1 rounded-lg bg-slate-800 border border-slate-600 text-[10px] font-black text-slate-200 hover:border-sky-400 cursor-pointer">📘0.74x</button>
+              <button type="button" data-pause-speed="natural" class="py-1 rounded-lg bg-slate-800 border border-slate-600 text-[10px] font-black text-slate-200 hover:border-sky-400 cursor-pointer">🎙️0.90x</button>
+              <button type="button" data-pause-speed="fast" class="py-1 rounded-lg bg-slate-800 border border-slate-600 text-[10px] font-black text-slate-200 hover:border-sky-400 cursor-pointer">🚀1.05x</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="pauseHapticBtn" class="cube-3d w-full py-2 rounded-2xl bg-amber-400/20 border-2 border-amber-400/70 text-amber-200 font-black text-xs cursor-pointer">📳 震動：開</button>
+            <button id="restartStageBtn" class="cube-3d w-full py-2 rounded-2xl bg-sky-500 border-b-4 border-sky-700 text-slate-950 font-black text-xs cursor-pointer">🔄 重玩這關</button>
+          </div>
+          <button id="quitMatchBtn" class="cube-3d w-full py-2 rounded-2xl bg-slate-700 border-b-4 border-slate-900 text-white font-bold text-xs cursor-pointer">🏠 回遊戲大廳</button>
         </div>
       </div>
     </div>
@@ -459,19 +474,19 @@
     </div>
   </div>
 
-  <script src="./version.js?v=2.14.0"></script>
-  <script src="./vocab.js?v=2.14.0"></script>
-  <script src="./vocab_curriculum.js?v=2.14.0"></script>
-  <script src="./vocab_108_lessons.js?v=2.14.0"></script>
-  <script src="./cloze_zh.js?v=2.14.0"></script>
-  <script src="./scenes.js?v=2.14.0"></script>
-  <script src="./islands.js?v=2.14.0"></script>
-  <script src="./leaderboard.js?v=2.14.0"></script>
-  <script src="./weapons.js?v=2.14.0"></script>
-  <script src="./engine.js?v=2.14.0"></script>
-  <script src="./parent.js?v=2.14.0"></script>
-  <script src="./ebbinghaus.js?v=2.14.0"></script>
-  <script src="./playtime.js?v=2.14.0"></script>
-  <script src="./app.js?v=2.14.0"></script>
+  <script src="./version.js?v=2.15.0"></script>
+  <script src="./vocab.js?v=2.15.0"></script>
+  <script src="./vocab_curriculum.js?v=2.15.0"></script>
+  <script src="./vocab_108_lessons.js?v=2.15.0"></script>
+  <script src="./cloze_zh.js?v=2.15.0"></script>
+  <script src="./scenes.js?v=2.15.0"></script>
+  <script src="./islands.js?v=2.15.0"></script>
+  <script src="./leaderboard.js?v=2.15.0"></script>
+  <script src="./weapons.js?v=2.15.0"></script>
+  <script src="./engine.js?v=2.15.0"></script>
+  <script src="./parent.js?v=2.15.0"></script>
+  <script src="./ebbinghaus.js?v=2.15.0"></script>
+  <script src="./playtime.js?v=2.15.0"></script>
+  <script src="./app.js?v=2.15.0"></script>
 </body>
 </html>

@@ -22,11 +22,11 @@
   try {
     preferredUsVoiceURI = localStorage.getItem('cubevocab_us_voice_uri') || '';
     const savedStyle = localStorage.getItem('cubevocab_voice_style_v2');
-    if (savedStyle === 'natural' || savedStyle === 'clear' || savedStyle === 'slow') {
+    if (savedStyle === 'fast' || savedStyle === 'natural' || savedStyle === 'clear' || savedStyle === 'slow') {
       voiceStyle = savedStyle;
     }
     const savedRate = parseFloat(localStorage.getItem('cubevocab_voice_rate_custom') || '0');
-    if (Number.isFinite(savedRate) && savedRate >= 0.55 && savedRate <= 1.0) {
+    if (Number.isFinite(savedRate) && savedRate >= 0.50 && savedRate <= 1.20) {
       customSentenceRate = Math.round(savedRate * 100) / 100;
     }
   } catch {}
@@ -152,9 +152,10 @@
   }
 
   function getEffectiveSentenceRate() {
-    if (customSentenceRate >= 0.55 && customSentenceRate <= 1.0) return customSentenceRate;
-    if (voiceStyle === 'slow') return 0.64;
-    if (voiceStyle === 'natural') return 0.80;
+    if (customSentenceRate >= 0.50 && customSentenceRate <= 1.20) return customSentenceRate;
+    if (voiceStyle === 'slow') return 0.60;
+    if (voiceStyle === 'natural') return 0.90;
+    if (voiceStyle === 'fast') return 1.05;
     return 0.74; // 'clear' default
   }
 
@@ -173,7 +174,7 @@
       style: voiceStyle,
       customRate: customSentenceRate,
       sentenceRate: sentRate,
-      wordRate: Math.min(0.95, Math.round((sentRate + 0.08) * 100) / 100),
+      wordRate: Math.min(1.25, Math.round((sentRate + 0.08) * 100) / 100),
       voices: list.map((v) => {
         const meta = getVoiceTier(v);
         return {
@@ -198,7 +199,7 @@
   };
 
   window.setUsVoiceStyle = function (style) {
-    if (style !== 'natural' && style !== 'clear' && style !== 'slow') return voiceStyle;
+    if (style !== 'fast' && style !== 'natural' && style !== 'clear' && style !== 'slow') return voiceStyle;
     voiceStyle = style;
     customSentenceRate = 0;
     try {
@@ -211,7 +212,7 @@
   window.setUsVoiceRate = function (rateVal) {
     const num = parseFloat(rateVal);
     if (!Number.isFinite(num)) return getEffectiveSentenceRate();
-    const clamped = Math.max(0.55, Math.min(1.0, Math.round(num * 100) / 100));
+    const clamped = Math.max(0.50, Math.min(1.20, Math.round(num * 100) / 100));
     customSentenceRate = clamped;
     try { localStorage.setItem('cubevocab_voice_rate_custom', String(clamped)); } catch {}
     return clamped;
@@ -239,22 +240,534 @@
   function resolveNativeRate(requestedRate, voiceObj, forceSlow, isSentence = false) {
     const baseSentence = getEffectiveSentenceRate();
     if (isSentence) {
-      if (forceSlow) return Math.max(0.55, Math.min(0.60, Math.round((baseSentence - 0.12) * 100) / 100));
-      if (typeof requestedRate === 'number' && requestedRate < baseSentence) return Math.max(0.55, requestedRate);
+      if (forceSlow) return Math.max(0.50, Math.min(0.62, Math.round((baseSentence - 0.14) * 100) / 100));
+      if (typeof requestedRate === 'number' && requestedRate < baseSentence) return Math.max(0.50, requestedRate);
       return baseSentence;
     }
-    const baseWord = Math.min(0.92, Math.round((baseSentence + 0.08) * 100) / 100);
-    if (forceSlow) return Math.max(0.58, Math.min(0.66, Math.round((baseWord - 0.14) * 100) / 100));
-    if (typeof requestedRate === 'number' && requestedRate < baseWord) return Math.max(0.58, requestedRate);
+    const baseWord = Math.min(1.25, Math.round((baseSentence + 0.08) * 100) / 100);
+    if (forceSlow) return Math.max(0.52, Math.min(0.66, Math.round((baseWord - 0.14) * 100) / 100));
+    if (typeof requestedRate === 'number' && requestedRate < baseWord) return Math.max(0.52, requestedRate);
     return baseWord;
   }
+
+  // ---------- Character Voice Presets (Google Gemini TTS + Smart Offline Taiwan Mandarin) ----------
+  const ZH_VOICE_PRESETS = [
+    {
+      id: 'kore',
+      category: 'female',
+      icon: '👩',
+      name: 'Kore｜親切女老師',
+      shortLabel: '女聲・親切清晰',
+      geminiVoice: 'Kore',
+      zhStyle: 'warm, clear, gentle Taiwanese Mandarin teacher speaking naturally and clearly',
+      enStyle: 'warm, clear, calm American English teacher speaking slowly and distinctly',
+      offlineGender: 'female',
+      offlinePitch: 1.00,
+      offlineRate: 0.94,
+      sampleZh: '哈囉！跟著老師一起慢慢唸，你一定可以全對喔！'
+    },
+    {
+      id: 'aoede',
+      category: 'female',
+      icon: '✨',
+      name: 'Aoede｜溫柔姐姐',
+      shortLabel: '女聲・輕柔自然',
+      geminiVoice: 'Aoede',
+      zhStyle: 'soft, elegant, warm and soothing Taiwanese Mandarin female voice',
+      enStyle: 'soft, warm, smooth American English female voice at a gentle pace',
+      offlineGender: 'female',
+      offlinePitch: 1.08,
+      offlineRate: 0.88,
+      sampleZh: '放輕鬆慢慢聽，這一題的英文句子其實很簡單喔。'
+    },
+    {
+      id: 'zephyr',
+      category: 'female',
+      icon: '🌟',
+      name: 'Zephyr｜活力女聲',
+      shortLabel: '女聲・明亮開朗',
+      geminiVoice: 'Zephyr',
+      zhStyle: 'bright, cheerful, friendly Taiwanese Mandarin female voice',
+      enStyle: 'bright, cheerful, clear American English female voice',
+      offlineGender: 'female',
+      offlinePitch: 1.14,
+      offlineRate: 0.98,
+      sampleZh: '太棒了！準備好瞄準正確單字，一起出發闖關吧！'
+    },
+    {
+      id: 'puck',
+      category: 'male',
+      icon: '👨',
+      name: 'Puck｜開朗男聲',
+      shortLabel: '男聲・活潑主持',
+      geminiVoice: 'Puck',
+      zhStyle: 'upbeat, lively, energetic Taiwanese Mandarin male host with a friendly smile',
+      enStyle: 'upbeat, friendly, clear American English male voice',
+      offlineGender: 'male',
+      offlinePitch: 0.98,
+      offlineRate: 0.98,
+      sampleZh: '各位同學大家好！聽清楚這句英文，看誰射得最準！'
+    },
+    {
+      id: 'charon',
+      category: 'male',
+      icon: '🎙️',
+      name: 'Charon｜沉穩男主播',
+      shortLabel: '男聲・低沉穩重',
+      geminiVoice: 'Charon',
+      zhStyle: 'calm, clear, mature Taiwanese Mandarin male news anchor',
+      enStyle: 'calm, clear, steady American English male narrator',
+      offlineGender: 'male',
+      offlinePitch: 0.82,
+      offlineRate: 0.90,
+      sampleZh: '請仔細聆聽完整句子，沉著瞄準最正確的英文單字。'
+    },
+    {
+      id: 'fenrir',
+      category: 'male',
+      icon: '🔥',
+      name: 'Fenrir｜熱血男聲',
+      shortLabel: '男聲・動感熱血',
+      geminiVoice: 'Fenrir',
+      zhStyle: 'excitable, bold, dynamic Taiwanese Mandarin male game announcer',
+      enStyle: 'dynamic, confident, clear American English male announcer',
+      offlineGender: 'male',
+      offlinePitch: 0.90,
+      offlineRate: 1.02,
+      sampleZh: '全體特攻隊注意！聽完這句中文提示，立刻鎖定目標！'
+    },
+    {
+      id: 'leda_kid',
+      category: 'kid',
+      icon: '🧒',
+      name: 'Leda｜可愛小孩童音',
+      shortLabel: '小孩・清脆童聲',
+      geminiVoice: 'Leda',
+      zhStyle: 'cute, cheerful, innocent young Taiwanese child speaking brightly and clearly',
+      enStyle: 'youthful, cheerful, clear childlike American English voice',
+      offlineGender: 'female',
+      offlinePitch: 1.42,
+      offlineRate: 1.04,
+      sampleZh: '耶！這一句英文我也會念喔，我們一起打倒單字怪獸吧！'
+    },
+    {
+      id: 'puck_cartoon',
+      category: 'cartoon',
+      icon: '🎬',
+      name: 'Puck｜活潑卡通配音',
+      shortLabel: '卡通・動畫角色',
+      geminiVoice: 'Puck',
+      zhStyle: 'playful, bouncy, expressive cartoon character voice acting in Taiwanese Mandarin',
+      enStyle: 'playful, animated, expressive cartoon character voice in clear American English',
+      offlineGender: 'male',
+      offlinePitch: 1.32,
+      offlineRate: 1.08,
+      sampleZh: '哇哈哈！積木特攻隊出動囉，快來找出藏在句子裡的單字！'
+    }
+  ];
+
+  let activeZhPresetId = 'kore';
+  let zhVoiceRandom = false;
+  let preferredZhVoiceURI = '';
+  let geminiApiKey = '';
+  let geminiModel = 'gemini-3.8-flash-lite-tts';
+  let geminiScope = 'zh'; // 'zh' | 'both'
+  let lastGeminiStatus = '';
+  let activeGeminiAudio = null;
+  let activeGeminiAbort = null;
+  const geminiAudioCache = new Map(); // cacheKey -> blobUrl (LRU max 120)
+  const GEMINI_CACHE_MAX = 120;
+
+  try {
+    const savedPreset = localStorage.getItem('cubevocab_zh_voice_preset') || '';
+    if (ZH_VOICE_PRESETS.some((p) => p.id === savedPreset)) activeZhPresetId = savedPreset;
+    zhVoiceRandom = localStorage.getItem('cubevocab_zh_voice_random') === '1';
+    preferredZhVoiceURI = localStorage.getItem('cubevocab_zh_voice_uri') || '';
+    geminiApiKey = (localStorage.getItem('cubevocab_gemini_tts_key') || '').trim();
+    const savedModel = localStorage.getItem('cubevocab_gemini_tts_model') || '';
+    if (savedModel === 'gemini-3.8-flash-lite-tts' || savedModel === 'gemini-3.8-flash-tts') {
+      geminiModel = savedModel;
+    }
+    const savedScope = localStorage.getItem('cubevocab_gemini_tts_scope') || '';
+    if (savedScope === 'zh' || savedScope === 'both') geminiScope = savedScope;
+  } catch {}
+
+  function getZhPresetById(id) {
+    return ZH_VOICE_PRESETS.find((p) => p.id === id) || ZH_VOICE_PRESETS[0];
+  }
+
+  function resolveActiveZhPreset(overridePresetId) {
+    if (overridePresetId) return getZhPresetById(overridePresetId);
+    if (zhVoiceRandom) {
+      const idx = Math.floor(Math.random() * ZH_VOICE_PRESETS.length);
+      return ZH_VOICE_PRESETS[idx] || ZH_VOICE_PRESETS[0];
+    }
+    return getZhPresetById(activeZhPresetId);
+  }
+
+  function classifyZhVoiceGender(v) {
+    if (!v) return 'unknown';
+    const full = `${v.name || ''} ${v.voiceURI || ''}`;
+    if (/yunjhe|yunxi|yunjian|yunyang|yunze|wanlung|kangkang|zhiwei|\bmale\b|男|zh[-_]tw[-_]x[-_](ctd|cte|ttf|b)[-_]/i.test(full)) {
+      return 'male';
+    }
+    if (/hsiaochen|hsiaoyu|meijia|xiaoxiao|xiaoyi|hiugaai|huihui|yaoyao|\bfemale\b|女|zh[-_]tw[-_]x[-_](ctb|ctc|a|c|e)[-_]/i.test(full)) {
+      return 'female';
+    }
+    return 'unknown';
+  }
+
+  function scoreTaiwanZhVoice(v) {
+    const full = `${v.name || ''} ${v.voiceURI || ''} ${v.lang || ''}`;
+    if (/Microsoft (HsiaoChen|YunJhe|HsiaoYu).*Natural/i.test(full)) return 100;
+    if (/Meijia.*(Premium|Enhanced)/i.test(full)) return 98;
+    if (/Siri.*(zh[-_]TW|Taiwan)/i.test(full)) return 97;
+    if (/zh[-_]tw[-_]x[-_][a-z0-9]+[-_]network/i.test(full)) return 96;
+    if (/Google.*(臺灣|台灣|Taiwan|zh[-_]TW)/i.test(full)) return 94;
+    if (/zh[-_]TW/i.test(String(v.lang || '')) && /Natural|Neural|Premium|Enhanced/i.test(full)) return 92;
+    if (/Meijia/i.test(full) || /zh[-_]TW/i.test(String(v.lang || ''))) return 85;
+    if (/zh[-_](HK|Hant)/i.test(String(v.lang || ''))) return 65;
+    return 45;
+  }
+
+  function getTaiwanZhVoices() {
+    refreshSpeechVoices();
+    return cachedVoices
+      .filter((v) => /^zh[-_](tw|hk|hant|cn)/i.test(String(v.lang || '')) || /taiwan|台灣|臺灣|國語|meijia|hsiaochen|yunjhe|hsiaoyu/i.test(String(v.name || '')))
+      .sort((a, b) => scoreTaiwanZhVoice(b) - scoreTaiwanZhVoice(a));
+  }
+
+  function pickTaiwanZhVoiceForPreset(preset) {
+    const list = getTaiwanZhVoices();
+    if (!list.length) return { voice: null, genderMatched: false };
+    if (preferredZhVoiceURI) {
+      const pref = list.find((v) => v.voiceURI === preferredZhVoiceURI || v.name === preferredZhVoiceURI);
+      if (pref) {
+        const g = classifyZhVoiceGender(pref);
+        return { voice: pref, genderMatched: !preset || g === preset.offlineGender };
+      }
+    }
+    const wantGender = preset ? preset.offlineGender : 'female';
+    const matched = list.find((v) => classifyZhVoiceGender(v) === wantGender);
+    if (matched) return { voice: matched, genderMatched: true };
+    return { voice: list[0], genderMatched: false };
+  }
+
+  function base64ToUint8Array(b64) {
+    const bin = atob(b64);
+    const len = bin.length;
+    const out = new Uint8Array(len);
+    for (let i = 0; i < len; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function wrapPcm16AsWav(pcmBytes, sampleRate = 24000, channels = 1) {
+    const dataLen = pcmBytes.byteLength;
+    const buf = new ArrayBuffer(44 + dataLen);
+    const view = new DataView(buf);
+    const writeStr = (off, str) => {
+      for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+    };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + dataLen, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); // PCM
+    view.setUint16(22, channels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * channels * 2, true);
+    view.setUint16(32, channels * 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, dataLen, true);
+    new Uint8Array(buf, 44).set(pcmBytes);
+    return new Uint8Array(buf);
+  }
+
+  function putGeminiCache(key, blobUrl) {
+    if (geminiAudioCache.has(key)) {
+      const old = geminiAudioCache.get(key);
+      geminiAudioCache.delete(key);
+      if (old && old !== blobUrl) {
+        try { URL.revokeObjectURL(old); } catch {}
+      }
+    }
+    geminiAudioCache.set(key, blobUrl);
+    if (geminiAudioCache.size > GEMINI_CACHE_MAX) {
+      const firstKey = geminiAudioCache.keys().next().value;
+      const oldUrl = geminiAudioCache.get(firstKey);
+      geminiAudioCache.delete(firstKey);
+      if (oldUrl) {
+        try { URL.revokeObjectURL(oldUrl); } catch {}
+      }
+    }
+  }
+
+  async function synthesizeGeminiAudioUrl(text, isZh, preset, signal) {
+    const clean = String(text || '').trim();
+    if (!clean || !geminiApiKey) return null;
+    const style = isZh ? preset.zhStyle : preset.enStyle;
+    const voiceName = preset.geminiVoice || 'Kore';
+    const cacheKey = `${geminiModel}|${voiceName}|${isZh ? 'zh' : 'en'}|${preset.id}|${clean}`;
+    if (geminiAudioCache.has(cacheKey)) {
+      const hit = geminiAudioCache.get(cacheKey);
+      geminiAudioCache.delete(cacheKey);
+      geminiAudioCache.set(cacheKey, hit);
+      lastGeminiStatus = `✅ Gemini ${voiceName}（快取秒播）`;
+      return hit;
+    }
+
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent`;
+    const body = {
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: clean,
+              speechMetadata: { style }
+            }
+          ]
+        }
+      ],
+      generationConfig: {
+        responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName }
+          }
+        }
+      }
+    };
+
+    const timeoutCtrl = new AbortController();
+    const timer = setTimeout(() => timeoutCtrl.abort(), 7500);
+    const onParentAbort = () => timeoutCtrl.abort();
+    if (signal) {
+      if (signal.aborted) {
+        clearTimeout(timer);
+        return null;
+      }
+      signal.addEventListener('abort', onParentAbort, { once: true });
+    }
+
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': geminiApiKey
+        },
+        body: JSON.stringify(body),
+        signal: timeoutCtrl.signal
+      });
+      clearTimeout(timer);
+      if (!res.ok) {
+        let errDetail = `HTTP ${res.status}`;
+        try {
+          const j = await res.json();
+          if (j && j.error && j.error.message) errDetail = `${res.status}: ${j.error.message.slice(0, 72)}`;
+        } catch {}
+        lastGeminiStatus = `⚠️ Gemini 暫時無法使用（${errDetail}），已自動切換離線角色語音`;
+        return null;
+      }
+      const data = await res.json();
+      const parts = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+      const audioPart = parts.find((p) => p && p.inlineData && p.inlineData.data);
+      if (!audioPart) {
+        lastGeminiStatus = '⚠️ Gemini 未回傳音訊資料，已自動切換離線角色語音';
+        return null;
+      }
+      const mime = String(audioPart.inlineData.mimeType || 'audio/wav').toLowerCase();
+      let bytes = base64ToUint8Array(audioPart.inlineData.data);
+      const isRiffWav = bytes.length >= 4 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46;
+      if (!isRiffWav && (mime.includes('l16') || mime.includes('pcm') || mime.includes('wav'))) {
+        const rateMatch = mime.match(/rate=(\d+)/);
+        const sr = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+        bytes = wrapPcm16AsWav(bytes, Number.isFinite(sr) ? sr : 24000, 1);
+      }
+      const blobType = isRiffWav || mime.includes('l16') || mime.includes('pcm') || mime.includes('wav') ? 'audio/wav' : mime;
+      const blobUrl = URL.createObjectURL(new Blob([bytes], { type: blobType }));
+      putGeminiCache(cacheKey, blobUrl);
+      lastGeminiStatus = `✅ Gemini ${voiceName}（${geminiModel}）正常連線`;
+      return blobUrl;
+    } catch (err) {
+      clearTimeout(timer);
+      if (err && err.name === 'AbortError') {
+        if (!signal || !signal.aborted) {
+          lastGeminiStatus = '⚠️ Gemini 連線逾時，已自動切換離線角色語音';
+        }
+      } else {
+        lastGeminiStatus = '⚠️ 無法連線 Gemini API（離線或網路受限），已自動切換離線角色語音';
+      }
+      return null;
+    } finally {
+      if (signal) signal.removeEventListener('abort', onParentAbort);
+    }
+  }
+
+  function stopActiveGeminiAudio() {
+    if (activeGeminiAbort) {
+      try { activeGeminiAbort.abort(); } catch {}
+      activeGeminiAbort = null;
+    }
+    if (activeGeminiAudio) {
+      try {
+        activeGeminiAudio.onended = null;
+        activeGeminiAudio.onerror = null;
+        activeGeminiAudio.pause();
+        activeGeminiAudio.currentTime = 0;
+      } catch {}
+      activeGeminiAudio = null;
+    }
+  }
+
+  function playAudioBlobUrl(blobUrl, playbackRate, mySeq, onDone) {
+    if (mySeq !== speakSeq) return false;
+    try {
+      const audio = new Audio(blobUrl);
+      audio.playbackRate = Math.max(0.55, Math.min(1.30, playbackRate || 1.0));
+      activeGeminiAudio = audio;
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        if (activeGeminiAudio === audio) activeGeminiAudio = null;
+        if (typeof onDone === 'function') onDone();
+      };
+      audio.onended = finish;
+      audio.onerror = finish;
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => finish());
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function shouldUseGeminiFor(isZh) {
+    if (!geminiApiKey) return false;
+    return isZh ? true : geminiScope === 'both';
+  }
+
+  function maskApiKey(key) {
+    const k = String(key || '').trim();
+    if (!k) return '';
+    if (k.length <= 8) return '••••';
+    return `${k.slice(0, 4)}••••${k.slice(-4)}`;
+  }
+
+  window.getZhVoiceInfo = function () {
+    const deviceZh = getTaiwanZhVoices();
+    const activePreset = getZhPresetById(activeZhPresetId);
+    const picked = pickTaiwanZhVoiceForPreset(activePreset);
+    return {
+      activePresetId: activeZhPresetId,
+      activePreset,
+      randomMode: zhVoiceRandom,
+      presets: ZH_VOICE_PRESETS.map((p) => ({ ...p })),
+      preferredZhURI: preferredZhVoiceURI,
+      activeDeviceName: picked.voice ? picked.voice.name : '',
+      deviceZhVoices: deviceZh.map((v) => {
+        const g = classifyZhVoiceGender(v);
+        return {
+          name: v.name,
+          lang: v.lang,
+          voiceURI: v.voiceURI,
+          gender: g,
+          genderBadge: g === 'male' ? '👨 男聲' : g === 'female' ? '👩 女聲' : '🎙️ 中文'
+        };
+      }),
+      gemini: {
+        enabled: !!geminiApiKey,
+        hasKey: !!geminiApiKey,
+        maskedKey: maskApiKey(geminiApiKey),
+        model: geminiModel,
+        scope: geminiScope,
+        cacheCount: geminiAudioCache.size,
+        lastStatus: lastGeminiStatus
+      }
+    };
+  };
+
+  window.setZhVoicePreset = function (presetId) {
+    if (!ZH_VOICE_PRESETS.some((p) => p.id === presetId)) return activeZhPresetId;
+    activeZhPresetId = presetId;
+    try { localStorage.setItem('cubevocab_zh_voice_preset', activeZhPresetId); } catch {}
+    return activeZhPresetId;
+  };
+
+  window.setZhVoiceRandom = function (enabled) {
+    zhVoiceRandom = !!enabled;
+    try { localStorage.setItem('cubevocab_zh_voice_random', zhVoiceRandom ? '1' : '0'); } catch {}
+    return zhVoiceRandom;
+  };
+
+  window.setPreferredZhVoice = function (voiceURI) {
+    preferredZhVoiceURI = String(voiceURI || '');
+    try { localStorage.setItem('cubevocab_zh_voice_uri', preferredZhVoiceURI); } catch {}
+    return preferredZhVoiceURI;
+  };
+
+  window.setGeminiTtsConfig = function (cfg) {
+    if (!cfg || typeof cfg !== 'object') return window.getZhVoiceInfo().gemini;
+    if (typeof cfg.apiKey === 'string') {
+      geminiApiKey = cfg.apiKey.trim();
+      lastGeminiStatus = geminiApiKey ? '🔑 已儲存本機 API Key（試聽或出題時自動啟用 Gemini）' : '';
+      try {
+        if (geminiApiKey) localStorage.setItem('cubevocab_gemini_tts_key', geminiApiKey);
+        else localStorage.removeItem('cubevocab_gemini_tts_key');
+      } catch {}
+    }
+    if (cfg.model === 'gemini-3.8-flash-lite-tts' || cfg.model === 'gemini-3.8-flash-tts') {
+      geminiModel = cfg.model;
+      try { localStorage.setItem('cubevocab_gemini_tts_model', geminiModel); } catch {}
+    }
+    if (cfg.scope === 'zh' || cfg.scope === 'both') {
+      geminiScope = cfg.scope;
+      try { localStorage.setItem('cubevocab_gemini_tts_scope', geminiScope); } catch {}
+    }
+    return window.getZhVoiceInfo().gemini;
+  };
+
+  window.speakChineseSample = function (text, presetId) {
+    const preset = getZhPresetById(presetId || activeZhPresetId);
+    const sample = String(text || preset.sampleZh || '你好，我們一起來練習英文句子吧！');
+    if (window.speakEnglishSequence) {
+      window.speakEnglishSequence([
+        { type: 'speak', text: sample, lang: 'zh-TW', presetId: preset.id }
+      ], { slow: false });
+    }
+  };
+
+  window.testGeminiTtsConnection = async function () {
+    if (!geminiApiKey) {
+      lastGeminiStatus = '請先輸入 Google AI Studio API Key';
+      return { ok: false, message: lastGeminiStatus };
+    }
+    const preset = getZhPresetById(activeZhPresetId);
+    const mySeq = ++speakSeq;
+    stopActiveGeminiAudio();
+    if (typeof window.speechSynthesis !== 'undefined') {
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
+    activeGeminiAbort = new AbortController();
+    const url = await synthesizeGeminiAudioUrl(preset.sampleZh, true, preset, activeGeminiAbort.signal);
+    if (!url || mySeq !== speakSeq) {
+      return { ok: false, message: lastGeminiStatus || '連線測試失敗' };
+    }
+    playAudioBlobUrl(url, 1.0, mySeq, () => {});
+    return { ok: true, message: lastGeminiStatus || `✅ Gemini ${preset.geminiVoice} 試聽成功！` };
+  };
 
   // Synchronous natural Standard American English (en-US) speech with neural-friendly warm-up & smart tap-again slow repeat
   window.speakEnglishWord = function (text, rate, opts) {
     if (!text) return;
     const clean = normalizeSpokenText(text);
     if (!clean) return;
-    if (typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return;
 
     const options = opts && typeof opts === 'object' ? opts : {};
     const now = Date.now();
@@ -270,120 +783,150 @@
     }
 
     const mySeq = ++speakSeq;
+    stopActiveGeminiAudio();
 
-    const speakAttempt = (voiceObj, allowRecovery) => {
+    const runLocalWebSpeech = () => {
       if (mySeq !== speakSeq) return;
-      let started = false;
-      let settled = false;
-      let watchdog = null;
+      if (typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
+        if (window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
+        return;
+      }
+      const speakAttempt = (voiceObj, allowRecovery) => {
+        if (mySeq !== speakSeq) return;
+        let started = false;
+        let settled = false;
+        let watchdog = null;
 
-      const triggerRecovery = () => {
-        if (settled || started || mySeq !== speakSeq) return;
-        settled = true;
-        clearTimeout(watchdog);
-        if (!allowRecovery) {
-          if (mySeq === speakSeq && window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
-          return;
-        }
-        if (voiceObj && !voiceObj.localService) {
-          neuralFailCount++;
-        }
-        try {
-          window.speechSynthesis.cancel();
-          if (window.speechSynthesis.paused) window.speechSynthesis.resume();
-        } catch {}
-        const localUs = pickAmericanVoice(true);
-        if (localUs && localUs !== voiceObj) {
-          // Only permanently downgrade after 2 consecutive online neural failures (don't kill on 1st cold start!)
-          if (neuralFailCount >= 2 && !preferredUsVoiceURI) {
-            lockedUsVoice = localUs;
-          }
-          speakAttempt(localUs, false);
-        } else if (voiceObj) {
-          speakAttempt(null, false);
-        } else if (mySeq === speakSeq && window.CubeVocabVoice) {
-          window.CubeVocabVoice.notifyTtsSpeaking(false);
-        }
-      };
-
-      try {
-        const utter = new SpeechSynthesisUtterance(clean);
-        utter.lang = 'en-US';
-        utter.rate = resolveNativeRate(rate, voiceObj, forceSlow);
-        utter.pitch = 1.0;
-        utter.volume = 1.0;
-        if (voiceObj) utter.voice = voiceObj;
-        activeUtterance = utter;
-
-        utter.onstart = () => {
-          started = true;
-          neuralFailCount = 0;
-          clearTimeout(watchdog);
-        };
-        utter.onend = () => {
+        const triggerRecovery = () => {
+          if (settled || started || mySeq !== speakSeq) return;
           settled = true;
           clearTimeout(watchdog);
-          if (activeUtterance === utter) activeUtterance = null;
-          if (mySeq === speakSeq && window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
-        };
-        utter.onerror = (ev) => {
-          if (activeUtterance === utter) activeUtterance = null;
-          if (ev && (ev.error === 'canceled' || ev.error === 'interrupted')) {
-            settled = true;
-            clearTimeout(watchdog);
+          if (!allowRecovery) {
             if (mySeq === speakSeq && window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
             return;
           }
-          triggerRecovery();
+          if (voiceObj && !voiceObj.localService) {
+            neuralFailCount++;
+          }
+          try {
+            window.speechSynthesis.cancel();
+            if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+          } catch {}
+          const localUs = pickAmericanVoice(true);
+          if (localUs && localUs !== voiceObj) {
+            if (neuralFailCount >= 2 && !preferredUsVoiceURI) {
+              lockedUsVoice = localUs;
+            }
+            speakAttempt(localUs, false);
+          } else if (voiceObj) {
+            speakAttempt(null, false);
+          } else if (mySeq === speakSeq && window.CubeVocabVoice) {
+            window.CubeVocabVoice.notifyTtsSpeaking(false);
+          }
         };
 
-        const wasBusy = !!(window.speechSynthesis.speaking || window.speechSynthesis.pending);
-        if (wasBusy) {
-          window.speechSynthesis.cancel();
-        }
-        if (window.speechSynthesis.paused) {
-          window.speechSynthesis.resume();
-        }
-        const dispatchSpeak = () => {
-          if (mySeq !== speakSeq || settled) return;
-          window.speechSynthesis.speak(utter);
-          // Generous 1900ms warm-up for online neural voices (Edge Natural / Google US English / Android network)
-          const timeoutMs = (voiceObj && !voiceObj.localService) ? 1900 : 1000;
-          watchdog = setTimeout(() => {
-            if (!started && !settled && mySeq === speakSeq) {
-              triggerRecovery();
+        try {
+          const utter = new SpeechSynthesisUtterance(clean);
+          utter.lang = 'en-US';
+          utter.rate = resolveNativeRate(rate, voiceObj, forceSlow);
+          utter.pitch = 1.0;
+          utter.volume = 1.0;
+          if (voiceObj) utter.voice = voiceObj;
+          activeUtterance = utter;
+
+          utter.onstart = () => {
+            started = true;
+            neuralFailCount = 0;
+            clearTimeout(watchdog);
+          };
+          utter.onend = () => {
+            settled = true;
+            clearTimeout(watchdog);
+            if (activeUtterance === utter) activeUtterance = null;
+            if (mySeq === speakSeq && window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
+          };
+          utter.onerror = (ev) => {
+            if (activeUtterance === utter) activeUtterance = null;
+            if (ev && (ev.error === 'canceled' || ev.error === 'interrupted')) {
+              settled = true;
+              clearTimeout(watchdog);
+              if (mySeq === speakSeq && window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
+              return;
             }
-          }, timeoutMs);
-        };
-        if (wasBusy) {
-          setTimeout(dispatchSpeak, 45);
-        } else {
-          dispatchSpeak();
+            triggerRecovery();
+          };
+
+          const wasBusy = !!(window.speechSynthesis.speaking || window.speechSynthesis.pending);
+          if (wasBusy) {
+            window.speechSynthesis.cancel();
+          }
+          if (window.speechSynthesis.paused) {
+            window.speechSynthesis.resume();
+          }
+          const dispatchSpeak = () => {
+            if (mySeq !== speakSeq || settled) return;
+            window.speechSynthesis.speak(utter);
+            const timeoutMs = (voiceObj && !voiceObj.localService) ? 1900 : 1000;
+            watchdog = setTimeout(() => {
+              if (!started && !settled && mySeq === speakSeq) {
+                triggerRecovery();
+              }
+            }, timeoutMs);
+          };
+          if (wasBusy) {
+            setTimeout(dispatchSpeak, 45);
+          } else {
+            dispatchSpeak();
+          }
+        } catch {
+          triggerRecovery();
         }
-      } catch {
-        triggerRecovery();
-      }
+      };
+
+      const usVoice = pickAmericanVoice(false);
+      speakAttempt(usVoice, true);
     };
 
     if (window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(true);
-    const usVoice = pickAmericanVoice(false);
-    speakAttempt(usVoice, true);
+    if (shouldUseGeminiFor(false)) {
+      const preset = resolveActiveZhPreset();
+      activeGeminiAbort = new AbortController();
+      synthesizeGeminiAudioUrl(clean, false, preset, activeGeminiAbort.signal).then((blobUrl) => {
+        if (mySeq !== speakSeq) return;
+        if (blobUrl) {
+          const playRate = forceSlow ? 0.72 : Math.max(0.58, Math.min(1.25, Math.round((getEffectiveSentenceRate() / 0.88) * 100) / 100));
+          const ok = playAudioBlobUrl(blobUrl, playRate, mySeq, () => {
+            if (mySeq === speakSeq && window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
+          });
+          if (ok) return;
+        }
+        runLocalWebSpeech();
+      });
+      return;
+    }
+
+    runLocalWebSpeech();
   };
 
   window.cancelEnglishSpeech = function () {
     speakSeq++;
     activeUtterance = null;
+    stopActiveGeminiAudio();
     if (typeof window.speechSynthesis !== 'undefined') {
       try { window.speechSynthesis.cancel(); } catch {}
     }
     if (window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
   };
 
-  // Sequential speech runner for Cloze sentences: supports full-sentence -> pause -> word, or before -> ding -> after!
+  // Sequential speech runner for Cloze sentences: supports full-sentence -> pause -> word, before -> ding -> after, & zh-TW role voices (Gemini TTS + smart offline fallback)!
   window.speakEnglishSequence = function (steps, opts) {
     if (!Array.isArray(steps) || !steps.length) return;
     const options = opts && typeof opts === 'object' ? opts : {};
     const mySeq = ++speakSeq;
+    stopActiveGeminiAudio();
+
+    // Pick ONE consistent character persona for this entire sequence (so random mode doesn't flip mid-sentence)
+    const seqPreset = resolveActiveZhPreset(options.presetId);
 
     let forceSlow = Boolean(options.slow);
     if (options.toggleSlowOnRepeat && options.key) {
@@ -408,7 +951,7 @@
       } catch {}
     }
 
-    const totalSafetyMs = Math.min(13000, Math.max(4200, steps.length * 4000));
+    const totalSafetyMs = Math.min(18000, Math.max(4600, steps.length * 4600));
     if (window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(true, totalSafetyMs);
 
     const finishAll = () => {
@@ -440,80 +983,102 @@
         return;
       }
       if (step.type === 'speak') {
-        const isZh = step.lang && /^zh/i.test(step.lang);
+        const isZh = !!(step.lang && /^zh/i.test(step.lang));
         const clean = isZh ? String(step.text || '').trim() : normalizeSpokenText(step.text);
-        if (!clean || typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
+        if (!clean) {
           runStep(idx + 1);
           return;
         }
-        let settled = false;
-        let started = false;
-        let watchdog = null;
-        const doneStep = () => {
-          if (settled || mySeq !== speakSeq) return;
-          settled = true;
-          clearTimeout(watchdog);
-          runStep(idx + 1);
-        };
-        let voiceObj = null;
-        if (isZh) {
-          refreshSpeechVoices();
-          const zhCandidates = cachedVoices
-            .filter((v) => /^zh[-_](tw|hk|hant|cn)/i.test(String(v.lang || '')) || /taiwan|台灣|臺灣|國語|meijia|hsiaochen|yunjhe|hsiaoyu/i.test(String(v.name || '')))
-            .sort((a, b) => {
-              const scoreZh = (v) => {
-                const full = `${v.name || ''} ${v.voiceURI || ''} ${v.lang || ''}`;
-                if (/Microsoft (HsiaoChen|YunJhe|HsiaoYu).*Natural/i.test(full)) return 100;
-                if (/Meijia.*(Premium|Enhanced)/i.test(full)) return 98;
-                if (/Siri.*(zh[-_]TW|Taiwan)/i.test(full)) return 97;
-                if (/zh[-_]tw[-_]x[-_][a-z0-9]+[-_]network/i.test(full)) return 96;
-                if (/Google.*(臺灣|台灣|Taiwan|zh[-_]TW)/i.test(full)) return 94;
-                if (/zh[-_]TW/i.test(String(v.lang || '')) && /Natural|Neural|Premium|Enhanced/i.test(full)) return 92;
-                if (/Meijia/i.test(full) || /zh[-_]TW/i.test(String(v.lang || ''))) return 85;
-                return 45;
-              };
-              return scoreZh(b) - scoreZh(a);
-            });
-          voiceObj = zhCandidates[0] || null;
-        } else {
-          voiceObj = pickAmericanVoice(false);
-        }
-        try {
-          const utter = new SpeechSynthesisUtterance(clean);
-          utter.lang = isZh ? 'zh-TW' : 'en-US';
-          utter.rate = isZh
-            ? (forceSlow ? 0.80 : (typeof step.rate === 'number' ? step.rate : 0.94))
-            : resolveNativeRate(step.rate, voiceObj, forceSlow, !!step.isSentence);
-          utter.pitch = 1.0;
-          utter.volume = 1.0;
-          if (voiceObj) utter.voice = voiceObj;
-          activeUtterance = utter;
+        const stepPreset = step.presetId ? getZhPresetById(step.presetId) : seqPreset;
 
-          utter.onstart = () => {
-            started = true;
-            if (!isZh) neuralFailCount = 0;
+        const speakOfflineStep = () => {
+          if (mySeq !== speakSeq) return;
+          if (typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
+            runStep(idx + 1);
+            return;
+          }
+          let settled = false;
+          let started = false;
+          let watchdog = null;
+          const doneStep = () => {
+            if (settled || mySeq !== speakSeq) return;
+            settled = true;
             clearTimeout(watchdog);
-            // Generous guard for calm slow sentences
-            watchdog = setTimeout(doneStep, Math.max(3600, clean.length * (isZh ? 240 : 185)));
+            runStep(idx + 1);
           };
-          utter.onend = () => {
-            if (activeUtterance === utter) activeUtterance = null;
-            doneStep();
-          };
-          utter.onerror = () => {
-            if (activeUtterance === utter) activeUtterance = null;
-            doneStep();
-          };
-          window.speechSynthesis.speak(utter);
-          const startWaitMs = (voiceObj && !voiceObj.localService) ? 1950 : 1050;
-          watchdog = setTimeout(() => {
-            if (!started && !settled && mySeq === speakSeq) {
-              doneStep();
+
+          let voiceObj = null;
+          let targetPitch = 1.0;
+          let targetRate = 0.94;
+          if (isZh) {
+            const picked = pickTaiwanZhVoiceForPreset(stepPreset);
+            voiceObj = picked.voice;
+            // If a male persona falls back to a female/unknown device voice, gently lower pitch so male vs female stays distinct!
+            if (stepPreset.offlineGender === 'male' && !picked.genderMatched && stepPreset.category === 'male') {
+              targetPitch = Math.max(0.72, Math.min(0.84, (stepPreset.offlinePitch || 0.9) - 0.12));
+            } else {
+              targetPitch = stepPreset.offlinePitch || 1.0;
             }
-          }, startWaitMs);
-        } catch {
-          doneStep();
+            const baseZhRate = typeof step.rate === 'number' ? step.rate : (stepPreset.offlineRate || 0.94);
+            targetRate = forceSlow ? Math.max(0.76, Math.round((baseZhRate - 0.14) * 100) / 100) : baseZhRate;
+          } else {
+            voiceObj = pickAmericanVoice(false);
+            targetPitch = 1.0;
+            targetRate = resolveNativeRate(step.rate, voiceObj, forceSlow, !!step.isSentence);
+          }
+
+          try {
+            const utter = new SpeechSynthesisUtterance(clean);
+            utter.lang = isZh ? 'zh-TW' : 'en-US';
+            utter.rate = targetRate;
+            utter.pitch = targetPitch;
+            utter.volume = 1.0;
+            if (voiceObj) utter.voice = voiceObj;
+            activeUtterance = utter;
+
+            utter.onstart = () => {
+              started = true;
+              if (!isZh) neuralFailCount = 0;
+              clearTimeout(watchdog);
+              watchdog = setTimeout(doneStep, Math.max(3600, clean.length * (isZh ? 240 : 185)));
+            };
+            utter.onend = () => {
+              if (activeUtterance === utter) activeUtterance = null;
+              doneStep();
+            };
+            utter.onerror = () => {
+              if (activeUtterance === utter) activeUtterance = null;
+              doneStep();
+            };
+            window.speechSynthesis.speak(utter);
+            const startWaitMs = (voiceObj && !voiceObj.localService) ? 1950 : 1050;
+            watchdog = setTimeout(() => {
+              if (!started && !settled && mySeq === speakSeq) {
+                doneStep();
+              }
+            }, startWaitMs);
+          } catch {
+            doneStep();
+          }
+        };
+
+        if (shouldUseGeminiFor(isZh)) {
+          activeGeminiAbort = new AbortController();
+          synthesizeGeminiAudioUrl(clean, isZh, stepPreset, activeGeminiAbort.signal).then((blobUrl) => {
+            if (mySeq !== speakSeq) return;
+            if (blobUrl) {
+              const playRate = isZh
+                ? (forceSlow ? 0.86 : 1.0)
+                : (forceSlow ? 0.72 : Math.max(0.58, Math.min(1.25, Math.round((getEffectiveSentenceRate() / 0.88) * 100) / 100)));
+              const ok = playAudioBlobUrl(blobUrl, playRate, mySeq, () => runStep(idx + 1));
+              if (ok) return;
+            }
+            speakOfflineStep();
+          });
+          return;
         }
+
+        speakOfflineStep();
         return;
       }
       runStep(idx + 1);

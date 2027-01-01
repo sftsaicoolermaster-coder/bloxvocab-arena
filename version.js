@@ -2,10 +2,20 @@
   'use strict';
 
   // Single source of truth for CubeVocab Arena semantic versioning (fixed URL, in-place upgrades)
-  window.CUBEVOCAB_VERSION = '2.14.0';
+  window.CUBEVOCAB_VERSION = '2.15.0';
   window.CUBEVOCAB_RELEASE_DATE = '2027-01-01';
 
   window.CUBEVOCAB_CHANGELOG = [
+    {
+      version: '2.15.0',
+      date: '2027-01-01',
+      title: '新增 8 款 Google Gemini 男女／小孩／卡通語音角色＋全段英文語速設定（0.50x～1.20x）',
+      items: [
+        '英文發音速度全面開放設定：語速範圍擴大至 0.50x～1.20x，提供 4 段快捷（🐢 超慢 0.60x／📘 清晰 0.74x／🎙️ 標準 0.90x／🚀 進階 1.05x）與精準滑桿，大廳「🎙️ 語音角色」置頂可調，戰鬥中按 ⏸ 暫停選單也能即時拉動英文速度並試聽',
+        '新增 8 款可即時試聽的中文／雙語配音角色：3 款女聲（Kore 親切女老師、Aoede 溫柔姐姐、Zephyr 活力女聲）、3 款男聲（Puck 開朗男聲、Charon 沉穩男主播、Fenrir 熱血男聲）、可愛小孩童音（Leda）與活潑卡通配音（Puck 動畫風），另支援「🎲 每題隨機換角色」',
+        '免設定即可免費離線使用，亦可選填個人 Google AI Studio API Key 解鎖官方 gemini-3.8-flash-lite-tts / gemini-3.8-flash-tts 真人級 AI 語音（含 120 句快取秒播與斷線自動回退離線語音）'
+      ]
+    },
     {
       version: '2.14.0',
       date: '2027-01-01',
