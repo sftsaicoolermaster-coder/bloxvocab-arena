@@ -3259,13 +3259,12 @@
   function buildVoicePanelHtml(vInfo) {
     const zhInfo = (window.getZhVoiceInfo && window.getZhVoiceInfo()) || {
       activePresetId: 'kore',
-      activePreset: { id: 'kore', name: 'Kore｜親切女老師', geminiVoice: 'Kore' },
+      activePreset: { id: 'kore', name: '親切女老師' },
       randomMode: false,
       presets: [],
       preferredZhURI: '',
       activeDeviceName: '',
-      deviceZhVoices: [],
-      gemini: { enabled: false, hasKey: false, maskedKey: '', model: 'gemini-3.8-flash-lite-tts', scope: 'zh', cacheCount: 0, lastStatus: '' }
+      deviceZhVoices: []
     };
 
     const catTag = (cat) => {
@@ -3288,7 +3287,7 @@
             <span class="text-xs font-black leading-tight truncate">${p.icon} ${escapeHtml(p.name)}</span>
             <span class="shrink-0 px-1.5 py-0.5 rounded-full border text-[9px] font-black ${tag.cls}">${tag.text}</span>
           </div>
-          <div class="text-[10px] text-slate-400 font-bold mt-0.5 truncate">${escapeHtml(p.shortLabel)} · Gemini ${escapeHtml(p.geminiVoice)}</div>
+          <div class="text-[10px] text-slate-400 font-bold mt-0.5 truncate">${escapeHtml(p.shortLabel)}</div>
         </button>`;
     }).join('');
 
@@ -3298,11 +3297,6 @@
         `<option value="${escapeHtml(v.voiceURI)}" ${v.voiceURI === zhInfo.preferredZhURI ? 'selected' : ''}>${escapeHtml(v.genderBadge)} · ${escapeHtml(v.name)} (${escapeHtml(v.lang)})</option>`
       )
     ].join('');
-
-    const gm = zhInfo.gemini || {};
-    const geminiBadgeHtml = gm.enabled
-      ? `<span class="px-2.5 py-0.5 rounded-full border bg-emerald-500/20 border-emerald-400/70 text-emerald-200 text-[11px] font-black">✨ Gemini AI 真人聲已啟用（${escapeHtml(gm.maskedKey)}）</span>`
-      : `<span class="px-2.5 py-0.5 rounded-full border bg-sky-500/20 border-sky-400/60 text-sky-200 text-[11px] font-black">📱 免費離線角色模式（免 Key 可用）</span>`;
 
     const voiceOptionsHtml = vInfo.voices.length
       ? vInfo.voices.map((v) =>
@@ -3369,14 +3363,14 @@
           </div>
         </div>
 
-        <!-- 2. Character & Gemini TTS Voice Selector (Female / Male / Kid / Cartoon) -->
+        <!-- 2. Zero-Key Offline Character Voice Selector (Female / Male / Kid / Cartoon) -->
         <div class="rounded-2xl border-2 border-emerald-400/55 bg-slate-950/90 p-3.5 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm sm:text-base font-black text-emerald-300">🎭 中文／角色配音（Google Gemini 男女聲・小孩・卡通）</h3>
-            ${geminiBadgeHtml}
+            <h3 class="text-sm sm:text-base font-black text-emerald-300">🎭 中文語音角色配音（女聲・男聲・小孩童音・卡通）</h3>
+            <span class="px-2.5 py-0.5 rounded-full border bg-emerald-500/20 border-emerald-400/60 text-emerald-200 text-[11px] font-black">✅ 免設定・免 Key・離線即用</span>
           </div>
           <p class="text-xs text-slate-300 font-bold">
-            點選任一角色即可<strong>立刻試聽並套用</strong>（句子練習開啟「中譯開」時會用所選角色唸中文）；內建免費離線男女／童音／卡通聲線，填入個人 Gemini API Key 更可解鎖 <strong>Google Gemini 真人級 AI 語音</strong>！
+            點選任一角色即可<strong>立刻試聽並套用</strong>（句子練習開啟「中譯開」時會用所選角色唸中文），系統會自動依角色性別配對裝置上的台灣國語男／女聲並微調童音與卡通聲線！
           </p>
 
           <div class="grid grid-cols-2 md:grid-cols-4 gap-1.5">
@@ -3395,41 +3389,8 @@
             </select>
           </div>
 
-          <!-- Optional Native Google Gemini TTS Configuration -->
-          <div class="rounded-xl bg-slate-900/90 border border-emerald-500/40 p-2.5 space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-1.5">
-              <div class="text-xs font-black text-emerald-300">✨ 升級真・Google Gemini AI 語音（選填・金鑰僅存於自己瀏覽器）</div>
-              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[11px] font-black text-sky-300 underline hover:text-sky-200">前往 Google AI Studio 取得 Key ↗</a>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <input id="geminiApiKeyInput" type="password" autocomplete="off" placeholder="${gm.hasKey ? `已設定本機 Key（${escapeHtml(gm.maskedKey)}），貼上新 Key 可更換` : '貼上 Google AI Studio API Key（AIza...）'}" class="flex-1 min-w-[180px] rounded-xl bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white font-bold placeholder:text-slate-500" />
-              <button id="saveGeminiKeyBtn" type="button" class="cube-3d px-3 py-1.5 rounded-xl bg-sky-400 border-b-4 border-sky-600 text-slate-950 text-xs font-black cursor-pointer">💾 儲存並試聽</button>
-              ${gm.hasKey ? '<button id="clearGeminiKeyBtn" type="button" class="cube-3d px-2.5 py-1.5 rounded-xl bg-rose-500/80 border-b-4 border-rose-800 text-white text-xs font-black cursor-pointer">🗑️ 清除 Key</button>' : ''}
-            </div>
-            <div class="flex flex-wrap items-center gap-2 text-[11px]">
-              <label class="flex items-center gap-1 font-bold text-slate-300">
-                模型：
-                <select id="geminiModelSelect" class="rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-[11px] text-white font-bold">
-                  <option value="gemini-3.8-flash-lite-tts" ${gm.model === 'gemini-3.8-flash-lite-tts' ? 'selected' : ''}>gemini-3.8-flash-lite-tts（推薦・低延遲）</option>
-                  <option value="gemini-3.8-flash-tts" ${gm.model === 'gemini-3.8-flash-tts' ? 'selected' : ''}>gemini-3.8-flash-tts（錄音室高音質）</option>
-                </select>
-              </label>
-              <label class="flex items-center gap-1 font-bold text-slate-300">
-                套用範圍：
-                <select id="geminiScopeSelect" class="rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-[11px] text-white font-bold">
-                  <option value="zh" ${gm.scope === 'zh' ? 'selected' : ''}>🇹🇼 僅中文句譯（最省額度）</option>
-                  <option value="both" ${gm.scope === 'both' ? 'selected' : ''}>🌐 中英文雙語皆用 Gemini</option>
-                </select>
-              </label>
-              ${gm.cacheCount > 0 ? `<span class="text-emerald-300 font-bold">⚡ 已快取 ${gm.cacheCount} 句秒播</span>` : ''}
-            </div>
-            <div id="geminiStatusMsg" class="text-[11px] font-bold ${gm.lastStatus && gm.lastStatus.startsWith('✅') ? 'text-emerald-300' : gm.lastStatus && gm.lastStatus.startsWith('⚠️') ? 'text-amber-300' : 'text-slate-400'}">
-              ${escapeHtml(gm.lastStatus || '未填 Key 時完全免費使用裝置離線角色語音；斷線或額度用盡時也會自動無縫退回離線語音。')}
-            </div>
-          </div>
-
           <div class="rounded-xl bg-slate-900/85 border border-slate-700/80 p-2.5 text-[11px] text-slate-300 font-bold space-y-1">
-            <div class="text-sky-300 font-black">💡 讓手機／電腦免費離線發音最自然的小秘訣：</div>
+            <div class="text-sky-300 font-black">💡 讓手機／電腦免費發音最自然（男女聲都超好聽）的小秘訣：</div>
             <div>• <strong>電腦／手機最推薦 Microsoft Edge 瀏覽器</strong>：免費內建 <strong>Ava / Andrew（美式）</strong>與 <strong>曉臻 / 曉雨 / 雲哲（台灣男女聲）</strong>神經人聲！</div>
             <div>• <strong>iPhone / iPad</strong>：至「設定 → 輔助使用 → 語音內容 → 聲音」免費下載英文 <strong>Ava (進階版)</strong> 與中文 <strong>美佳 / Siri 台灣男女聲</strong>，重整即自動套用！</div>
             <div>• <strong>Android 手機</strong>：請於「系統設定 → 文字轉語音」選用 <strong>Google 語音服務</strong>，即可啟用 Google 美式與台灣國語神經人聲。</div>
@@ -3439,7 +3400,7 @@
   }
 
   function bindVoicePanelEvents(rerenderFn) {
-    // 1. Character / Gemini Voice Preset Events
+    // 1. Character Voice Preset Events
     modalBody.querySelectorAll('[data-zh-preset]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const pid = btn.getAttribute('data-zh-preset');
@@ -3476,59 +3437,6 @@
         engine.unlockAudio();
         if (window.setPreferredZhVoice) window.setPreferredZhVoice(zhDeviceSelect.value);
         if (window.speakChineseSample) window.speakChineseSample();
-        if (typeof rerenderFn === 'function') rerenderFn();
-      });
-    }
-
-    const saveGeminiBtn = $('saveGeminiKeyBtn');
-    if (saveGeminiBtn) {
-      saveGeminiBtn.addEventListener('click', async () => {
-        const input = $('geminiApiKeyInput');
-        const statusEl = $('geminiStatusMsg');
-        const rawKey = input ? input.value.trim() : '';
-        if (rawKey && window.setGeminiTtsConfig) {
-          window.setGeminiTtsConfig({ apiKey: rawKey });
-        }
-        const cur = window.getZhVoiceInfo && window.getZhVoiceInfo();
-        if (!cur || !cur.gemini || !cur.gemini.hasKey) {
-          if (statusEl) {
-            statusEl.textContent = '⚠️ 請先貼上你的 Google AI Studio API Key 再按儲存！';
-            statusEl.className = 'text-[11px] font-bold text-amber-300';
-          }
-          return;
-        }
-        if (statusEl) {
-          statusEl.textContent = '⏳ 正在連線 Google Gemini TTS 試聽測試中…';
-          statusEl.className = 'text-[11px] font-bold text-sky-300';
-        }
-        engine.unlockAudio();
-        if (window.testGeminiTtsConnection) {
-          await window.testGeminiTtsConnection();
-        }
-        if (typeof rerenderFn === 'function') rerenderFn();
-      });
-    }
-
-    const clearGeminiBtn = $('clearGeminiKeyBtn');
-    if (clearGeminiBtn) {
-      clearGeminiBtn.addEventListener('click', () => {
-        if (window.setGeminiTtsConfig) window.setGeminiTtsConfig({ apiKey: '' });
-        if (typeof rerenderFn === 'function') rerenderFn();
-      });
-    }
-
-    const geminiModelSelect = $('geminiModelSelect');
-    if (geminiModelSelect) {
-      geminiModelSelect.addEventListener('change', () => {
-        if (window.setGeminiTtsConfig) window.setGeminiTtsConfig({ model: geminiModelSelect.value });
-        if (typeof rerenderFn === 'function') rerenderFn();
-      });
-    }
-
-    const geminiScopeSelect = $('geminiScopeSelect');
-    if (geminiScopeSelect) {
-      geminiScopeSelect.addEventListener('change', () => {
-        if (window.setGeminiTtsConfig) window.setGeminiTtsConfig({ scope: geminiScopeSelect.value });
         if (typeof rerenderFn === 'function') rerenderFn();
       });
     }

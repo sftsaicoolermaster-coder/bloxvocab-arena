@@ -250,17 +250,14 @@
     return baseWord;
   }
 
-  // ---------- Character Voice Presets (Google Gemini TTS + Smart Offline Taiwan Mandarin) ----------
+  // ---------- Character Voice Presets (100% Zero-Key Offline Taiwan Mandarin Male/Female/Kid/Cartoon) ----------
   const ZH_VOICE_PRESETS = [
     {
       id: 'kore',
       category: 'female',
       icon: '👩',
-      name: 'Kore｜親切女老師',
-      shortLabel: '女聲・親切清晰',
-      geminiVoice: 'Kore',
-      zhStyle: 'warm, clear, gentle Taiwanese Mandarin teacher speaking naturally and clearly',
-      enStyle: 'warm, clear, calm American English teacher speaking slowly and distinctly',
+      name: '親切女老師',
+      shortLabel: '女聲・溫和清晰',
       offlineGender: 'female',
       offlinePitch: 1.00,
       offlineRate: 0.94,
@@ -270,11 +267,8 @@
       id: 'aoede',
       category: 'female',
       icon: '✨',
-      name: 'Aoede｜溫柔姐姐',
+      name: '溫柔姐姐',
       shortLabel: '女聲・輕柔自然',
-      geminiVoice: 'Aoede',
-      zhStyle: 'soft, elegant, warm and soothing Taiwanese Mandarin female voice',
-      enStyle: 'soft, warm, smooth American English female voice at a gentle pace',
       offlineGender: 'female',
       offlinePitch: 1.08,
       offlineRate: 0.88,
@@ -284,13 +278,10 @@
       id: 'zephyr',
       category: 'female',
       icon: '🌟',
-      name: 'Zephyr｜活力女聲',
+      name: '活力女聲',
       shortLabel: '女聲・明亮開朗',
-      geminiVoice: 'Zephyr',
-      zhStyle: 'bright, cheerful, friendly Taiwanese Mandarin female voice',
-      enStyle: 'bright, cheerful, clear American English female voice',
       offlineGender: 'female',
-      offlinePitch: 1.14,
+      offlinePitch: 1.15,
       offlineRate: 0.98,
       sampleZh: '太棒了！準備好瞄準正確單字，一起出發闖關吧！'
     },
@@ -298,11 +289,8 @@
       id: 'puck',
       category: 'male',
       icon: '👨',
-      name: 'Puck｜開朗男聲',
-      shortLabel: '男聲・活潑主持',
-      geminiVoice: 'Puck',
-      zhStyle: 'upbeat, lively, energetic Taiwanese Mandarin male host with a friendly smile',
-      enStyle: 'upbeat, friendly, clear American English male voice',
+      name: '開朗男主持',
+      shortLabel: '男聲・活潑有精神',
       offlineGender: 'male',
       offlinePitch: 0.98,
       offlineRate: 0.98,
@@ -312,11 +300,8 @@
       id: 'charon',
       category: 'male',
       icon: '🎙️',
-      name: 'Charon｜沉穩男主播',
+      name: '沉穩男主播',
       shortLabel: '男聲・低沉穩重',
-      geminiVoice: 'Charon',
-      zhStyle: 'calm, clear, mature Taiwanese Mandarin male news anchor',
-      enStyle: 'calm, clear, steady American English male narrator',
       offlineGender: 'male',
       offlinePitch: 0.82,
       offlineRate: 0.90,
@@ -326,11 +311,8 @@
       id: 'fenrir',
       category: 'male',
       icon: '🔥',
-      name: 'Fenrir｜熱血男聲',
-      shortLabel: '男聲・動感熱血',
-      geminiVoice: 'Fenrir',
-      zhStyle: 'excitable, bold, dynamic Taiwanese Mandarin male game announcer',
-      enStyle: 'dynamic, confident, clear American English male announcer',
+      name: '熱血男聲',
+      shortLabel: '男聲・動感有力',
       offlineGender: 'male',
       offlinePitch: 0.90,
       offlineRate: 1.02,
@@ -340,13 +322,10 @@
       id: 'leda_kid',
       category: 'kid',
       icon: '🧒',
-      name: 'Leda｜可愛小孩童音',
+      name: '可愛小孩童音',
       shortLabel: '小孩・清脆童聲',
-      geminiVoice: 'Leda',
-      zhStyle: 'cute, cheerful, innocent young Taiwanese child speaking brightly and clearly',
-      enStyle: 'youthful, cheerful, clear childlike American English voice',
       offlineGender: 'female',
-      offlinePitch: 1.42,
+      offlinePitch: 1.44,
       offlineRate: 1.04,
       sampleZh: '耶！這一句英文我也會念喔，我們一起打倒單字怪獸吧！'
     },
@@ -354,13 +333,10 @@
       id: 'puck_cartoon',
       category: 'cartoon',
       icon: '🎬',
-      name: 'Puck｜活潑卡通配音',
+      name: '活潑卡通配音',
       shortLabel: '卡通・動畫角色',
-      geminiVoice: 'Puck',
-      zhStyle: 'playful, bouncy, expressive cartoon character voice acting in Taiwanese Mandarin',
-      enStyle: 'playful, animated, expressive cartoon character voice in clear American English',
       offlineGender: 'male',
-      offlinePitch: 1.32,
+      offlinePitch: 1.34,
       offlineRate: 1.08,
       sampleZh: '哇哈哈！積木特攻隊出動囉，快來找出藏在句子裡的單字！'
     }
@@ -369,27 +345,16 @@
   let activeZhPresetId = 'kore';
   let zhVoiceRandom = false;
   let preferredZhVoiceURI = '';
-  let geminiApiKey = '';
-  let geminiModel = 'gemini-3.8-flash-lite-tts';
-  let geminiScope = 'zh'; // 'zh' | 'both'
-  let lastGeminiStatus = '';
-  let activeGeminiAudio = null;
-  let activeGeminiAbort = null;
-  const geminiAudioCache = new Map(); // cacheKey -> blobUrl (LRU max 120)
-  const GEMINI_CACHE_MAX = 120;
 
   try {
     const savedPreset = localStorage.getItem('cubevocab_zh_voice_preset') || '';
     if (ZH_VOICE_PRESETS.some((p) => p.id === savedPreset)) activeZhPresetId = savedPreset;
     zhVoiceRandom = localStorage.getItem('cubevocab_zh_voice_random') === '1';
     preferredZhVoiceURI = localStorage.getItem('cubevocab_zh_voice_uri') || '';
-    geminiApiKey = (localStorage.getItem('cubevocab_gemini_tts_key') || '').trim();
-    const savedModel = localStorage.getItem('cubevocab_gemini_tts_model') || '';
-    if (savedModel === 'gemini-3.8-flash-lite-tts' || savedModel === 'gemini-3.8-flash-tts') {
-      geminiModel = savedModel;
-    }
-    const savedScope = localStorage.getItem('cubevocab_gemini_tts_scope') || '';
-    if (savedScope === 'zh' || savedScope === 'both') geminiScope = savedScope;
+    // Clean up any legacy unused key if present from v2.15.0
+    localStorage.removeItem('cubevocab_gemini_tts_key');
+    localStorage.removeItem('cubevocab_gemini_tts_model');
+    localStorage.removeItem('cubevocab_gemini_tts_scope');
   } catch {}
 
   function getZhPresetById(id) {
@@ -453,213 +418,6 @@
     return { voice: list[0], genderMatched: false };
   }
 
-  function base64ToUint8Array(b64) {
-    const bin = atob(b64);
-    const len = bin.length;
-    const out = new Uint8Array(len);
-    for (let i = 0; i < len; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  }
-
-  function wrapPcm16AsWav(pcmBytes, sampleRate = 24000, channels = 1) {
-    const dataLen = pcmBytes.byteLength;
-    const buf = new ArrayBuffer(44 + dataLen);
-    const view = new DataView(buf);
-    const writeStr = (off, str) => {
-      for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
-    };
-    writeStr(0, 'RIFF');
-    view.setUint32(4, 36 + dataLen, true);
-    writeStr(8, 'WAVE');
-    writeStr(12, 'fmt ');
-    view.setUint32(16, 16, true);
-    view.setUint16(20, 1, true); // PCM
-    view.setUint16(22, channels, true);
-    view.setUint32(24, sampleRate, true);
-    view.setUint32(28, sampleRate * channels * 2, true);
-    view.setUint16(32, channels * 2, true);
-    view.setUint16(34, 16, true);
-    writeStr(36, 'data');
-    view.setUint32(40, dataLen, true);
-    new Uint8Array(buf, 44).set(pcmBytes);
-    return new Uint8Array(buf);
-  }
-
-  function putGeminiCache(key, blobUrl) {
-    if (geminiAudioCache.has(key)) {
-      const old = geminiAudioCache.get(key);
-      geminiAudioCache.delete(key);
-      if (old && old !== blobUrl) {
-        try { URL.revokeObjectURL(old); } catch {}
-      }
-    }
-    geminiAudioCache.set(key, blobUrl);
-    if (geminiAudioCache.size > GEMINI_CACHE_MAX) {
-      const firstKey = geminiAudioCache.keys().next().value;
-      const oldUrl = geminiAudioCache.get(firstKey);
-      geminiAudioCache.delete(firstKey);
-      if (oldUrl) {
-        try { URL.revokeObjectURL(oldUrl); } catch {}
-      }
-    }
-  }
-
-  async function synthesizeGeminiAudioUrl(text, isZh, preset, signal) {
-    const clean = String(text || '').trim();
-    if (!clean || !geminiApiKey) return null;
-    const style = isZh ? preset.zhStyle : preset.enStyle;
-    const voiceName = preset.geminiVoice || 'Kore';
-    const cacheKey = `${geminiModel}|${voiceName}|${isZh ? 'zh' : 'en'}|${preset.id}|${clean}`;
-    if (geminiAudioCache.has(cacheKey)) {
-      const hit = geminiAudioCache.get(cacheKey);
-      geminiAudioCache.delete(cacheKey);
-      geminiAudioCache.set(cacheKey, hit);
-      lastGeminiStatus = `✅ Gemini ${voiceName}（快取秒播）`;
-      return hit;
-    }
-
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent`;
-    const body = {
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            {
-              text: clean,
-              speechMetadata: { style }
-            }
-          ]
-        }
-      ],
-      generationConfig: {
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName }
-          }
-        }
-      }
-    };
-
-    const timeoutCtrl = new AbortController();
-    const timer = setTimeout(() => timeoutCtrl.abort(), 7500);
-    const onParentAbort = () => timeoutCtrl.abort();
-    if (signal) {
-      if (signal.aborted) {
-        clearTimeout(timer);
-        return null;
-      }
-      signal.addEventListener('abort', onParentAbort, { once: true });
-    }
-
-    try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': geminiApiKey
-        },
-        body: JSON.stringify(body),
-        signal: timeoutCtrl.signal
-      });
-      clearTimeout(timer);
-      if (!res.ok) {
-        let errDetail = `HTTP ${res.status}`;
-        try {
-          const j = await res.json();
-          if (j && j.error && j.error.message) errDetail = `${res.status}: ${j.error.message.slice(0, 72)}`;
-        } catch {}
-        lastGeminiStatus = `⚠️ Gemini 暫時無法使用（${errDetail}），已自動切換離線角色語音`;
-        return null;
-      }
-      const data = await res.json();
-      const parts = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
-      const audioPart = parts.find((p) => p && p.inlineData && p.inlineData.data);
-      if (!audioPart) {
-        lastGeminiStatus = '⚠️ Gemini 未回傳音訊資料，已自動切換離線角色語音';
-        return null;
-      }
-      const mime = String(audioPart.inlineData.mimeType || 'audio/wav').toLowerCase();
-      let bytes = base64ToUint8Array(audioPart.inlineData.data);
-      const isRiffWav = bytes.length >= 4 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46;
-      if (!isRiffWav && (mime.includes('l16') || mime.includes('pcm') || mime.includes('wav'))) {
-        const rateMatch = mime.match(/rate=(\d+)/);
-        const sr = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
-        bytes = wrapPcm16AsWav(bytes, Number.isFinite(sr) ? sr : 24000, 1);
-      }
-      const blobType = isRiffWav || mime.includes('l16') || mime.includes('pcm') || mime.includes('wav') ? 'audio/wav' : mime;
-      const blobUrl = URL.createObjectURL(new Blob([bytes], { type: blobType }));
-      putGeminiCache(cacheKey, blobUrl);
-      lastGeminiStatus = `✅ Gemini ${voiceName}（${geminiModel}）正常連線`;
-      return blobUrl;
-    } catch (err) {
-      clearTimeout(timer);
-      if (err && err.name === 'AbortError') {
-        if (!signal || !signal.aborted) {
-          lastGeminiStatus = '⚠️ Gemini 連線逾時，已自動切換離線角色語音';
-        }
-      } else {
-        lastGeminiStatus = '⚠️ 無法連線 Gemini API（離線或網路受限），已自動切換離線角色語音';
-      }
-      return null;
-    } finally {
-      if (signal) signal.removeEventListener('abort', onParentAbort);
-    }
-  }
-
-  function stopActiveGeminiAudio() {
-    if (activeGeminiAbort) {
-      try { activeGeminiAbort.abort(); } catch {}
-      activeGeminiAbort = null;
-    }
-    if (activeGeminiAudio) {
-      try {
-        activeGeminiAudio.onended = null;
-        activeGeminiAudio.onerror = null;
-        activeGeminiAudio.pause();
-        activeGeminiAudio.currentTime = 0;
-      } catch {}
-      activeGeminiAudio = null;
-    }
-  }
-
-  function playAudioBlobUrl(blobUrl, playbackRate, mySeq, onDone) {
-    if (mySeq !== speakSeq) return false;
-    try {
-      const audio = new Audio(blobUrl);
-      audio.playbackRate = Math.max(0.55, Math.min(1.30, playbackRate || 1.0));
-      activeGeminiAudio = audio;
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        if (activeGeminiAudio === audio) activeGeminiAudio = null;
-        if (typeof onDone === 'function') onDone();
-      };
-      audio.onended = finish;
-      audio.onerror = finish;
-      const playPromise = audio.play();
-      if (playPromise && typeof playPromise.catch === 'function') {
-        playPromise.catch(() => finish());
-      }
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  function shouldUseGeminiFor(isZh) {
-    if (!geminiApiKey) return false;
-    return isZh ? true : geminiScope === 'both';
-  }
-
-  function maskApiKey(key) {
-    const k = String(key || '').trim();
-    if (!k) return '';
-    if (k.length <= 8) return '••••';
-    return `${k.slice(0, 4)}••••${k.slice(-4)}`;
-  }
-
   window.getZhVoiceInfo = function () {
     const deviceZh = getTaiwanZhVoices();
     const activePreset = getZhPresetById(activeZhPresetId);
@@ -680,16 +438,7 @@
           gender: g,
           genderBadge: g === 'male' ? '👨 男聲' : g === 'female' ? '👩 女聲' : '🎙️ 中文'
         };
-      }),
-      gemini: {
-        enabled: !!geminiApiKey,
-        hasKey: !!geminiApiKey,
-        maskedKey: maskApiKey(geminiApiKey),
-        model: geminiModel,
-        scope: geminiScope,
-        cacheCount: geminiAudioCache.size,
-        lastStatus: lastGeminiStatus
-      }
+      })
     };
   };
 
@@ -712,27 +461,6 @@
     return preferredZhVoiceURI;
   };
 
-  window.setGeminiTtsConfig = function (cfg) {
-    if (!cfg || typeof cfg !== 'object') return window.getZhVoiceInfo().gemini;
-    if (typeof cfg.apiKey === 'string') {
-      geminiApiKey = cfg.apiKey.trim();
-      lastGeminiStatus = geminiApiKey ? '🔑 已儲存本機 API Key（試聽或出題時自動啟用 Gemini）' : '';
-      try {
-        if (geminiApiKey) localStorage.setItem('cubevocab_gemini_tts_key', geminiApiKey);
-        else localStorage.removeItem('cubevocab_gemini_tts_key');
-      } catch {}
-    }
-    if (cfg.model === 'gemini-3.8-flash-lite-tts' || cfg.model === 'gemini-3.8-flash-tts') {
-      geminiModel = cfg.model;
-      try { localStorage.setItem('cubevocab_gemini_tts_model', geminiModel); } catch {}
-    }
-    if (cfg.scope === 'zh' || cfg.scope === 'both') {
-      geminiScope = cfg.scope;
-      try { localStorage.setItem('cubevocab_gemini_tts_scope', geminiScope); } catch {}
-    }
-    return window.getZhVoiceInfo().gemini;
-  };
-
   window.speakChineseSample = function (text, presetId) {
     const preset = getZhPresetById(presetId || activeZhPresetId);
     const sample = String(text || preset.sampleZh || '你好，我們一起來練習英文句子吧！');
@@ -743,36 +471,16 @@
     }
   };
 
-  window.testGeminiTtsConnection = async function () {
-    if (!geminiApiKey) {
-      lastGeminiStatus = '請先輸入 Google AI Studio API Key';
-      return { ok: false, message: lastGeminiStatus };
-    }
-    const preset = getZhPresetById(activeZhPresetId);
-    const mySeq = ++speakSeq;
-    stopActiveGeminiAudio();
-    if (typeof window.speechSynthesis !== 'undefined') {
-      try { window.speechSynthesis.cancel(); } catch {}
-    }
-    activeGeminiAbort = new AbortController();
-    const url = await synthesizeGeminiAudioUrl(preset.sampleZh, true, preset, activeGeminiAbort.signal);
-    if (!url || mySeq !== speakSeq) {
-      return { ok: false, message: lastGeminiStatus || '連線測試失敗' };
-    }
-    playAudioBlobUrl(url, 1.0, mySeq, () => {});
-    return { ok: true, message: lastGeminiStatus || `✅ Gemini ${preset.geminiVoice} 試聽成功！` };
-  };
-
   // Synchronous natural Standard American English (en-US) speech with neural-friendly warm-up & smart tap-again slow repeat
   window.speakEnglishWord = function (text, rate, opts) {
     if (!text) return;
     const clean = normalizeSpokenText(text);
     if (!clean) return;
+    if (typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return;
 
     const options = opts && typeof opts === 'object' ? opts : {};
     const now = Date.now();
     let forceSlow = Boolean(options.slow);
-    // Tap-again slow repeat: tapping speaker on the SAME word within 3s repeats slowly like a native teacher!
     if (options.toggleSlowOnRepeat) {
       if (lastSpokenWord === clean.toLowerCase() && (now - lastSpokenAt) < 3200 && !lastSpokenSlow) {
         forceSlow = true;
@@ -783,147 +491,118 @@
     }
 
     const mySeq = ++speakSeq;
-    stopActiveGeminiAudio();
 
-    const runLocalWebSpeech = () => {
+    const speakAttempt = (voiceObj, allowRecovery) => {
       if (mySeq !== speakSeq) return;
-      if (typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
-        if (window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
-        return;
-      }
-      const speakAttempt = (voiceObj, allowRecovery) => {
-        if (mySeq !== speakSeq) return;
-        let started = false;
-        let settled = false;
-        let watchdog = null;
+      let started = false;
+      let settled = false;
+      let watchdog = null;
 
-        const triggerRecovery = () => {
-          if (settled || started || mySeq !== speakSeq) return;
-          settled = true;
-          clearTimeout(watchdog);
-          if (!allowRecovery) {
-            if (mySeq === speakSeq && window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
-            return;
-          }
-          if (voiceObj && !voiceObj.localService) {
-            neuralFailCount++;
-          }
-          try {
-            window.speechSynthesis.cancel();
-            if (window.speechSynthesis.paused) window.speechSynthesis.resume();
-          } catch {}
-          const localUs = pickAmericanVoice(true);
-          if (localUs && localUs !== voiceObj) {
-            if (neuralFailCount >= 2 && !preferredUsVoiceURI) {
-              lockedUsVoice = localUs;
-            }
-            speakAttempt(localUs, false);
-          } else if (voiceObj) {
-            speakAttempt(null, false);
-          } else if (mySeq === speakSeq && window.CubeVocabVoice) {
-            window.CubeVocabVoice.notifyTtsSpeaking(false);
-          }
-        };
-
+      const triggerRecovery = () => {
+        if (settled || started || mySeq !== speakSeq) return;
+        settled = true;
+        clearTimeout(watchdog);
+        if (!allowRecovery) {
+          if (mySeq === speakSeq && window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
+          return;
+        }
+        if (voiceObj && !voiceObj.localService) {
+          neuralFailCount++;
+        }
         try {
-          const utter = new SpeechSynthesisUtterance(clean);
-          utter.lang = 'en-US';
-          utter.rate = resolveNativeRate(rate, voiceObj, forceSlow);
-          utter.pitch = 1.0;
-          utter.volume = 1.0;
-          if (voiceObj) utter.voice = voiceObj;
-          activeUtterance = utter;
-
-          utter.onstart = () => {
-            started = true;
-            neuralFailCount = 0;
-            clearTimeout(watchdog);
-          };
-          utter.onend = () => {
-            settled = true;
-            clearTimeout(watchdog);
-            if (activeUtterance === utter) activeUtterance = null;
-            if (mySeq === speakSeq && window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
-          };
-          utter.onerror = (ev) => {
-            if (activeUtterance === utter) activeUtterance = null;
-            if (ev && (ev.error === 'canceled' || ev.error === 'interrupted')) {
-              settled = true;
-              clearTimeout(watchdog);
-              if (mySeq === speakSeq && window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
-              return;
-            }
-            triggerRecovery();
-          };
-
-          const wasBusy = !!(window.speechSynthesis.speaking || window.speechSynthesis.pending);
-          if (wasBusy) {
-            window.speechSynthesis.cancel();
+          window.speechSynthesis.cancel();
+          if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+        } catch {}
+        const localUs = pickAmericanVoice(true);
+        if (localUs && localUs !== voiceObj) {
+          if (neuralFailCount >= 2 && !preferredUsVoiceURI) {
+            lockedUsVoice = localUs;
           }
-          if (window.speechSynthesis.paused) {
-            window.speechSynthesis.resume();
-          }
-          const dispatchSpeak = () => {
-            if (mySeq !== speakSeq || settled) return;
-            window.speechSynthesis.speak(utter);
-            const timeoutMs = (voiceObj && !voiceObj.localService) ? 1900 : 1000;
-            watchdog = setTimeout(() => {
-              if (!started && !settled && mySeq === speakSeq) {
-                triggerRecovery();
-              }
-            }, timeoutMs);
-          };
-          if (wasBusy) {
-            setTimeout(dispatchSpeak, 45);
-          } else {
-            dispatchSpeak();
-          }
-        } catch {
-          triggerRecovery();
+          speakAttempt(localUs, false);
+        } else if (voiceObj) {
+          speakAttempt(null, false);
+        } else if (mySeq === speakSeq && window.CubeVocabVoice) {
+          window.CubeVocabVoice.notifyTtsSpeaking(false);
         }
       };
 
-      const usVoice = pickAmericanVoice(false);
-      speakAttempt(usVoice, true);
+      try {
+        const utter = new SpeechSynthesisUtterance(clean);
+        utter.lang = 'en-US';
+        utter.rate = resolveNativeRate(rate, voiceObj, forceSlow);
+        utter.pitch = 1.0;
+        utter.volume = 1.0;
+        if (voiceObj) utter.voice = voiceObj;
+        activeUtterance = utter;
+
+        utter.onstart = () => {
+          started = true;
+          neuralFailCount = 0;
+          clearTimeout(watchdog);
+        };
+        utter.onend = () => {
+          settled = true;
+          clearTimeout(watchdog);
+          if (activeUtterance === utter) activeUtterance = null;
+          if (mySeq === speakSeq && window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
+        };
+        utter.onerror = (ev) => {
+          if (activeUtterance === utter) activeUtterance = null;
+          if (ev && (ev.error === 'canceled' || ev.error === 'interrupted')) {
+            settled = true;
+            clearTimeout(watchdog);
+            if (mySeq === speakSeq && window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
+            return;
+          }
+          triggerRecovery();
+        };
+
+        const wasBusy = !!(window.speechSynthesis.speaking || window.speechSynthesis.pending);
+        if (wasBusy) {
+          window.speechSynthesis.cancel();
+        }
+        if (window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+        }
+        const dispatchSpeak = () => {
+          if (mySeq !== speakSeq || settled) return;
+          window.speechSynthesis.speak(utter);
+          const timeoutMs = (voiceObj && !voiceObj.localService) ? 1900 : 1000;
+          watchdog = setTimeout(() => {
+            if (!started && !settled && mySeq === speakSeq) {
+              triggerRecovery();
+            }
+          }, timeoutMs);
+        };
+        if (wasBusy) {
+          setTimeout(dispatchSpeak, 45);
+        } else {
+          dispatchSpeak();
+        }
+      } catch {
+        triggerRecovery();
+      }
     };
 
     if (window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(true);
-    if (shouldUseGeminiFor(false)) {
-      const preset = resolveActiveZhPreset();
-      activeGeminiAbort = new AbortController();
-      synthesizeGeminiAudioUrl(clean, false, preset, activeGeminiAbort.signal).then((blobUrl) => {
-        if (mySeq !== speakSeq) return;
-        if (blobUrl) {
-          const playRate = forceSlow ? 0.72 : Math.max(0.58, Math.min(1.25, Math.round((getEffectiveSentenceRate() / 0.88) * 100) / 100));
-          const ok = playAudioBlobUrl(blobUrl, playRate, mySeq, () => {
-            if (mySeq === speakSeq && window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
-          });
-          if (ok) return;
-        }
-        runLocalWebSpeech();
-      });
-      return;
-    }
-
-    runLocalWebSpeech();
+    const usVoice = pickAmericanVoice(false);
+    speakAttempt(usVoice, true);
   };
 
   window.cancelEnglishSpeech = function () {
     speakSeq++;
     activeUtterance = null;
-    stopActiveGeminiAudio();
     if (typeof window.speechSynthesis !== 'undefined') {
       try { window.speechSynthesis.cancel(); } catch {}
     }
     if (window.CubeVocabVoice) window.CubeVocabVoice.notifyTtsSpeaking(false);
   };
 
-  // Sequential speech runner for Cloze sentences: supports full-sentence -> pause -> word, before -> ding -> after, & zh-TW role voices (Gemini TTS + smart offline fallback)!
+  // Sequential speech runner for Cloze sentences: supports full-sentence -> pause -> word, before -> ding -> after, & zh-TW role voices!
   window.speakEnglishSequence = function (steps, opts) {
     if (!Array.isArray(steps) || !steps.length) return;
     const options = opts && typeof opts === 'object' ? opts : {};
     const mySeq = ++speakSeq;
-    stopActiveGeminiAudio();
 
     // Pick ONE consistent character persona for this entire sequence (so random mode doesn't flip mid-sentence)
     const seqPreset = resolveActiveZhPreset(options.presetId);
@@ -985,100 +664,75 @@
       if (step.type === 'speak') {
         const isZh = !!(step.lang && /^zh/i.test(step.lang));
         const clean = isZh ? String(step.text || '').trim() : normalizeSpokenText(step.text);
-        if (!clean) {
+        if (!clean || typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
           runStep(idx + 1);
           return;
         }
         const stepPreset = step.presetId ? getZhPresetById(step.presetId) : seqPreset;
 
-        const speakOfflineStep = () => {
-          if (mySeq !== speakSeq) return;
-          if (typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
-            runStep(idx + 1);
-            return;
-          }
-          let settled = false;
-          let started = false;
-          let watchdog = null;
-          const doneStep = () => {
-            if (settled || mySeq !== speakSeq) return;
-            settled = true;
-            clearTimeout(watchdog);
-            runStep(idx + 1);
-          };
-
-          let voiceObj = null;
-          let targetPitch = 1.0;
-          let targetRate = 0.94;
-          if (isZh) {
-            const picked = pickTaiwanZhVoiceForPreset(stepPreset);
-            voiceObj = picked.voice;
-            // If a male persona falls back to a female/unknown device voice, gently lower pitch so male vs female stays distinct!
-            if (stepPreset.offlineGender === 'male' && !picked.genderMatched && stepPreset.category === 'male') {
-              targetPitch = Math.max(0.72, Math.min(0.84, (stepPreset.offlinePitch || 0.9) - 0.12));
-            } else {
-              targetPitch = stepPreset.offlinePitch || 1.0;
-            }
-            const baseZhRate = typeof step.rate === 'number' ? step.rate : (stepPreset.offlineRate || 0.94);
-            targetRate = forceSlow ? Math.max(0.76, Math.round((baseZhRate - 0.14) * 100) / 100) : baseZhRate;
-          } else {
-            voiceObj = pickAmericanVoice(false);
-            targetPitch = 1.0;
-            targetRate = resolveNativeRate(step.rate, voiceObj, forceSlow, !!step.isSentence);
-          }
-
-          try {
-            const utter = new SpeechSynthesisUtterance(clean);
-            utter.lang = isZh ? 'zh-TW' : 'en-US';
-            utter.rate = targetRate;
-            utter.pitch = targetPitch;
-            utter.volume = 1.0;
-            if (voiceObj) utter.voice = voiceObj;
-            activeUtterance = utter;
-
-            utter.onstart = () => {
-              started = true;
-              if (!isZh) neuralFailCount = 0;
-              clearTimeout(watchdog);
-              watchdog = setTimeout(doneStep, Math.max(3600, clean.length * (isZh ? 240 : 185)));
-            };
-            utter.onend = () => {
-              if (activeUtterance === utter) activeUtterance = null;
-              doneStep();
-            };
-            utter.onerror = () => {
-              if (activeUtterance === utter) activeUtterance = null;
-              doneStep();
-            };
-            window.speechSynthesis.speak(utter);
-            const startWaitMs = (voiceObj && !voiceObj.localService) ? 1950 : 1050;
-            watchdog = setTimeout(() => {
-              if (!started && !settled && mySeq === speakSeq) {
-                doneStep();
-              }
-            }, startWaitMs);
-          } catch {
-            doneStep();
-          }
+        let settled = false;
+        let started = false;
+        let watchdog = null;
+        const doneStep = () => {
+          if (settled || mySeq !== speakSeq) return;
+          settled = true;
+          clearTimeout(watchdog);
+          runStep(idx + 1);
         };
 
-        if (shouldUseGeminiFor(isZh)) {
-          activeGeminiAbort = new AbortController();
-          synthesizeGeminiAudioUrl(clean, isZh, stepPreset, activeGeminiAbort.signal).then((blobUrl) => {
-            if (mySeq !== speakSeq) return;
-            if (blobUrl) {
-              const playRate = isZh
-                ? (forceSlow ? 0.86 : 1.0)
-                : (forceSlow ? 0.72 : Math.max(0.58, Math.min(1.25, Math.round((getEffectiveSentenceRate() / 0.88) * 100) / 100)));
-              const ok = playAudioBlobUrl(blobUrl, playRate, mySeq, () => runStep(idx + 1));
-              if (ok) return;
-            }
-            speakOfflineStep();
-          });
-          return;
+        let voiceObj = null;
+        let targetPitch = 1.0;
+        let targetRate = 0.94;
+        if (isZh) {
+          const picked = pickTaiwanZhVoiceForPreset(stepPreset);
+          voiceObj = picked.voice;
+          // If a male persona falls back to a female/unknown device voice, gently lower pitch so male vs female stays distinct!
+          if (stepPreset.offlineGender === 'male' && !picked.genderMatched && stepPreset.category === 'male') {
+            targetPitch = Math.max(0.72, Math.min(0.84, (stepPreset.offlinePitch || 0.9) - 0.12));
+          } else {
+            targetPitch = stepPreset.offlinePitch || 1.0;
+          }
+          const baseZhRate = typeof step.rate === 'number' ? step.rate : (stepPreset.offlineRate || 0.94);
+          targetRate = forceSlow ? Math.max(0.76, Math.round((baseZhRate - 0.14) * 100) / 100) : baseZhRate;
+        } else {
+          voiceObj = pickAmericanVoice(false);
+          targetPitch = 1.0;
+          targetRate = resolveNativeRate(step.rate, voiceObj, forceSlow, !!step.isSentence);
         }
 
-        speakOfflineStep();
+        try {
+          const utter = new SpeechSynthesisUtterance(clean);
+          utter.lang = isZh ? 'zh-TW' : 'en-US';
+          utter.rate = targetRate;
+          utter.pitch = targetPitch;
+          utter.volume = 1.0;
+          if (voiceObj) utter.voice = voiceObj;
+          activeUtterance = utter;
+
+          utter.onstart = () => {
+            started = true;
+            if (!isZh) neuralFailCount = 0;
+            clearTimeout(watchdog);
+            watchdog = setTimeout(doneStep, Math.max(3600, clean.length * (isZh ? 240 : 185)));
+          };
+          utter.onend = () => {
+            if (activeUtterance === utter) activeUtterance = null;
+            doneStep();
+          };
+          utter.onerror = () => {
+            if (activeUtterance === utter) activeUtterance = null;
+            doneStep();
+          };
+          window.speechSynthesis.speak(utter);
+          const startWaitMs = (voiceObj && !voiceObj.localService) ? 1950 : 1050;
+          watchdog = setTimeout(() => {
+            if (!started && !settled && mySeq === speakSeq) {
+              doneStep();
+            }
+          }, startWaitMs);
+        } catch {
+          doneStep();
+        }
         return;
       }
       runStep(idx + 1);

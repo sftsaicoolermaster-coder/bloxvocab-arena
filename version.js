@@ -2,10 +2,19 @@
   'use strict';
 
   // Single source of truth for CubeVocab Arena semantic versioning (fixed URL, in-place upgrades)
-  window.CUBEVOCAB_VERSION = '2.15.0';
+  window.CUBEVOCAB_VERSION = '2.15.1';
   window.CUBEVOCAB_RELEASE_DATE = '2027-01-01';
 
   window.CUBEVOCAB_CHANGELOG = [
+    {
+      version: '2.15.1',
+      date: '2027-01-01',
+      title: '移除 API Key 輸入區（全面免 Key・免設定直接暢玩 8 款角色配音與英文調速）',
+      items: [
+        '依使用者回饋移除語音設定內的 API Key 輸入框與外部 API 連線，恢復 100% 零金鑰、純離線免設定的安全靜態頁面',
+        '保留全部 8 款中文角色配音（女聲 3 款、男聲 3 款、可愛小孩童音、活潑卡通配音＋每題隨機輪換）與全段英文發音速度設定（0.50x～1.20x，大廳與暫停選單皆可即時調速）'
+      ]
+    },
     {
       version: '2.15.0',
       date: '2027-01-01',
