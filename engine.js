@@ -440,7 +440,8 @@
         return;
       }
       if (step.type === 'speak') {
-        const clean = normalizeSpokenText(step.text);
+        const isZh = step.lang && /^zh/i.test(step.lang);
+        const clean = isZh ? String(step.text || '').trim() : normalizeSpokenText(step.text);
         if (!clean || typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
           runStep(idx + 1);
           return;
@@ -454,11 +455,35 @@
           clearTimeout(watchdog);
           runStep(idx + 1);
         };
-        const voiceObj = pickAmericanVoice(false);
+        let voiceObj = null;
+        if (isZh) {
+          refreshSpeechVoices();
+          const zhCandidates = cachedVoices
+            .filter((v) => /^zh[-_](tw|hk|hant|cn)/i.test(String(v.lang || '')) || /taiwan|台灣|臺灣|國語|meijia|hsiaochen|yunjhe|hsiaoyu/i.test(String(v.name || '')))
+            .sort((a, b) => {
+              const scoreZh = (v) => {
+                const full = `${v.name || ''} ${v.voiceURI || ''} ${v.lang || ''}`;
+                if (/Microsoft (HsiaoChen|YunJhe|HsiaoYu).*Natural/i.test(full)) return 100;
+                if (/Meijia.*(Premium|Enhanced)/i.test(full)) return 98;
+                if (/Siri.*(zh[-_]TW|Taiwan)/i.test(full)) return 97;
+                if (/zh[-_]tw[-_]x[-_][a-z0-9]+[-_]network/i.test(full)) return 96;
+                if (/Google.*(臺灣|台灣|Taiwan|zh[-_]TW)/i.test(full)) return 94;
+                if (/zh[-_]TW/i.test(String(v.lang || '')) && /Natural|Neural|Premium|Enhanced/i.test(full)) return 92;
+                if (/Meijia/i.test(full) || /zh[-_]TW/i.test(String(v.lang || ''))) return 85;
+                return 45;
+              };
+              return scoreZh(b) - scoreZh(a);
+            });
+          voiceObj = zhCandidates[0] || null;
+        } else {
+          voiceObj = pickAmericanVoice(false);
+        }
         try {
           const utter = new SpeechSynthesisUtterance(clean);
-          utter.lang = 'en-US';
-          utter.rate = resolveNativeRate(step.rate, voiceObj, forceSlow, !!step.isSentence);
+          utter.lang = isZh ? 'zh-TW' : 'en-US';
+          utter.rate = isZh
+            ? (forceSlow ? 0.80 : (typeof step.rate === 'number' ? step.rate : 0.94))
+            : resolveNativeRate(step.rate, voiceObj, forceSlow, !!step.isSentence);
           utter.pitch = 1.0;
           utter.volume = 1.0;
           if (voiceObj) utter.voice = voiceObj;
@@ -466,10 +491,10 @@
 
           utter.onstart = () => {
             started = true;
-            neuralFailCount = 0;
+            if (!isZh) neuralFailCount = 0;
             clearTimeout(watchdog);
             // Generous guard for calm slow sentences
-            watchdog = setTimeout(doneStep, Math.max(3600, clean.length * 185));
+            watchdog = setTimeout(doneStep, Math.max(3600, clean.length * (isZh ? 240 : 185)));
           };
           utter.onend = () => {
             if (activeUtterance === utter) activeUtterance = null;
@@ -1319,11 +1344,13 @@
       this.screenShake = 0;
       this.hapticsEnabled = true;
       this.clozeStyle = 'listen_sentence'; // 'listen_sentence' | 'infer_cloze'
+      this.clozeZhEnabled = false;
       try {
         const savedCloze = localStorage.getItem('cubevocab_cloze_style');
         if (savedCloze === 'listen_sentence' || savedCloze === 'infer_cloze') {
           this.clozeStyle = savedCloze;
         }
+        this.clozeZhEnabled = localStorage.getItem('cubevocab_cloze_zh') === '1';
       } catch {}
       this.lastFireHapticAt = 0;
 
@@ -1666,6 +1693,22 @@
       return this.clozeStyle;
     }
 
+    getClozeZhEnabled() {
+      return !!this.clozeZhEnabled;
+    }
+
+    setClozeZhEnabled(enabled, replayNow = true) {
+      this.clozeZhEnabled = !!enabled;
+      try { localStorage.setItem('cubevocab_cloze_zh', this.clozeZhEnabled ? '1' : '0'); } catch {}
+      if (this.running && this.config.mode === 'cloze') {
+        this.emitHud();
+        if (replayNow && !this.paused && !this.countdownActive && this.state.targetWord && !this.state.clozeSolved) {
+          this.speakClozePrompt(this.state.targetWord, { toggleSlowOnRepeat: false });
+        }
+      }
+      return this.clozeZhEnabled;
+    }
+
     buildClozeFullSentence(target) {
       if (!target) return '';
       const ex = String(target.ex || '').trim();
@@ -1680,6 +1723,7 @@
       const ex = String(target.ex || '').trim();
       const hasBlank = /_{2,}/.test(ex);
       const fullSentence = this.buildClozeFullSentence(target);
+      const zhSentence = (this.clozeZhEnabled && window.getClozeSentenceZh) ? window.getClozeSentenceZh(target) : '';
       const slowOpt = {
         toggleSlowOnRepeat: !!opts.toggleSlowOnRepeat,
         slow: !!opts.slow,
@@ -1708,6 +1752,10 @@
           if (/[a-zA-Z]/.test(before)) steps.push({ type: 'speak', text: before, isSentence: true });
           steps.push({ type: 'ding', fn: () => this.sfx.playClozeDing(), ms: 280 });
           if (/[a-zA-Z]/.test(after)) steps.push({ type: 'speak', text: after, isSentence: true });
+          if (zhSentence) {
+            steps.push({ type: 'pause', ms: 420 });
+            steps.push({ type: 'speak', text: zhSentence, lang: 'zh-TW' });
+          }
           window.speakEnglishSequence(steps, {
             ...slowOpt,
             key: `cloze_infer_${target.w}`
@@ -1718,13 +1766,17 @@
         return;
       }
 
-      // Default 'listen_sentence': speak complete sentence calmly -> 650ms breath pause -> repeat target word clearly!
+      // Default 'listen_sentence': speak complete sentence calmly -> (optional zh-TW sentence) -> repeat target word!
       if (window.speakEnglishSequence) {
-        const steps = [
-          { type: 'speak', text: fullSentence, isSentence: true },
-          { type: 'pause', ms: 650 },
-          { type: 'speak', text: target.w }
-        ];
+        const steps = [{ type: 'speak', text: fullSentence, isSentence: true }];
+        if (zhSentence) {
+          steps.push({ type: 'pause', ms: 450 });
+          steps.push({ type: 'speak', text: zhSentence, lang: 'zh-TW' });
+          steps.push({ type: 'pause', ms: 480 });
+        } else {
+          steps.push({ type: 'pause', ms: 650 });
+        }
+        steps.push({ type: 'speak', text: target.w });
         window.speakEnglishSequence(steps, {
           ...slowOpt,
           key: `cloze_listen_${target.w}`
@@ -2336,6 +2388,7 @@
           ...this.state,
           mode: this.config.mode,
           clozeStyle: this.getClozeStyle(),
+          clozeZhEnabled: this.getClozeZhEnabled(),
           aiming: this.player.aiming,
           weapon: this.weapon,
           buffs: this.buffs || { doublePts: 0, turbo: 0 },

@@ -467,21 +467,21 @@
     const supported = window.CubeVocabVoice && window.CubeVocabVoice.isSupported();
     if (!supported) {
       btn.textContent = '🎙️';
-      btn.className = 'cube-3d shrink-0 h-7 sm:h-8 px-1.5 rounded-full bg-slate-200 text-slate-400 border-2 border-slate-300 text-[11px] sm:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap opacity-70';
+      btn.className = 'cube-3d shrink-0 h-6 md:h-8 px-1.5 rounded-full bg-slate-200 text-slate-400 border-2 border-slate-300 text-[10px] md:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap opacity-70';
       btn.title = '此瀏覽器不支援語音辨識（仍可觸控點擊射擊）';
       return;
     }
     if (vState.enabled && vState.status === 'tts') {
       btn.textContent = '🎙️避音';
-      btn.className = 'cube-3d shrink-0 h-7 sm:h-8 px-2 rounded-full bg-sky-500 text-white border-2 border-sky-700 text-[10px] sm:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap';
+      btn.className = 'cube-3d shrink-0 h-6 md:h-8 px-1.5 md:px-2 rounded-full bg-sky-500 text-white border-2 border-sky-700 text-[10px] md:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap';
       btn.title = '播音中自動暫停收音避免回音（播完自動恢復）';
     } else if (vState.enabled) {
       btn.textContent = '🎙️收音';
-      btn.className = 'cube-3d shrink-0 h-7 sm:h-8 px-2 rounded-full bg-rose-500 text-white border-2 border-rose-700 text-[10px] sm:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap animate-pulse';
+      btn.className = 'cube-3d shrink-0 h-6 md:h-8 px-1.5 md:px-2 rounded-full bg-rose-500 text-white border-2 border-rose-700 text-[10px] md:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap animate-pulse';
       btn.title = `語音唸${unitLabel}射擊已開啟（點此關閉）`;
     } else {
       btn.textContent = '🎙️語音';
-      btn.className = 'cube-3d shrink-0 h-7 sm:h-8 px-2 rounded-full bg-slate-200 text-slate-800 border-2 border-slate-400 text-[10px] sm:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap hover:bg-slate-300';
+      btn.className = 'cube-3d shrink-0 h-6 md:h-8 px-1.5 md:px-2 rounded-full bg-slate-200 text-slate-800 border-2 border-slate-400 text-[10px] md:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap hover:bg-slate-300';
       btn.title = `點此開啟「唸${unitLabel}直接射擊」（播題目自動避回音）`;
     }
   }
@@ -497,12 +497,31 @@
     const infer = clozeStyle === 'infer_cloze';
     if (infer) {
       btn.textContent = '🧩推理';
-      btn.className = 'cube-3d shrink-0 h-7 sm:h-8 px-2 rounded-full bg-violet-600 text-white border-2 border-violet-800 text-[10px] sm:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap';
+      btn.className = 'cube-3d shrink-0 h-6 md:h-8 px-1.5 md:px-2 rounded-full bg-violet-600 text-white border-2 border-violet-800 text-[10px] md:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap';
       btn.title = '目前：推理克漏字（空格叮聲跳過、答對唸整句）｜點此切換為聽句抓字';
     } else {
       btn.textContent = '🔊聽句';
-      btn.className = 'cube-3d shrink-0 h-7 sm:h-8 px-2 rounded-full bg-indigo-500 text-white border-2 border-indigo-700 text-[10px] sm:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap';
+      btn.className = 'cube-3d shrink-0 h-6 md:h-8 px-1.5 md:px-2 rounded-full bg-indigo-500 text-white border-2 border-indigo-700 text-[10px] md:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap';
       btn.title = '目前：聽句抓字（唸完整句＋重唸單字）｜點此切換為推理克漏字';
+    }
+  }
+
+  function syncClozeZhBtn(mode, zhEnabled) {
+    const btn = $('clozeZhBtn');
+    if (!btn) return;
+    const isCloze = mode === 'cloze';
+    btn.classList.toggle('hidden', !isCloze);
+    btn.classList.toggle('inline-flex', isCloze);
+    if (!isCloze) return;
+
+    if (zhEnabled) {
+      btn.textContent = '中譯開';
+      btn.className = 'cube-3d shrink-0 h-6 md:h-8 px-1.5 md:px-2 rounded-full bg-emerald-500 text-white border-2 border-emerald-700 text-[10px] md:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap';
+      btn.title = '已開啟同步顯示中文與唸出中文（點此關閉）';
+    } else {
+      btn.textContent = '中譯關';
+      btn.className = 'cube-3d shrink-0 h-6 md:h-8 px-1.5 md:px-2 rounded-full bg-slate-200 text-slate-700 border-2 border-slate-400 text-[10px] md:text-xs font-black inline-flex items-center justify-center cursor-pointer whitespace-nowrap hover:bg-slate-300';
+      btn.title = '點此開啟「同步顯示中文句譯並唸出中文」';
     }
   }
 
@@ -540,6 +559,7 @@
     lastHudSnapshot = hud;
     syncVoiceShootBtn(hud.mode);
     syncClozeStyleBtn(hud.mode, hud.clozeStyle || (engine.getClozeStyle && engine.getClozeStyle()));
+    syncClozeZhBtn(hud.mode, typeof hud.clozeZhEnabled === 'boolean' ? hud.clozeZhEnabled : (engine.getClozeZhEnabled && engine.getClozeZhEnabled()));
     hudHearts.textContent = '❤️'.repeat(Math.max(0, hud.hp)) + '🤍'.repeat(Math.max(0, hud.maxHp - hud.hp));
     const multiBadge = `📚自選${selectedBooks.length}`;
     hudStageBadge.textContent = hud.mode === 'endless'
@@ -693,15 +713,15 @@
       const rawEx = String(target.ex || '').trim();
       const solved = !!hud.clozeSolved;
 
-      promptMain.className = 'text-sm sm:text-base font-black leading-tight truncate';
+      promptMain.className = 'text-xs md:text-base font-black leading-tight truncate';
       if (solved) {
         promptMain.innerHTML = `<span class="text-emerald-700">✅ ${escapeHtml(target.w)}</span> <span class="px-1.5 py-0.5 rounded-lg bg-sky-100 text-sky-900 text-xs font-black">${escapeHtml(displayZh)}</span>`;
       } else if (hud.hintRevealed) {
         promptMain.innerHTML = `<span class="text-amber-700">💡 ${escapeHtml(displayZh)}</span> <span class="text-xs text-slate-500">(${escapeHtml(target.w[0].toUpperCase())}...)</span>`;
       } else if (isInfer) {
-        promptMain.textContent = hud.isBossWave ? '👑 克漏字魔王' : '🧩 克漏字推理';
+        promptMain.textContent = hud.isBossWave ? '👑 推理魔王' : '🧩 推理';
       } else {
-        promptMain.textContent = hud.isBossWave ? '👑 聽句抓字魔王' : '📝 聽句抓字';
+        promptMain.textContent = hud.isBossWave ? '👑 聽句魔王' : '📝 聽句';
       }
 
       const blankPill = solved
@@ -710,6 +730,14 @@
       const sentenceHtml = /_{2,}/.test(rawEx)
         ? escapeHtml(rawEx).replace(/_{2,}/g, blankPill)
         : `${escapeHtml(rawEx || `${target.w[0].toUpperCase()}...`)} ${blankPill}`;
+
+      const zhEnabled = typeof hud.clozeZhEnabled === 'boolean'
+        ? hud.clozeZhEnabled
+        : (engine.getClozeZhEnabled && engine.getClozeZhEnabled());
+      const zhLine = (zhEnabled && window.getClozeSentenceZh) ? window.getClozeSentenceZh(target) : '';
+      const zhHtml = zhLine
+        ? `<div class="text-[11px] sm:text-xs font-bold text-indigo-700 mt-0.5 leading-snug">${escapeHtml(zhLine)}</div>`
+        : '';
 
       const vState = (window.CubeVocabVoice && window.CubeVocabVoice.getState()) || { enabled: false, status: 'off' };
       let footerNote = '';
@@ -724,7 +752,7 @@
       }
 
       promptSub.className = 'text-xs sm:text-sm font-extrabold text-slate-800 whitespace-normal leading-snug mt-0.5';
-      promptSub.innerHTML = `<div>${sentenceHtml}</div>${footerNote}`;
+      promptSub.innerHTML = `<div>${sentenceHtml}</div>${zhHtml}${footerNote}`;
     } else {
       promptMain.className = 'text-lg sm:text-2xl font-black leading-tight truncate';
       promptSub.className = 'text-xs font-bold text-slate-600 truncate';
@@ -1633,6 +1661,9 @@
     hudBar.classList.remove('hidden');
     promptBanner.classList.remove('hidden');
     weaponHotbar.classList.remove('hidden');
+    syncVoiceShootBtn(mode);
+    syncClozeStyleBtn(mode, engine.getClozeStyle && engine.getClozeStyle());
+    syncClozeZhBtn(mode, engine.getClozeZhEnabled && engine.getClozeZhEnabled());
     syncEquippedSlots();
     applyDualHandMode();
     if (dualHandEnabled) dualTouchOverlay.classList.remove('hidden');
@@ -2296,6 +2327,36 @@
       e.stopPropagation();
       if (performance.now() - lastClozeStyleTouchAt < 380) return;
       handleToggleClozeStyle();
+    });
+  }
+
+  let lastClozeZhTouchAt = 0;
+  function handleToggleClozeZh() {
+    if (!engine.getClozeZhEnabled || !engine.setClozeZhEnabled) return;
+    const next = !engine.getClozeZhEnabled();
+    engine.setClozeZhEnabled(next, true);
+    engine.triggerHaptic('toggleOn');
+    syncClozeZhBtn('cloze', next);
+    setVoiceHudNote(
+      next
+        ? '✅ 已開啟同步顯示中文句譯＋唸出中文'
+        : '🔇 已關閉中文句譯顯示與朗讀（純英語沉浸）',
+      next ? 'text-emerald-700' : 'text-slate-600',
+      2000
+    );
+  }
+  const clozeZhBtnEl = $('clozeZhBtn');
+  if (clozeZhBtnEl) {
+    clozeZhBtnEl.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      lastClozeZhTouchAt = performance.now();
+      handleToggleClozeZh();
+    }, { passive: false });
+    clozeZhBtnEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (performance.now() - lastClozeZhTouchAt < 380) return;
+      handleToggleClozeZh();
     });
   }
 
@@ -3525,7 +3586,7 @@
       const nextStopSec = Math.min(st.sessionRemainingSec, st.dailyRemainingSec);
       hudPlaytimePill.textContent = `⏱️ ${Guard.formatMMSS(nextStopSec)}`;
       const warn = nextStopSec <= 120;
-      hudPlaytimePill.className = 'px-2 py-1 rounded-xl bg-slate-950/80 border-2 text-[11px] font-black ' +
+      hudPlaytimePill.className = 'hidden lg:inline-flex px-2 py-1 rounded-xl bg-slate-950/80 border-2 text-[11px] font-black ' +
         (warn ? 'border-amber-400 text-amber-300 animate-pulse' : 'border-emerald-400/60 text-emerald-300');
     }
 

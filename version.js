@@ -2,10 +2,20 @@
   'use strict';
 
   // Single source of truth for CubeVocab Arena semantic versioning (fixed URL, in-place upgrades)
-  window.CUBEVOCAB_VERSION = '2.13.2';
+  window.CUBEVOCAB_VERSION = '2.14.0';
   window.CUBEVOCAB_RELEASE_DATE = '2027-01-01';
 
   window.CUBEVOCAB_CHANGELOG = [
+    {
+      version: '2.14.0',
+      date: '2027-01-01',
+      title: '句子練習新增「中譯開關」（同步顯示全 2,660 句繁中句譯＋台灣國語朗讀）',
+      items: [
+        '「📝 句子填空」橫幅新增獨立「中譯關／中譯開」一鍵開關（設定自動記憶）：開啟後於英文例句下方同步顯示道地台灣繁體中文整句翻譯，並於播音流程中自動以台灣國語（zh-TW）自然朗讀中文句譯',
+        '100% 離線內建全 2,660 題原創例句繁體中文翻譯（零外部翻譯 API，相容校園網路），同時完整支援「🔊 聽句抓字」（英文整句 → 中文句譯 → 重複目標單字）與「🧩 推理克漏字」（英文叮聲跳過 → 中文句譯）雙模式',
+        '台灣國語（zh-TW）語音引擎優先挑選自然母語聲線（Microsoft HsiaoChen/YunJhe Natural、Apple Meijia Premium/Siri、Google 國語臺灣），並與語音射擊防回音系統無縫聯動'
+      ]
+    },
     {
       version: '2.13.2',
       date: '2027-01-01',

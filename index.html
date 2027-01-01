@@ -12,7 +12,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; worker-src 'self' blob: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>CubeVocab Arena｜積木英文特攻隊</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%232563eb'/><text x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' font-size='34' font-weight='900' fill='%23facc15'>C</text></svg>" />
-  <link rel="stylesheet" href="./tailwind.css?v=2.13.2" />
+  <link rel="stylesheet" href="./tailwind.css?v=2.14.0" />
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -157,7 +157,7 @@
           <div class="text-center mb-2">
             <h1 class="text-lg sm:text-2xl font-black tracking-wide text-white drop-shadow flex items-center justify-center gap-1.5 flex-wrap">
               <span>🧱 積木英文特攻隊 <span class="text-amber-300">CUBEVOCAB</span></span>
-              <button id="versionBadgeBtn" type="button" class="px-2 py-0.5 rounded-full bg-sky-500/25 border border-sky-400/60 text-sky-200 hover:bg-sky-500/40 text-[10px] sm:text-xs font-black tracking-normal cursor-pointer align-middle" title="檢視版本更新紀錄">v2.13.2</button>
+              <button id="versionBadgeBtn" type="button" class="px-2 py-0.5 rounded-full bg-sky-500/25 border border-sky-400/60 text-sky-200 hover:bg-sky-500/40 text-[10px] sm:text-xs font-black tracking-normal cursor-pointer align-middle" title="檢視版本更新紀錄">v2.14.0</button>
             </h1>
             <p id="lobbySubtitle" class="text-xs text-sky-200 font-bold mt-0.5">完整 108 課綱國小／國中／高中分課字彙＋分級讀本 2,660 單字（70 課）！</p>
           </div>
@@ -261,9 +261,9 @@
     <div id="hudBar" class="hidden absolute top-2.5 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none" style="left: max(0.65rem, env(safe-area-inset-left)); right: max(0.65rem, env(safe-area-inset-right));">
       <div class="flex items-center gap-1.5 pointer-events-auto">
         <button id="pauseBtn" class="cube-3d w-9 h-9 rounded-xl bg-slate-950/80 border-2 border-white/35 text-white font-black text-base flex items-center justify-center cursor-pointer" title="暫停">⏸</button>
-        <div id="hudHearts" class="px-2.5 py-1 rounded-xl bg-slate-950/80 border-2 border-white/25 text-xs sm:text-sm tracking-wide">❤️❤️❤️❤️❤️❤️</div>
+        <div id="hudHearts" class="px-1.5 md:px-2.5 py-1 rounded-xl bg-slate-950/80 border-2 border-white/25 text-[11px] md:text-sm tracking-tight md:tracking-wide">❤️❤️❤️❤️❤️❤️</div>
         <div id="hudStageBadge" class="hidden md:inline-flex px-2.5 py-1 rounded-xl bg-blue-600/90 border-2 border-white/35 text-white text-xs font-black">第 1 關</div>
-        <div id="hudPlaytimePill" class="px-2 py-1 rounded-xl bg-slate-950/80 border-2 border-emerald-400/60 text-[11px] font-black text-emerald-300">⏱️ 15:00</div>
+        <div id="hudPlaytimePill" class="hidden lg:inline-flex px-2 py-1 rounded-xl bg-slate-950/80 border-2 border-emerald-400/60 text-[11px] font-black text-emerald-300">⏱️ 15:00</div>
       </div>
 
       <div class="flex items-center gap-1.5 pointer-events-auto">
@@ -276,20 +276,21 @@
     </div>
 
     <!-- Top-Center Big Clear Target Word Card (10-word progress dots) -->
-    <div id="promptBanner" class="hidden absolute top-2 left-1/2 -translate-x-1/2 z-20 max-w-[52vw] sm:max-w-md rounded-2xl bg-white text-slate-950 border-[3px] border-slate-900 px-2.5 py-1 shadow-[0_5px_0_rgba(15,23,42,0.55)] text-center pointer-events-auto">
-      <div class="flex items-center justify-center gap-1 sm:gap-1.5">
-        <span id="promptMain" class="text-lg sm:text-2xl font-black leading-tight truncate">大象</span>
-        <button id="speakBtn" class="cube-3d shrink-0 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-sky-500 text-white text-xs sm:text-sm font-black flex items-center justify-center cursor-pointer" title="標準美式發音">🔊</button>
-        <button id="clozeStyleBtn" type="button" class="hidden cube-3d shrink-0 h-7 sm:h-8 px-1.5 rounded-full bg-indigo-500 text-white border-2 border-indigo-700 text-[10px] sm:text-xs font-black items-center justify-center cursor-pointer whitespace-nowrap" title="切換「聽句抓字」或「推理克漏字」模式">🔊聽句</button>
-        <button id="voiceShootBtn" type="button" class="hidden cube-3d shrink-0 h-7 sm:h-8 px-1.5 rounded-full bg-slate-200 text-slate-700 border-2 border-slate-400 text-[11px] sm:text-xs font-black items-center justify-center cursor-pointer whitespace-nowrap" title="開啟語音射擊（播題目時自動避回音）">🎙️</button>
-        <button id="hintBtn" class="cube-3d shrink-0 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-amber-400 text-slate-950 text-xs sm:text-sm font-black flex items-center justify-center cursor-pointer" title="看提示">💡</button>
+    <div id="promptBanner" class="hidden absolute top-2 left-1/2 -translate-x-1/2 z-20 max-w-[54vw] md:max-w-md rounded-2xl bg-white text-slate-950 border-[3px] border-slate-900 px-2 md:px-2.5 py-1 shadow-[0_5px_0_rgba(15,23,42,0.55)] text-center pointer-events-auto">
+      <div class="flex items-center justify-center gap-1 md:gap-1.5">
+        <span id="promptMain" class="text-base md:text-2xl font-black leading-tight truncate">大象</span>
+        <button id="speakBtn" class="cube-3d shrink-0 w-6 h-6 md:w-8 md:h-8 rounded-full bg-sky-500 text-white text-[11px] md:text-sm font-black flex items-center justify-center cursor-pointer" title="標準美式發音">🔊</button>
+        <button id="clozeStyleBtn" type="button" class="hidden cube-3d shrink-0 h-6 md:h-8 px-1.5 md:px-2 rounded-full bg-indigo-500 text-white border-2 border-indigo-700 text-[10px] md:text-xs font-black items-center justify-center cursor-pointer whitespace-nowrap" title="切換「聽句抓字」或「推理克漏字」模式">🔊聽句</button>
+        <button id="clozeZhBtn" type="button" class="hidden cube-3d shrink-0 h-6 md:h-8 px-1.5 md:px-2 rounded-full bg-slate-200 text-slate-700 border-2 border-slate-400 text-[10px] md:text-xs font-black items-center justify-center cursor-pointer whitespace-nowrap" title="開關同步顯示中文句譯與唸出中文">中譯關</button>
+        <button id="voiceShootBtn" type="button" class="hidden cube-3d shrink-0 h-6 md:h-8 px-1.5 md:px-2 rounded-full bg-slate-200 text-slate-700 border-2 border-slate-400 text-[10px] md:text-xs font-black items-center justify-center cursor-pointer whitespace-nowrap" title="開啟語音射擊（播題目時自動避回音）">🎙️</button>
+        <button id="hintBtn" class="cube-3d shrink-0 w-6 h-6 md:w-8 md:h-8 rounded-full bg-amber-400 text-slate-950 text-[11px] md:text-sm font-black flex items-center justify-center cursor-pointer" title="看提示">💡</button>
       </div>
       <div id="promptSub" class="text-xs font-bold text-slate-600 truncate"></div>
       <div class="flex items-center justify-center gap-1 mt-0.5 flex-nowrap overflow-hidden">
         <div id="stageDots" class="flex items-center justify-center gap-0.5 sm:gap-1 shrink-0"></div>
         <span id="stageProgressText" class="text-[10px] sm:text-[11px] font-black text-slate-500 ml-0.5 shrink-0">1/10</span>
         <span id="scenePill" class="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-blue-100 text-blue-900 whitespace-nowrap shrink-0">🏫校園</span>
-        <span id="familiarityPill" class="hidden sm:inline-block px-1.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 whitespace-nowrap shrink-0">🌱生字慢速</span>
+        <span id="familiarityPill" class="hidden md:inline-block px-1.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 whitespace-nowrap shrink-0">🌱生字慢速</span>
       </div>
     </div>
 
@@ -458,18 +459,19 @@
     </div>
   </div>
 
-  <script src="./version.js?v=2.13.2"></script>
-  <script src="./vocab.js?v=2.13.2"></script>
-  <script src="./vocab_curriculum.js?v=2.13.2"></script>
-  <script src="./vocab_108_lessons.js?v=2.13.2"></script>
-  <script src="./scenes.js?v=2.13.2"></script>
-  <script src="./islands.js?v=2.13.2"></script>
-  <script src="./leaderboard.js?v=2.13.2"></script>
-  <script src="./weapons.js?v=2.13.2"></script>
-  <script src="./engine.js?v=2.13.2"></script>
-  <script src="./parent.js?v=2.13.2"></script>
-  <script src="./ebbinghaus.js?v=2.13.2"></script>
-  <script src="./playtime.js?v=2.13.2"></script>
-  <script src="./app.js?v=2.13.2"></script>
+  <script src="./version.js?v=2.14.0"></script>
+  <script src="./vocab.js?v=2.14.0"></script>
+  <script src="./vocab_curriculum.js?v=2.14.0"></script>
+  <script src="./vocab_108_lessons.js?v=2.14.0"></script>
+  <script src="./cloze_zh.js?v=2.14.0"></script>
+  <script src="./scenes.js?v=2.14.0"></script>
+  <script src="./islands.js?v=2.14.0"></script>
+  <script src="./leaderboard.js?v=2.14.0"></script>
+  <script src="./weapons.js?v=2.14.0"></script>
+  <script src="./engine.js?v=2.14.0"></script>
+  <script src="./parent.js?v=2.14.0"></script>
+  <script src="./ebbinghaus.js?v=2.14.0"></script>
+  <script src="./playtime.js?v=2.14.0"></script>
+  <script src="./app.js?v=2.14.0"></script>
 </body>
 </html>
