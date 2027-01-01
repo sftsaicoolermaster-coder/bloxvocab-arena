@@ -1026,6 +1026,10 @@
         pattern = [34, 28, 34, 28, 60];
       } else if (kind === 'hitWrong') {
         pattern = [45, 32, 45];
+      } else if (kind === 'spellWrong') {
+        pattern = [55, 35, 55];
+      } else if (kind === 'spellLetterOk') {
+        pattern = [16, 20, 22];
       } else if (kind === 'playerHit') {
         pattern = [52, 36, 52];
       } else if (kind === 'pickup') {
@@ -1139,7 +1143,8 @@
         score: 0, pointsEarned: 0, hp: 6, maxHp: 6, combo: 0, maxCombo: 0,
         correctCount: 0, shotCount: 0, targetWord: null, isBossWave: false, isMiniBossWave: false,
         activeScene: this.activeScene,
-        hintRevealed: false, waveTimer: 0
+        hintRevealed: false, waveTimer: 0,
+        listenSpell: null
       };
 
       // Pre-build cohesive Lesson Scene stage queue so all 10 words evoke the lesson's visual scene!
@@ -1320,6 +1325,116 @@
       return chosen.slice(0, count);
     }
 
+    buildListenSpellingPlan(target) {
+      const wordStr = String((target && target.w) || '').trim();
+      const letterPositions = [];
+      for (let i = 0; i < wordStr.length; i++) {
+        if (/[a-zA-Z]/.test(wordStr[i])) letterPositions.push(i);
+      }
+      const L = letterPositions.length;
+      if (L === 0) return null;
+
+      let blankCount = 1;
+      if (L <= 4) blankCount = 1;
+      else if (L <= 6) blankCount = 2;
+      else if (L <= 8) blankCount = 3;
+      else if (L <= 10) blankCount = 4;
+      else blankCount = 5;
+
+      // Preserve the first letter as a phonics anchor whenever word has >= 2 letters
+      const candidates = L >= 2 ? letterPositions.slice(1) : letterPositions.slice();
+      blankCount = Math.min(blankCount, candidates.length);
+
+      // Bias slightly toward vowels & phonics-rich middle/end letters while keeping replay variety
+      const scored = candidates.map((pos) => {
+        const ch = wordStr[pos].toLowerCase();
+        const isVowel = /[aeiou]/.test(ch);
+        return { pos, score: (isVowel ? 0.38 : 0.72) * Math.random() };
+      }).sort((a, b) => a.score - b.score);
+
+      const picked = new Set();
+      const wouldMakeAdjacent = (pos) => picked.has(pos - 1) || picked.has(pos + 1);
+      const wouldMakeTriple = (pos) =>
+        (picked.has(pos - 1) && picked.has(pos - 2)) ||
+        (picked.has(pos + 1) && picked.has(pos + 2)) ||
+        (picked.has(pos - 1) && picked.has(pos + 1));
+
+      if (L >= 6) {
+        for (const item of scored) {
+          if (picked.size >= blankCount) break;
+          if (!wouldMakeAdjacent(item.pos)) picked.add(item.pos);
+        }
+      }
+      for (const item of scored) {
+        if (picked.size >= blankCount) break;
+        if (!picked.has(item.pos) && !wouldMakeTriple(item.pos)) picked.add(item.pos);
+      }
+      for (const item of scored) {
+        if (picked.size >= blankCount) break;
+        if (!picked.has(item.pos)) picked.add(item.pos);
+      }
+
+      const blankIndices = Array.from(picked).sort((a, b) => a - b);
+      const expectedLetters = blankIndices.map((pos) => wordStr[pos].toLowerCase());
+      const expectedDisplay = blankIndices.map((pos) => wordStr[pos]);
+
+      const distractorCount = blankCount === 1 ? 3 : blankCount <= 4 ? 2 : 1;
+      const confusables = {
+        a: ['e', 'o', 'u', 'i'], e: ['a', 'i', 'o', 'y'], i: ['e', 'y', 'a', 'u'],
+        o: ['u', 'a', 'e', 'w'], u: ['o', 'a', 'e', 'i'],
+        b: ['d', 'p', 'v', 'm'], c: ['k', 's', 'g', 't'], d: ['b', 't', 'g', 'p'],
+        f: ['v', 'p', 't', 's'], g: ['j', 'c', 'k', 'q'], h: ['n', 'r', 'k', 'w'],
+        j: ['g', 'y', 'z', 'c'], k: ['c', 'g', 't', 'q'], l: ['r', 'n', 'i', 't'],
+        m: ['n', 'w', 'b', 'v'], n: ['m', 'r', 'l', 'h'], p: ['b', 'd', 'f', 't'],
+        q: ['k', 'g', 'c', 'p'], r: ['l', 'n', 'w', 'v'], s: ['c', 'z', 'x', 't'],
+        t: ['d', 'p', 'k', 'l'], v: ['f', 'w', 'b', 'u'], w: ['v', 'm', 'u', 'r'],
+        x: ['s', 'z', 'k', 'c'], y: ['i', 'e', 'j', 'u'], z: ['s', 'c', 'x', 'j']
+      };
+      const forbidden = new Set(expectedLetters);
+      const pool = [];
+      for (const ch of expectedLetters) {
+        const list = confusables[ch] || [];
+        for (const d of list) {
+          if (!forbidden.has(d) && !pool.includes(d)) pool.push(d);
+        }
+      }
+      const fallbackLetters = 'etaoinshrdlcumwfgypbvkjxqz'.split('');
+      const distractors = [];
+      for (const d of pool.sort(() => Math.random() - 0.5)) {
+        if (distractors.length >= distractorCount) break;
+        distractors.push(d);
+        forbidden.add(d);
+      }
+      for (const d of fallbackLetters.sort(() => Math.random() - 0.5)) {
+        if (distractors.length >= distractorCount) break;
+        if (!forbidden.has(d)) {
+          distractors.push(d);
+          forbidden.add(d);
+        }
+      }
+
+      const botEntries = [
+        ...expectedLetters.map((ch, idx) => ({ letter: ch, displayLetter: expectedDisplay[idx], isBlankLetter: true })),
+        ...distractors.map((ch) => ({ letter: ch, displayLetter: ch, isBlankLetter: false }))
+      ].sort(() => Math.random() - 0.5);
+
+      return {
+        word: wordStr,
+        blankIndices,
+        expectedLetters,
+        expectedDisplay,
+        filledCount: 0,
+        totalBlanks: blankIndices.length,
+        wrongAttempts: 0,
+        lastFillAt: 0,
+        wrongPulse: 0,
+        lastWarningText: '',
+        completing: false,
+        completeTimer: 0,
+        botEntries
+      };
+    }
+
     spawnWave() {
       const pool = this.getCandidatePool();
       let target = null;
@@ -1350,8 +1465,7 @@
           : (this.state.wordsPerStage >= 8 && waveNum === 5)
       );
       const tier = this.state.isEndless ? (1 + Math.floor((waveNum - 1) / 5)) : this.state.stageNumber;
-      const distractorCount = isBoss ? 2 : (tier <= 1 && waveNum <= 3) ? 2 : 3;
-      const words = [target, ...this.pickDistractors(target, distractorCount)].sort(() => Math.random() - 0.5);
+      const spellPlan = this.config.mode === 'listen' ? this.buildListenSpellingPlan(target) : null;
 
       const fam = (this.cb.getWordFamiliarity && this.cb.getWordFamiliarity(target.w)) || {
         key: 'learning',
@@ -1369,58 +1483,107 @@
       this.state.isMiniBossWave = isMiniBoss;
       this.state.hintRevealed = false;
       this.state.waveTimer = 0;
+      this.state.listenSpell = spellPlan;
       this.enemyBolts = [];
 
       const fwdX = Math.sin(this.player.yaw);
       const fwdZ = Math.cos(this.player.yaw);
       const rightX = Math.cos(this.player.yaw);
       const rightZ = -Math.sin(this.player.yaw);
-      const laneSpacing = words.length === 3 ? 6.8 : 5.4;
-      const initialRusher = Math.floor(Math.random() * words.length);
-      this.activeRusherIdx = initialRusher;
-      this.rusherRotateTimer = 3.8 * Math.max(0.8, fam.attackDelayMult || 1);
 
-      this.bots = words.map((wObj, idx) => {
-        const isCorrect = wObj.w === target.w;
-        const flankIndex = idx - (words.length - 1) * 0.5;
-        const lateral = flankIndex * laneSpacing;
-        // Give extra reading & listening buffer distance on brand-new or mistake words
-        const baseDist = fam.moveMult < 0.8 ? 14.8 : 13.4;
-        const dist = baseDist + (idx % 2) * 2.1;
-        const bx = Math.max(-15, Math.min(15, this.player.x + fwdX * dist + rightX * lateral));
-        const bz = Math.max(-13, Math.min(15.5, this.player.z + fwdZ * dist + rightZ * lateral));
-        const scale = 1.05;
-        // High-HP disguised Boss (Wave 10 / every 10th) & Mini-Boss (Wave 5 / every 5th) + Stage 2+ armored targets!
-        let maxHp = 1;
-        if (isCorrect) {
-          if (isBoss) maxHp = 8 + Math.min(12, (tier - 1) * 3);
-          else if (isMiniBoss) maxHp = 4 + Math.min(6, (tier - 1) * 2);
-          else if (tier >= 2 && waveNum % 2 === 1) maxHp = 2 + (tier >= 4 ? 1 : 0);
-        }
-        // Boss & Mini-Boss blend in with normal voxel avatars (never obviously golden or oversized!)
-        const avatar = VOXEL_AVATARS[(idx + this.state.wordIndex * 2 + tier) % VOXEL_AVATARS.length];
-        const speedBase = Math.min(1.55, 0.85 + tier * 0.11);
+      if (spellPlan) {
+        const entries = spellPlan.botEntries;
+        const count = entries.length;
+        const laneSpacing = count <= 4 ? 5.1 : count === 5 ? 4.35 : 3.85;
+        const flankStep = count <= 4 ? 0.42 : count === 5 ? 0.34 : 0.28;
+        this.activeRusherIdx = Math.floor(Math.random() * count);
+        this.rusherRotateTimer = 4.4 * Math.max(0.85, fam.attackDelayMult || 1);
 
-        return {
-          id: `${this.state.stageNumber}-${this.state.wordIndex}-${idx}`,
-          word: wObj, isCorrect,
-          isBoss: (isBoss || isMiniBoss) && isCorrect,
-          isMiniBoss: isMiniBoss && isCorrect,
-          bossRevealed: false, dimmed: false,
-          x: bx, y: 0, z: bz, homeX: bx,
-          flankIndex,
-          flankAngle: flankIndex * (words.length === 3 ? 0.58 : 0.44),
-          laneSlot: idx,
-          vx: (idx % 2 === 0 ? 1 : -1) * speedBase,
-          vz: (Math.random() - 0.5) * 0.35,
-          scale, hp: maxHp, maxHp, avatar,
-          walkPhase: Math.random() * Math.PI * 2,
-          hitFlash: 0, hopOffset: 0, screenBox: null,
-          fireCooldown: 2.2 + idx * 1.15 + Math.random() * 0.65,
-          attackCharge: 0,
-          meleeCooldown: 1.4 * (fam.attackDelayMult || 1)
-        };
-      });
+        this.bots = entries.map((entry, idx) => {
+          const flankIndex = idx - (count - 1) * 0.5;
+          const lateral = flankIndex * laneSpacing;
+          const baseDist = fam.moveMult < 0.8 ? 15.6 : 14.4;
+          const dist = baseDist + (idx % 2) * 2.2;
+          const bx = Math.max(-15, Math.min(15, this.player.x + fwdX * dist + rightX * lateral));
+          const bz = Math.max(-13, Math.min(15.5, this.player.z + fwdZ * dist + rightZ * lateral));
+          const avatar = VOXEL_AVATARS[(idx + this.state.wordIndex * 2 + tier) % VOXEL_AVATARS.length];
+          const speedBase = Math.min(1.25, 0.72 + tier * 0.08);
+
+          return {
+            id: `${this.state.stageNumber}-${this.state.wordIndex}-L${idx}`,
+            word: target,
+            isLetterBot: true,
+            letter: entry.letter,
+            displayLetter: entry.displayLetter,
+            isBlankLetter: entry.isBlankLetter,
+            isCorrect: false,
+            isBoss: false,
+            isMiniBoss: false,
+            bossRevealed: false, dimmed: false,
+            x: bx, y: 0, z: bz, homeX: bx,
+            flankIndex,
+            flankAngle: flankIndex * flankStep,
+            laneSlot: idx,
+            vx: (idx % 2 === 0 ? 1 : -1) * speedBase,
+            vz: (Math.random() - 0.5) * 0.3,
+            scale: 1.05, hp: 1, maxHp: 1, avatar,
+            walkPhase: Math.random() * Math.PI * 2,
+            hitFlash: 0, hopOffset: 0, screenBox: null,
+            fireCooldown: 2.5 + idx * 1.1,
+            attackCharge: 0,
+            meleeCooldown: 1.75 * (fam.attackDelayMult || 1)
+          };
+        });
+      } else {
+        const distractorCount = isBoss ? 2 : (tier <= 1 && waveNum <= 3) ? 2 : 3;
+        const words = [target, ...this.pickDistractors(target, distractorCount)].sort(() => Math.random() - 0.5);
+        const laneSpacing = words.length === 3 ? 6.8 : 5.4;
+        const initialRusher = Math.floor(Math.random() * words.length);
+        this.activeRusherIdx = initialRusher;
+        this.rusherRotateTimer = 3.8 * Math.max(0.8, fam.attackDelayMult || 1);
+
+        this.bots = words.map((wObj, idx) => {
+          const isCorrect = wObj.w === target.w;
+          const flankIndex = idx - (words.length - 1) * 0.5;
+          const lateral = flankIndex * laneSpacing;
+          // Give extra reading & listening buffer distance on brand-new or mistake words
+          const baseDist = fam.moveMult < 0.8 ? 14.8 : 13.4;
+          const dist = baseDist + (idx % 2) * 2.1;
+          const bx = Math.max(-15, Math.min(15, this.player.x + fwdX * dist + rightX * lateral));
+          const bz = Math.max(-13, Math.min(15.5, this.player.z + fwdZ * dist + rightZ * lateral));
+          const scale = 1.05;
+          // High-HP disguised Boss (Wave 10 / every 10th) & Mini-Boss (Wave 5 / every 5th) + Stage 2+ armored targets!
+          let maxHp = 1;
+          if (isCorrect) {
+            if (isBoss) maxHp = 8 + Math.min(12, (tier - 1) * 3);
+            else if (isMiniBoss) maxHp = 4 + Math.min(6, (tier - 1) * 2);
+            else if (tier >= 2 && waveNum % 2 === 1) maxHp = 2 + (tier >= 4 ? 1 : 0);
+          }
+          // Boss & Mini-Boss blend in with normal voxel avatars (never obviously golden or oversized!)
+          const avatar = VOXEL_AVATARS[(idx + this.state.wordIndex * 2 + tier) % VOXEL_AVATARS.length];
+          const speedBase = Math.min(1.55, 0.85 + tier * 0.11);
+
+          return {
+            id: `${this.state.stageNumber}-${this.state.wordIndex}-${idx}`,
+            word: wObj, isCorrect,
+            isBoss: (isBoss || isMiniBoss) && isCorrect,
+            isMiniBoss: isMiniBoss && isCorrect,
+            bossRevealed: false, dimmed: false,
+            x: bx, y: 0, z: bz, homeX: bx,
+            flankIndex,
+            flankAngle: flankIndex * (words.length === 3 ? 0.58 : 0.44),
+            laneSlot: idx,
+            vx: (idx % 2 === 0 ? 1 : -1) * speedBase,
+            vz: (Math.random() - 0.5) * 0.35,
+            scale, hp: maxHp, maxHp, avatar,
+            walkPhase: Math.random() * Math.PI * 2,
+            hitFlash: 0, hopOffset: 0, screenBox: null,
+            fireCooldown: 2.2 + idx * 1.15 + Math.random() * 0.65,
+            attackCharge: 0,
+            meleeCooldown: 1.4 * (fam.attackDelayMult || 1)
+          };
+        });
+      }
 
       if (isBoss) this.sfx.playBoss();
       if (this.config.autoSpeak || this.config.mode === 'listen') {
@@ -1581,6 +1744,17 @@
         if (c.x > 48) c.x = -48;
       }
 
+      // Advance spelling wave smoothly after completion celebration (pauses automatically when game is paused)
+      const activeSpell = this.state.listenSpell;
+      if (activeSpell && activeSpell.completing && activeSpell.completeTimer > 0) {
+        activeSpell.completeTimer -= dt;
+        if (activeSpell.completeTimer <= 0) {
+          activeSpell.completeTimer = 0;
+          this.spawnWave();
+          return;
+        }
+      }
+
       this.player.invulnTimer = Math.max(0, (this.player.invulnTimer || 0) - dt);
       const prevL = this.offscreenLeft, prevR = this.offscreenRight;
       this.offscreenLeft = false;
@@ -1588,9 +1762,10 @@
       const cosY = Math.cos(this.player.yaw), sinY = Math.sin(this.player.yaw);
       const stageAggro = Math.min(0.65, (this.state.stageNumber - 1) * 0.12);
       const fam = this.state.wordFamiliarity || { moveMult: 1.0, attackDelayMult: 1.0, graceSec: 1.6 };
-      const famMoveMult = fam.moveMult || 1.0;
-      const famAtkDelay = fam.attackDelayMult || 1.0;
-      const famGraceSec = typeof fam.graceSec === 'number' ? fam.graceSec : 1.6;
+      const listenMoveScale = (this.config.mode === 'listen' && activeSpell) ? 0.65 : 1.0;
+      const famMoveMult = (fam.moveMult || 1.0) * listenMoveScale;
+      const famAtkDelay = (fam.attackDelayMult || 1.0) * (activeSpell ? 1.25 : 1.0);
+      const famGraceSec = (typeof fam.graceSec === 'number' ? fam.graceSec : 1.6) + (activeSpell ? 0.8 : 0);
 
       // Rotate which active melee bot leads the close-range rush so enemies flank instead of piling up
       const activeIndices = [];
@@ -1618,7 +1793,7 @@
         const bot = this.bots[idx];
         const enragedBoss = bot.isBoss && bot.bossRevealed;
         const isRusher = idx === this.activeRusherIdx || enragedBoss;
-        const walkScale = Math.max(0.62, Math.min(1.3, famMoveMult));
+        const walkScale = Math.max(0.52, Math.min(1.3, famMoveMult));
         bot.walkPhase += dt * (enragedBoss ? 8.6 : isRusher ? 7.4 : 6.2) * walkScale;
         bot.hitFlash = Math.max(0, bot.hitFlash - dt * 5);
         bot.meleeSwing = Math.max(0, (bot.meleeSwing || 0) - dt * 4.5);
@@ -1666,11 +1841,12 @@
       }
 
       // 2-Pass Pairwise Anti-Crowding Solver: bots NEVER stack or crowd into a single pile!
+      const crowdedField = this.bots.length >= 5;
       for (let pass = 0; pass < 2; pass++) {
         for (let i = 0; i < this.bots.length; i++) {
           for (let j = i + 1; j < this.bots.length; j++) {
             const a = this.bots[i], b = this.bots[j];
-            const minSep = (!a.dimmed && !b.dimmed) ? 4.1 : 2.6;
+            const minSep = (!a.dimmed && !b.dimmed) ? (crowdedField ? 3.35 : 4.1) : (crowdedField ? 2.2 : 2.6);
             let sdx = b.x - a.x;
             let sdz = b.z - a.z;
             let sd = Math.hypot(sdx, sdz);
@@ -1692,6 +1868,7 @@
       }
 
       // Final melee attack & offscreen arrow check using separated positions
+      const spellFreezeAttacks = !!(activeSpell && activeSpell.completing);
       for (const bot of this.bots) {
         const enragedBoss = bot.isBoss && bot.bossRevealed;
         const dx = bot.x - this.player.x, dz = bot.z - this.player.z;
@@ -1699,7 +1876,7 @@
 
         if (!bot.dimmed) {
           bot.meleeCooldown = Math.max(0, (bot.meleeCooldown || 0) - dt);
-          if (this.state.waveTimer > famGraceSec && d <= 3.2 && bot.meleeCooldown <= 0) {
+          if (!spellFreezeAttacks && this.state.waveTimer > famGraceSec && d <= 3.2 && bot.meleeCooldown <= 0) {
             const windupDur = (enragedBoss ? 0.42 : 0.56) * famAtkDelay;
             bot.attackCharge = (bot.attackCharge || 0) + dt;
             if (bot.attackCharge >= windupDur) {
@@ -1927,6 +2104,10 @@
         this.triggerHaptic(this.weapon.isMelee ? 'meleeSwing' : 'fire', this.weapon.type);
         return;
       }
+      if (this.config.mode === 'listen' && this.state.listenSpell && hit.isLetterBot) {
+        this.handleListenSpellHit(hit, endX, endY, now);
+        return;
+      }
       this.state.shotCount += 1;
 
       if (hit.isCorrect) {
@@ -2076,6 +2257,222 @@
               grade: this.config.grade, mode: this.config.mode
             });
           }
+        }
+      }
+    }
+
+    handleListenSpellHit(hit, endX, endY, now) {
+      const spell = this.state.listenSpell;
+      if (!spell || spell.completing) return;
+
+      const expectedLetter = spell.expectedLetters[spell.filledCount];
+      // Anti-rapid-fire protection: ignore accidental misfires on wrong letters right after filling a blank
+      if (hit.letter !== expectedLetter && spell.lastFillAt > 0 && (now - spell.lastFillAt) < 350) {
+        return;
+      }
+
+      this.state.shotCount += 1;
+
+      if (hit.letter === expectedLetter) {
+        hit.hitFlash = 1.0;
+        this.hitmarker = 1.0;
+        this.hitmarkerColor = '#22c55e';
+        this.hitFlash = 0.42;
+
+        const hitIdx = this.bots.indexOf(hit);
+        if (hitIdx !== -1) this.bots.splice(hitIdx, 1);
+
+        spell.filledCount += 1;
+        spell.lastFillAt = now;
+        spell.lastWarningText = '';
+        this.state.hintRevealed = false;
+        this.state.correctCount += 1;
+
+        this.spawnShatter(hit.x, 1.6 * hit.scale, hit.z, hit.avatar.torso, 14);
+        this.spawnShatter(hit.x, 2.4 * hit.scale, hit.z, hit.avatar.head, 8);
+
+        // Knockback remaining bots so player has comfortable thinking room for the next letter
+        for (const b of this.bots) {
+          if (!b.dimmed) {
+            const kdx = b.x - this.player.x, kdz = b.z - this.player.z;
+            const kd = Math.max(0.01, Math.hypot(kdx, kdz));
+            b.x = Math.max(-15, Math.min(15, b.x + (kdx / kd) * 2.4));
+            b.z = Math.max(-13, Math.min(15.5, b.z + (kdz / kd) * 2.4));
+            b.attackCharge = 0;
+            b.meleeCooldown = Math.max(b.meleeCooldown || 0, 1.4);
+          }
+        }
+
+        if (spell.filledCount < spell.totalBlanks) {
+          this.sfx.playCorrect(this.state.combo + spell.filledCount);
+          this.sfx.playShatter();
+          this.triggerHaptic('spellLetterOk', this.weapon.type);
+          this.floatTexts.push({
+            x: endX,
+            y: endY - 22,
+            text: `✅ ${hit.displayLetter} (${spell.filledCount}/${spell.totalBlanks})`,
+            color: '#4ade80',
+            life: 0.95
+          });
+          this.emitHud();
+          return;
+        }
+
+        // Completed all blanks in order!
+        spell.completing = true;
+        this.state.combo += 1;
+        this.state.maxCombo = Math.max(this.state.maxCombo, this.state.combo);
+
+        const isBoss = !!this.state.isBossWave;
+        const isMiniBoss = !!this.state.isMiniBossWave;
+        const comboBonus = Math.min(18, (this.state.combo - 1) * 3);
+        const feverMult = this.state.combo >= 5 ? 1.25 : 1.0;
+        const doubleMult = (this.buffs && this.buffs.doublePts > 0) ? 2.0 : 1.0;
+        const basePts = isBoss ? 80 : isMiniBoss ? 45 : (16 + spell.totalBlanks * 4);
+        const pts = Math.round((basePts + comboBonus) * feverMult * doubleMult);
+        this.state.score += pts;
+        this.state.pointsEarned += pts;
+        const matchedWord = this.state.targetWord;
+        this.state.stageWords.push(matchedWord);
+
+        if (isBoss || isMiniBoss || (this.state.combo >= 5 && this.state.combo % 5 === 0)) {
+          this.spawnPickup(hit.x, hit.z);
+        }
+
+        for (const rem of this.bots) {
+          this.spawnShatter(rem.x, 1.5, rem.z, '#94a3b8', 6);
+        }
+        this.bots = [];
+        this.enemyBolts = [];
+
+        this.sfx.playCorrect(this.state.combo);
+        this.sfx.playShatter();
+        this.triggerHaptic(isBoss ? 'bossDefeat' : 'hitCorrect', this.weapon.type);
+        const tag = doubleMult > 1 ? '⚡2x ' : feverMult > 1 ? '🔥FEVER ' : '';
+        this.floatTexts.push({
+          x: endX,
+          y: endY - 24,
+          text: `${tag}🏆 ${matchedWord.w} 拼字完成！+${pts} 積分`,
+          color: '#4ade80',
+          life: 1.2
+        });
+
+        if (this.cb.onWordResult) {
+          this.cb.onWordResult({
+            correct: true, target: matchedWord, shot: matchedWord,
+            points: pts, combo: this.state.combo, isBoss: isBoss || isMiniBoss,
+            isMeleeKill: !!this.weapon.isMelee,
+            waveNum: this.state.wordIndex + 1,
+            isEndless: !!this.state.isEndless
+          });
+        }
+
+        window.speakEnglishWord(matchedWord.w);
+        this.state.wordIndex += 1;
+        this.emitHud();
+
+        if (!this.state.isEndless && this.state.wordIndex >= this.state.wordsPerStage) {
+          this.sfx.playVictory();
+          setTimeout(() => {
+            if (!this.running) return;
+            this.running = false;
+            this.player.aiming = false;
+            const acc = this.state.shotCount > 0 ? Math.round((this.state.correctCount / this.state.shotCount) * 100) : 100;
+            const stars = this.state.hp >= 4 ? 3 : this.state.hp >= 2 ? 2 : 1;
+            const stageBonusPts = 25 + stars * 15;
+            this.state.pointsEarned += stageBonusPts;
+            if (this.cb.onStageComplete) {
+              this.cb.onStageComplete({
+                victory: true, stars, stageNumber: this.state.stageNumber,
+                wavesCleared: this.state.wordIndex, isEndless: false,
+                score: this.state.score, pointsEarned: this.state.pointsEarned,
+                stageBonusPts, xpEarned: 60 + stars * 25, accuracy: acc,
+                maxCombo: this.state.maxCombo, stageWords: this.state.stageWords.slice(),
+                grade: this.config.grade, mode: this.config.mode
+              });
+            }
+          }, 680);
+        } else {
+          spell.completeTimer = 0.62;
+        }
+        return;
+      }
+
+      // Wrong letter or out-of-order letter!
+      const remainingLater = spell.expectedLetters.slice(spell.filledCount + 1);
+      const isOutOfOrder = remainingLater.includes(hit.letter);
+      this.state.combo = 0;
+      spell.wrongAttempts += 1;
+      spell.wrongPulse = (spell.wrongPulse || 0) + 1;
+
+      this.damageFlash = 0.72;
+      this.screenShake = 7.5;
+      this.hitmarker = 1.0;
+      this.hitmarkerColor = '#ef4444';
+      hit.hitFlash = 1.0;
+      if (!isOutOfOrder) hit.dimmed = true;
+
+      this.sfx.playWrong();
+      this.triggerHaptic('spellWrong', this.weapon.type);
+
+      // 1st mistake on a word = vibration & visual warning only (no HP loss); 2nd+ = deduct 1 heart
+      const lostHeart = spell.wrongAttempts >= 2;
+      if (lostHeart) {
+        this.state.hp = Math.max(0, this.state.hp - 1);
+        if (this.cb.onWordResult) {
+          this.cb.onWordResult({ correct: false, target: this.state.targetWord, shot: this.state.targetWord, points: 0, combo: 0 });
+        }
+        if (this.cb.getWordFamiliarity && this.state.targetWord) {
+          this.state.wordFamiliarity = this.cb.getWordFamiliarity(this.state.targetWord.w);
+        }
+      }
+
+      const slotNum = spell.filledCount + 1;
+      const warnMsg = isOutOfOrder
+        ? (lostHeart ? `⚠️ 順序錯了！先填第 ${slotNum} 格（-1❤️）` : `⚠️ 順序錯了！請先填第 ${slotNum} 格（警告不扣心）`)
+        : (lostHeart ? `⚠️ 「${hit.displayLetter}」不對！第 ${slotNum} 格再試（-1❤️）` : `⚠️ 「${hit.displayLetter}」不對！再聽一次（警告不扣心）`);
+      spell.lastWarningText = warnMsg;
+
+      this.floatTexts.push({
+        x: endX,
+        y: endY - 20,
+        text: warnMsg,
+        color: lostHeart ? '#fca5a5' : '#fde047',
+        life: 1.5
+      });
+
+      for (const b of this.bots) {
+        if (!b.dimmed) {
+          b.attackCharge = 0;
+          b.meleeCooldown = Math.max(b.meleeCooldown || 0, 1.45) + 0.5;
+        }
+      }
+
+      // Replay pronunciation slowly so the student can hear the missing phonics clearly
+      const targetRef = this.state.targetWord;
+      if (targetRef) {
+        setTimeout(() => {
+          if (this.running && !this.paused && this.state.targetWord === targetRef && !(this.state.listenSpell && this.state.listenSpell.completing)) {
+            window.speakEnglishWord(targetRef.w, 0.84);
+          }
+        }, 220);
+      }
+
+      this.emitHud();
+
+      if (this.state.hp <= 0) {
+        this.running = false;
+        this.player.aiming = false;
+        const acc = this.state.shotCount > 0 ? Math.round((this.state.correctCount / this.state.shotCount) * 100) : 0;
+        if (this.cb.onStageComplete) {
+          this.cb.onStageComplete({
+            victory: false, stars: 0, stageNumber: this.state.stageNumber,
+            wavesCleared: this.state.wordIndex, isEndless: !!this.state.isEndless,
+            score: this.state.score, pointsEarned: this.state.pointsEarned,
+            stageBonusPts: 0, xpEarned: 25 + this.state.wordIndex * 4, accuracy: acc,
+            maxCombo: this.state.maxCombo, stageWords: this.state.stageWords.slice(-20),
+            grade: this.config.grade, mode: this.config.mode
+          });
         }
       }
     }
@@ -2561,7 +2958,7 @@
           const topAnchor = this.project(bot.x, yb + 3.35 * s, bot.z, cam, fov);
           if (bTorso && topAnchor) {
             const boxes = [bL1, bL2, bTorso, bHead].filter(Boolean);
-            const estHalfW = Math.max(52, bot.word.w.length * 7.4 + 22);
+            const estHalfW = bot.isLetterBot ? 44 : Math.max(52, bot.word.w.length * 7.4 + 22);
             bot.screenBox = {
               x1: Math.min(...boxes.map((b) => b.x1), topAnchor.x - estHalfW),
               y1: Math.min(...boxes.map((b) => b.y1), topAnchor.y - 30),
@@ -2709,16 +3106,25 @@
         const isLocked = lockedBot === bot;
         const showBossBar = bot.isBoss && bot.bossRevealed;
         const sc = Math.max(0.84, Math.min(1.26, 16.5 / z)) * (isLocked ? 1.12 : 1.0);
-        const fontSize = Math.round(17 * sc);
+        const isLetter = !!bot.isLetterBot;
+        const fontSize = Math.round((isLetter ? 24 : 17) * sc);
         ctx.font = `900 ${fontSize}px system-ui, sans-serif`;
-        const txt = bot.dimmed ? `${bot.word.w} (${bot.word.zh})` : bot.word.w;
-        const bw = Math.max(82 * sc, ctx.measureText(txt).width + Math.round(28 * sc));
-        const bh = Math.round((showBossBar ? 42 : 32) * sc);
+        const txt = isLetter
+          ? (bot.dimmed ? `✕ ${bot.displayLetter}` : bot.displayLetter)
+          : (bot.dimmed ? `${bot.word.w} (${bot.word.zh})` : bot.word.w);
+        const bw = isLetter
+          ? Math.max(46 * sc, ctx.measureText(txt).width + Math.round(22 * sc))
+          : Math.max(82 * sc, ctx.measureText(txt).width + Math.round(28 * sc));
+        const bh = Math.round((isLetter ? 38 : (showBossBar ? 42 : 32)) * sc);
         let bx = x - bw * 0.5;
         let by = l.y - bh;
-        const bannerHalfW = Math.min(230, this.width * 0.25);
+        const bannerEl = typeof document !== 'undefined' ? document.getElementById('promptBanner') : null;
+        const bannerRect = (bannerEl && !bannerEl.classList.contains('hidden')) ? bannerEl.getBoundingClientRect() : null;
+        const bannerHalfW = bannerRect ? (bannerRect.width * 0.5 + 8) : Math.min(250, this.width * 0.27);
         const inBannerZone = (bx + bw) > (this.width * 0.5 - bannerHalfW) && bx < (this.width * 0.5 + bannerHalfW);
-        const minCardY = inBannerZone ? (this.height < 520 ? 92 : 108) : 50;
+        const minCardY = inBannerZone
+          ? Math.max(bannerRect ? Math.ceil(bannerRect.bottom + 6) : 0, this.height < 520 ? 96 : 112)
+          : 50;
         if (by < minCardY) by = minCardY;
 
         for (const prev of placed) {
@@ -2729,17 +3135,34 @@
         }
         if (!bot.dimmed) placed.push({ x1: bx, y1: by, x2: bx + bw, y2: by + bh });
 
+        const letterWarnFlash = isLetter && !bot.dimmed && bot.hitFlash > 0.15;
         ctx.save();
-        if (bot.dimmed) ctx.globalAlpha = 0.55;
+        if (bot.dimmed) ctx.globalAlpha = isLetter ? 0.45 : 0.55;
         ctx.fillStyle = 'rgba(15,23,42,0.35)';
-        this.roundRect(ctx, bx, by + 3, bw, bh, 10 * sc); ctx.fill();
-        ctx.fillStyle = showBossBar ? '#fee2e2' : isLocked ? '#dcfce7' : '#ffffff';
-        this.roundRect(ctx, bx, by, bw, bh, 10 * sc); ctx.fill();
-        ctx.strokeStyle = isLocked ? '#16a34a' : showBossBar ? '#dc2626' : '#0f172a';
-        ctx.lineWidth = isLocked ? 3.5 : showBossBar ? 2.8 : 2.2;
+        this.roundRect(ctx, bx, by + 3, bw, bh, (isLetter ? 12 : 10) * sc); ctx.fill();
+        ctx.fillStyle = letterWarnFlash
+          ? '#fecaca'
+          : showBossBar
+            ? '#fee2e2'
+            : isLocked
+              ? '#dcfce7'
+              : isLetter
+                ? '#fffbeb'
+                : '#ffffff';
+        this.roundRect(ctx, bx, by, bw, bh, (isLetter ? 12 : 10) * sc); ctx.fill();
+        ctx.strokeStyle = letterWarnFlash
+          ? '#dc2626'
+          : isLocked
+            ? '#16a34a'
+            : showBossBar
+              ? '#dc2626'
+              : isLetter
+                ? '#1d4ed8'
+                : '#0f172a';
+        ctx.lineWidth = (letterWarnFlash || isLocked) ? 3.5 : (showBossBar || isLetter) ? 2.8 : 2.2;
         ctx.stroke();
 
-        ctx.fillStyle = showBossBar ? '#7f1d1d' : '#0f172a';
+        ctx.fillStyle = letterWarnFlash ? '#991b1b' : showBossBar ? '#7f1d1d' : '#0f172a';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(txt, bx + bw * 0.5, by + (showBossBar ? bh * 0.38 : bh * 0.52));

@@ -447,6 +447,8 @@
     toastTimer = setTimeout(() => feedbackToast.classList.add('hidden'), 2400);
   }
 
+  let lastSpellWrongPulse = 0;
+
   function updateHud(hud) {
     hudHearts.textContent = '❤️'.repeat(Math.max(0, hud.hp)) + '🤍'.repeat(Math.max(0, hud.maxHp - hud.hp));
     const multiBadge = `📚自選${selectedBooks.length}`;
@@ -518,19 +520,82 @@
     const famPill = $('familiarityPill');
     if (famPill && hud.wordFamiliarity) {
       famPill.textContent = hud.wordFamiliarity.badge || '🌱生字慢速 0.7x';
-      famPill.className = `px-1.5 py-0.5 rounded-full text-[10px] font-black whitespace-nowrap ${hud.wordFamiliarity.pillClass || 'bg-emerald-100 text-emerald-800'}`;
+      famPill.className = `hidden md:inline-block px-1.5 py-0.5 rounded-full text-[10px] font-black whitespace-nowrap shrink-0 ${hud.wordFamiliarity.pillClass || 'bg-emerald-100 text-emerald-800'}`;
     }
 
     const target = hud.targetWord;
     if (!target) return;
-    const displayZh = target.zh && target.zh.trim() ? target.zh : `🔊 聽發音（${target.w[0].toUpperCase()}...）`;
-    if (hud.mode === 'listen') {
+    const displayZh = target.zh && target.zh.trim() ? target.zh.trim() : `🔊 聽發音（${target.w[0].toUpperCase()}...）`;
+    if (hud.mode === 'listen' && hud.listenSpell) {
+      const spell = hud.listenSpell;
+      const wordStr = spell.word || target.w || '';
+      const blankOrderMap = new Map();
+      (spell.blankIndices || []).forEach((pos, idx) => blankOrderMap.set(pos, idx));
+      const justWrong = (spell.wrongPulse || 0) > 0 && spell.wrongPulse !== lastSpellWrongPulse;
+      lastSpellWrongPulse = spell.wrongPulse || 0;
+
+      const sizeCls = wordStr.length >= 11
+        ? 'text-sm sm:text-base'
+        : wordStr.length >= 8
+          ? 'text-base sm:text-lg'
+          : 'text-lg sm:text-xl';
+      promptMain.className = `${sizeCls} font-black leading-snug flex items-center justify-center flex-wrap gap-0.5`;
+
+      let html = '';
+      for (let i = 0; i < wordStr.length; i++) {
+        const ch = wordStr[i];
+        if (ch === ' ') {
+          html += '<span class="inline-block w-2"></span>';
+          continue;
+        }
+        const bIdx = blankOrderMap.has(i) ? blankOrderMap.get(i) : -1;
+        if (bIdx === -1) {
+          html += `<span class="inline-flex items-center justify-center text-slate-900 px-0.5">${escapeHtml(ch)}</span>`;
+        } else if (bIdx < spell.filledCount) {
+          html += `<span class="inline-flex items-center justify-center min-w-[1.25em] px-1 rounded-md bg-emerald-500 text-white shadow-sm">${escapeHtml(ch)}</span>`;
+        } else if (bIdx === spell.filledCount) {
+          if (justWrong) {
+            html += '<span class="spell-wrong-shake inline-flex items-center justify-center min-w-[1.35em] px-1 rounded-md bg-rose-500 text-white ring-2 ring-rose-600 shadow">!</span>';
+          } else {
+            html += '<span class="inline-flex items-center justify-center min-w-[1.35em] px-1 rounded-md bg-amber-300 text-slate-950 ring-2 ring-amber-500 animate-pulse">?</span>';
+          }
+        } else {
+          html += '<span class="inline-flex items-center justify-center min-w-[1.2em] px-1 rounded-md border-2 border-dashed border-slate-400 text-slate-400">_</span>';
+        }
+      }
+      if (target.zh && target.zh.trim()) {
+        html += `<span class="ml-1.5 px-1.5 py-0.5 rounded-lg bg-sky-100 text-sky-900 text-xs sm:text-sm font-black whitespace-nowrap">${escapeHtml(target.zh.trim())}</span>`;
+      }
+      promptMain.innerHTML = html;
+
+      if (spell.completing) {
+        promptSub.className = 'text-xs font-black text-emerald-600 truncate';
+        promptSub.textContent = `✅ ${wordStr} 拼字完成！${target.ipa ? ` ${target.ipa}` : ''}`;
+      } else if (hud.hintRevealed) {
+        const nextChar = (spell.expectedDisplay && spell.expectedDisplay[spell.filledCount]) || '';
+        promptSub.className = 'text-xs font-black text-amber-700 truncate';
+        promptSub.textContent = `💡 第 ${spell.filledCount + 1} 格提示：「${nextChar}」${target.ipa ? ` · ${target.ipa}` : ''}`;
+      } else if (spell.lastWarningText) {
+        promptSub.className = 'text-xs font-black text-rose-600 truncate';
+        promptSub.textContent = spell.lastWarningText;
+      } else {
+        const waveTag = hud.isBossWave ? ' · 👑魔王雙倍' : hud.isMiniBossWave ? ' · ⚔️菁英雙倍' : '';
+        promptSub.className = 'text-xs font-bold text-slate-600 truncate';
+        promptSub.textContent = `🎧 依序射第 ${spell.filledCount + 1}/${spell.totalBlanks} 格${waveTag} · 點 🔊 重聽`;
+      }
+    } else if (hud.mode === 'listen') {
+      promptMain.className = 'text-lg sm:text-2xl font-black leading-tight truncate';
+      promptSub.className = 'text-xs font-bold text-slate-600 truncate';
       promptMain.textContent = hud.hintRevealed ? `${displayZh} (${target.w[0].toUpperCase()}...)` : '🔊 聽標準發音找單字！';
       promptSub.textContent = hud.hintRevealed ? (target.ipa ? `音標 ${target.ipa}` : `首字母 ${target.w[0].toUpperCase()}`) : '點 🔊 再聽一次美式發音';
     } else if (hud.mode === 'cloze') {
+      promptMain.className = 'text-lg sm:text-2xl font-black leading-tight truncate';
+      promptSub.className = 'text-xs font-bold text-slate-600 truncate';
       promptMain.textContent = displayZh;
       promptSub.textContent = hud.hintRevealed ? `${target.ex} · 首字母「${target.w[0].toUpperCase()}」` : target.ex;
     } else {
+      promptMain.className = 'text-lg sm:text-2xl font-black leading-tight truncate';
+      promptSub.className = 'text-xs font-bold text-slate-600 truncate';
       promptMain.textContent = hud.isBossWave
         ? `👑 隱藏魔王：${displayZh}`
         : hud.isMiniBossWave

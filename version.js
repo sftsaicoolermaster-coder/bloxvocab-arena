@@ -2,10 +2,20 @@
   'use strict';
 
   // Single source of truth for CubeVocab Arena semantic versioning (fixed URL, in-place upgrades)
-  window.CUBEVOCAB_VERSION = '2.10.0';
-  window.CUBEVOCAB_RELEASE_DATE = '2026-12-31';
+  window.CUBEVOCAB_VERSION = '2.11.0';
+  window.CUBEVOCAB_RELEASE_DATE = '2027-01-01';
 
   window.CUBEVOCAB_CHANGELOG = [
+    {
+      version: '2.11.0',
+      date: '2027-01-01',
+      title: '全新「🎧 聽音拼字填空」模式（依序射擊 1～5 個缺漏字母＋震動警示）',
+      items: [
+        '將「🎧 聽發音射英文」升級為「🎧 聽音拼字填空」：唸出美式發音並顯示英文單字填空骨架與中文意思（避免 sea/see 同音字混淆），依單字長度自動挖空 1～5 個字母（3～4 字母填 1 格、5～6 填 2 格、7～8 填 3 格、9～10 填 4 格、11+ 填 5 格）',
+        '同場依序射擊玩法：場上出現本題待填字母與易混淆干擾字母（上限 6 隻不擁擠），玩家須由左到右依字母順序擊破對應目標；每射對一格即時擊退剩餘敵人並附 0.35 秒防連發誤射保護，完整拼出單字即爆破得分並重唸全字',
+        '三合一錯字震動警示與友善扣血：射錯字母或順序錯誤時觸發雙段手機震動＋畫面與格子紅框震動動畫＋慢速重唸發音，每題第 1 次射錯僅警告不扣心，第 2 次起才扣心並記入錯題本'
+      ]
+    },
     {
       version: '2.10.0',
       date: '2026-12-31',
